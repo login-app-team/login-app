@@ -3,7 +3,36 @@
     <style name="Base.Theme.LoginTeam" parent="Theme.Material3.DayNight.NoActionBar">
         <!-- Customize your light theme here. -->
         <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:colorAccent">#DAFF9E</item>
     </style>
 
     <style name="Theme.LoginTeam" parent="Base.Theme.LoginTeam" />
+
+    <style name="ArchivePoster">
+        <item name="android:layout_width">102dp</item>
+        <item name="android:layout_height">153dp</item>
+        <item name="android:background">@drawable/bg_archive_poster</item>
+    </style>
+
+    <style name="ArchivePosterGap">
+        <item name="android:layout_width">12dp</item>
+        <item name="android:layout_height">1dp</item>
+    </style>
+
+    <style name="ArchivePosterRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">153dp</item>
+        <item name="android:orientation">horizontal</item>
+    </style>
+
+    <style name="BottomNavIcon">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">24dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:contentDescription">@null</item>
+        <item name="android:scaleType">center</item>
+    </style>
 </resources>
