@@ -20,6 +20,21 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".ContentDetailActivity"
+            android:exported="false"/>
+        <activity
+            android:name=".HighlightRecordActivity"
+            android:exported="false"/>
+        <activity
+            android:name=".ReviewRecordActivity"
+            android:exported="false"/>
+        <activity
+            android:name=".DramaDetailActivity"
+            android:exported="false"/>
+        <activity
+            android:name=".EpisodeRecordActivity"
+            android:exported="false"/>
     </application>
 
 </manifest>

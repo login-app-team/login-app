@@ -19,6 +19,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Login-Team"
+rootProject.name = "Login-app"
 include(":app")
  
