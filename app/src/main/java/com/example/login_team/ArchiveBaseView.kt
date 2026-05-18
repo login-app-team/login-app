@@ -1,6 +1,7 @@
 package com.example.login_team
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -38,7 +39,7 @@ abstract class ArchiveBaseView(
             LayoutParams(match, match)
         )
         addView(bottomNav(), LayoutParams(sdp(340), sdp(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            bottomMargin = navigationBarInset + sdp(16)
+            bottomMargin = sdp(16)
         })
     }
 
@@ -192,6 +193,11 @@ abstract class ArchiveBaseView(
                     addView(ImageView(context).apply {
                         setImageResource(icon)
                     }, LayoutParams(sdp(24), sdp(24), Gravity.CENTER))
+                    if (index == 0) {
+                        setOnClickListener {
+                            context.startActivity(Intent(context, ContentDetailActivity::class.java))
+                        }
+                    }
                 }, LinearLayout.LayoutParams(0, match, 1f))
             }
         }

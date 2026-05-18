@@ -45,13 +45,16 @@ class DramaDetailActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
+        findViewById<View>(R.id.navBook).setOnClickListener {
+            startActivity(Intent(this, MainActivity::class.java))
+        }
         findViewById<View>(R.id.fabRecord).setOnClickListener { showRecordTypeDialog() }
     }
 
     private fun showRecordTypeDialog() {
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.setContentView(R.layout.dialog_record_type)
+        dialog.setContentView(R.layout.dialog_record_type_drama)
         dialog.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
             setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
@@ -65,15 +68,17 @@ class DramaDetailActivity : AppCompatActivity() {
 
         dialog.findViewById<View>(R.id.optionHighlight).setOnClickListener {
             dialog.dismiss()
-            startActivity(Intent(this, HighlightRecordActivity::class.java))
+            startActivity(Intent(this, HighlightRecordActivity::class.java)
+                .putExtra("title", "사랑의 불시착")
+                .putExtra("contentType", "drama"))
         }
         dialog.findViewById<View>(R.id.optionEpisode).setOnClickListener {
             dialog.dismiss()
-            startActivity(Intent(this, EpisodeRecordActivity::class.java))
+            startActivity(Intent(this, EpisodeRecordActivity::class.java).putExtra("title", "사랑의 불시착"))
         }
         dialog.findViewById<View>(R.id.optionReview).setOnClickListener {
             dialog.dismiss()
-            startActivity(Intent(this, ReviewRecordActivity::class.java))
+            startActivity(Intent(this, ReviewRecordActivity::class.java).putExtra("title", "사랑의 불시착"))
         }
 
         dialog.show()

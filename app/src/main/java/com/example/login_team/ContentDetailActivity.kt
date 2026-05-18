@@ -24,10 +24,19 @@ class ContentDetailActivity : AppCompatActivity() {
             insets
         }
 
-        findViewById<TextView>(R.id.tvMoreDescription).paintFlags =
-            findViewById<TextView>(R.id.tvMoreDescription).paintFlags or Paint.UNDERLINE_TEXT_FLAG
+        val tvDesc = findViewById<TextView>(R.id.tvDescription)
+        val tvMore = findViewById<TextView>(R.id.tvMoreDescription)
+        tvMore.paintFlags = tvMore.paintFlags or Paint.UNDERLINE_TEXT_FLAG
+        tvMore.setOnClickListener {
+            tvDesc.maxLines = Int.MAX_VALUE
+            tvDesc.ellipsize = null
+            tvMore.visibility = View.GONE
+        }
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
+        findViewById<View>(R.id.navBook).setOnClickListener {
+            startActivity(Intent(this, MainActivity::class.java))
+        }
         findViewById<View>(R.id.fabRecord).setOnClickListener { showRecordTypeDialog() }
     }
 
@@ -48,11 +57,13 @@ class ContentDetailActivity : AppCompatActivity() {
 
         dialog.findViewById<View>(R.id.optionHighlight).setOnClickListener {
             dialog.dismiss()
-            startActivity(Intent(this, HighlightRecordActivity::class.java))
+            startActivity(Intent(this, HighlightRecordActivity::class.java)
+                .putExtra("title", "왕과사는남자")
+                .putExtra("contentType", "movie"))
         }
         dialog.findViewById<View>(R.id.optionReview).setOnClickListener {
             dialog.dismiss()
-            startActivity(Intent(this, ReviewRecordActivity::class.java))
+            startActivity(Intent(this, ReviewRecordActivity::class.java).putExtra("title", "왕과사는남자"))
         }
 
         dialog.show()

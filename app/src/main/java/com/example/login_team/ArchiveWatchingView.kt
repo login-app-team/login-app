@@ -1,6 +1,8 @@
 package com.example.login_team
 
 import android.content.Context
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.view.MotionEvent
 import android.view.Gravity
 import android.view.View
@@ -51,23 +53,30 @@ class ArchiveWatchingView(
     }
 
     private fun row(item: ArchiveItem): View {
-        val revealWidth = sdp(56).toFloat()
+        val revealWidth = sdp(51).toFloat()
         var startX = 0f
         var dragging = false
         lateinit var foreground: View
 
         return FrameLayout(context).apply {
             clipChildren = false
-            addView(FrameLayout(context).apply {
-                addView(TextView(context).apply {
-                    text = "✓"
-                    setTextColor(color("#17171B"))
-                    textSize = ssp(22)
-                    typeface = android.graphics.Typeface.DEFAULT_BOLD
-                    gravity = Gravity.CENTER
-                    background = rounded("#DAFF9E", 999f)
-                }, FrameLayout.LayoutParams(sdp(40), sdp(40), Gravity.END or Gravity.CENTER_VERTICAL))
-            }, FrameLayout.LayoutParams(match, match))
+            val r = sdp(8).toFloat()
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(sdp(20), sdp(32), sdp(20), sdp(32))
+                clipChildren = false
+                clipToPadding = false
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#FF7C73"))
+                    cornerRadii = floatArrayOf(0f, 0f, r, r, r, r, 0f, 0f)
+                }
+                addView(ImageView(context).apply {
+                    setImageResource(R.drawable.ic_check)
+                    setColorFilter(Color.parseColor("#212121"))
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                }, LinearLayout.LayoutParams(sdp(20), sdp(20)))
+            }, FrameLayout.LayoutParams(sdp(51), match, Gravity.END or Gravity.CENTER_VERTICAL))
 
             foreground = rowContent(item).apply {
                 setOnTouchListener { view, event ->
@@ -122,7 +131,7 @@ class ArchiveWatchingView(
                 }, LinearLayout.LayoutParams(match, dp(16)).apply {
                     topMargin = sdp(12)
                 })
-            }, LinearLayout.LayoutParams(0, sdp(47), 1f).apply {
+            }, LinearLayout.LayoutParams(0, wrap, 1f).apply {
                 leftMargin = sdp(20)
             })
         }

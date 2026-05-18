@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.MotionEvent
 import android.view.View
 import android.widget.EditText
+import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -31,6 +32,10 @@ class ReviewRecordActivity : AppCompatActivity() {
                 }
                 false
             }
+        }
+
+        intent.getStringExtra("title")?.let {
+            findViewById<TextView>(R.id.tvContentTitle).text = it
         }
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }

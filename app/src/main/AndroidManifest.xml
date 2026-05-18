@@ -13,13 +13,8 @@
         android:theme="@style/Theme.LoginTeam">
         <activity
             android:name=".MainActivity"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:exported="false"
+            android:windowSoftInputMode="adjustPan"/>
         <activity
             android:name=".ContentDetailActivity"
             android:exported="false"/>
@@ -31,7 +26,13 @@
             android:exported="false"/>
         <activity
             android:name=".DramaDetailActivity"
-            android:exported="false"/>
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".EpisodeRecordActivity"
             android:exported="false"/>
