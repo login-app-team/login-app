@@ -32,6 +32,10 @@ class EpisodeRecordActivity : AppCompatActivity() {
 
         tvEpisode = findViewById(R.id.tvEpisode)
 
+        intent.getStringExtra("title")?.let {
+            findViewById<TextView>(R.id.tvContentTitle).text = it
+        }
+
         findViewById<EditText>(R.id.etEpisodeNote).apply {
             maxLines = Int.MAX_VALUE
             setOnTouchListener { v, event ->

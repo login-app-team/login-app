@@ -7,7 +7,7 @@
     android:layout_height="match_parent"
     android:background="#212121">
 
-    <!-- ── 스크롤 영역 ── -->
+    <!-- 스크롤 영역 -->
     <androidx.core.widget.NestedScrollView
         android:id="@+id/scrollView"
         android:layout_width="0dp"
@@ -23,7 +23,7 @@
             android:orientation="vertical"
             android:paddingBottom="120dp">
 
-            <!-- ── 히어로 이미지 ── -->
+            <!-- 히어로 이미지 -->
             <FrameLayout
                 android:layout_width="match_parent"
                 android:layout_height="268dp">
@@ -55,20 +55,20 @@
 
                 <ImageView
                     android:id="@+id/btnFavorite"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
                     android:layout_gravity="bottom|end"
-                    android:layout_marginEnd="4dp"
-                    android:layout_marginBottom="4dp"
-                    android:padding="12dp"
-                    android:src="@drawable/ic_favorite"
+                    android:layout_marginEnd="16dp"
+                    android:layout_marginBottom="16dp"
+                    android:src="@drawable/ic_favorite_filled"
+                    android:tint="#9F9FA1"
                     android:contentDescription="찜하기"
                     android:clickable="true"
                     android:focusable="true"/>
 
             </FrameLayout>
 
-            <!-- ── 제목 & 메타 ── -->
+            <!-- 제목 & 메타 -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -96,14 +96,12 @@
                     android:gravity="center_vertical"
                     android:layout_marginTop="16dp">
 
-                    <TextView
+                    <ImageView
                         android:layout_width="24dp"
                         android:layout_height="24dp"
-                        android:text="15"
-                        android:textColor="#3B3B3E"
-                        android:textSize="10sp"
-                        android:gravity="center"
-                        android:background="@drawable/shape_rating_badge"/>
+                        android:src="@drawable/rating_15"
+                        android:scaleType="fitCenter"
+                        android:contentDescription="@null"/>
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -129,10 +127,36 @@
                     android:gravity="center_vertical"
                     android:layout_marginTop="16dp">
 
-                    <View android:layout_width="24dp" android:layout_height="24dp" android:background="@drawable/shape_ott_netflix" android:layout_marginEnd="8dp"/>
-                    <View android:layout_width="24dp" android:layout_height="24dp" android:background="@drawable/shape_ott_wavve" android:layout_marginEnd="8dp"/>
-                    <View android:layout_width="24dp" android:layout_height="24dp" android:background="@drawable/shape_ott_coupang" android:layout_marginEnd="8dp"/>
-                    <View android:layout_width="24dp" android:layout_height="24dp" android:background="@drawable/shape_ott_tving"/>
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@drawable/netflix"
+                        android:scaleType="fitCenter"
+                        android:layout_marginEnd="8dp"
+                        android:contentDescription="@null"/>
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@drawable/wavve"
+                        android:scaleType="fitCenter"
+                        android:layout_marginEnd="8dp"
+                        android:contentDescription="@null"/>
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@drawable/coupang_play"
+                        android:scaleType="fitCenter"
+                        android:layout_marginEnd="8dp"
+                        android:contentDescription="@null"/>
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:src="@drawable/tving"
+                        android:scaleType="fitCenter"
+                        android:contentDescription="@null"/>
 
                 </LinearLayout>
 
@@ -161,7 +185,7 @@
 
             </LinearLayout>
 
-            <!-- ── 출연진 정보 ── -->
+            <!-- 출연진 정보 -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -280,7 +304,7 @@
 
             </LinearLayout>
 
-            <!-- ── 명장면 ── -->
+            <!-- 명장면 -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -413,7 +437,7 @@
 
             </LinearLayout>
 
-            <!-- ── 기록 (회차별 기록 / 총평 탭) ── -->
+            <!-- 기록 (회차별 기록 / 총평 탭) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -437,7 +461,7 @@
                         android:orientation="horizontal"
                         android:gravity="center_vertical">
 
-                        <!-- 활성 탭: 회차별 기록 -->
+                        <!-- 활성: 회차별 기록 -->
                         <TextView
                             android:id="@+id/tabEpisode"
                             android:layout_width="wrap_content"
@@ -453,7 +477,7 @@
                             android:paddingBottom="8dp"
                             android:layout_marginEnd="8dp"/>
 
-                        <!-- 비활성 탭: 총평 -->
+                        <!-- 비활성: 총평 -->
                         <TextView
                             android:id="@+id/tabReview"
                             android:layout_width="wrap_content"
@@ -506,7 +530,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="2026.04.07ㆍ1화"
+                        android:text="2026.04.07 1화"
                         android:textColor="#3B3B3E"
                         android:textSize="12sp"
                         android:textStyle="bold"
@@ -556,7 +580,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="2026.04.07ㆍ1화"
+                        android:text="2026.04.07 2화"
                         android:textColor="#3B3B3E"
                         android:textSize="12sp"
                         android:textStyle="bold"
@@ -596,7 +620,7 @@
 
             </LinearLayout>
 
-            <!-- ── 관련 영상 ── -->
+            <!-- 관련 영상 -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -715,7 +739,7 @@
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
-    <!-- ── FAB: 기록하기 ── -->
+    <!-- FAB: 기록하기 -->
     <LinearLayout
         android:id="@+id/fabRecord"
         android:layout_width="wrap_content"
@@ -749,7 +773,7 @@
 
     </LinearLayout>
 
-    <!-- ── 하단 네비게이션 바 ── -->
+    <!-- 하단 네비게이션 바 -->
     <FrameLayout
         android:id="@+id/bottomNav"
         android:layout_width="340dp"
@@ -775,7 +799,8 @@
                 android:id="@+id/navHome"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
-                android:src="@drawable/ic_home"
+                android:src="@drawable/figma_nav_home"
+                android:tint="#DAFF9E"
                 android:contentDescription="홈"
                 android:layout_marginStart="21dp"
                 app:layout_constraintHorizontal_chainStyle="spread_inside"
@@ -788,7 +813,7 @@
                 android:id="@+id/navSearch"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
-                android:src="@drawable/ic_search"
+                android:src="@drawable/figma_nav_search"
                 android:contentDescription="검색"
                 app:layout_constraintStart_toEndOf="@id/navHome"
                 app:layout_constraintEnd_toStartOf="@id/navBook"
@@ -799,7 +824,8 @@
                 android:id="@+id/navBook"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
-                android:src="@drawable/ic_book"
+                android:src="@drawable/figma_nav_archive"
+                android:tint="#8C8C90"
                 android:contentDescription="아카이빙"
                 app:layout_constraintStart_toEndOf="@id/navSearch"
                 app:layout_constraintEnd_toStartOf="@id/navExplore"
@@ -810,7 +836,7 @@
                 android:id="@+id/navExplore"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
-                android:src="@drawable/ic_explore"
+                android:src="@drawable/figma_nav_explore"
                 android:contentDescription="추천"
                 app:layout_constraintStart_toEndOf="@id/navBook"
                 app:layout_constraintEnd_toStartOf="@id/navPerson"
@@ -821,7 +847,7 @@
                 android:id="@+id/navPerson"
                 android:layout_width="24dp"
                 android:layout_height="24dp"
-                android:src="@drawable/ic_person"
+                android:src="@drawable/figma_nav_person"
                 android:contentDescription="마이페이지"
                 android:layout_marginEnd="21dp"
                 app:layout_constraintStart_toEndOf="@id/navExplore"

@@ -33,6 +33,14 @@ class HighlightRecordActivity : AppCompatActivity() {
 
         tvEpisode = findViewById(R.id.tvEpisode)
 
+        intent.getStringExtra("title")?.let {
+            findViewById<TextView>(R.id.tvContentTitle).text = it
+        }
+
+        val isDrama = intent.getStringExtra("contentType") == "drama"
+        findViewById<View>(R.id.episodeChipRow).visibility =
+            if (isDrama) View.VISIBLE else View.GONE
+
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
         findViewById<View>(R.id.btnCancel).setOnClickListener { finish() }
         findViewById<View>(R.id.btnSave).setOnClickListener { finish() }
