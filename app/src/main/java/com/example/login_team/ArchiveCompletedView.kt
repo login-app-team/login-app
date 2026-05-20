@@ -1,6 +1,7 @@
 package com.example.login_team
 
 import android.content.Context
+import android.content.Intent
 import android.view.Gravity
 import android.view.View
 import android.widget.FrameLayout
@@ -53,6 +54,12 @@ class ArchiveCompletedView(
                     scaleType = ImageView.ScaleType.CENTER_CROP
                     background = rounded("#303033", 12f)
                     clipToOutline = true
+                    setOnClickListener {
+                        context.startActivity(
+                            Intent(context, DramaDetailActivity::class.java)
+                                .putExtra("contentId", item.id)
+                        )
+                    }
                 }, GridLayout.LayoutParams().apply {
                     width = sdp(102)
                     height = sdp(item.posterHeight)
