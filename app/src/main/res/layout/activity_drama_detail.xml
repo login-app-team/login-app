@@ -330,10 +330,13 @@
                         android:textStyle="bold"/>
 
                     <LinearLayout
+                        android:id="@+id/btnHighlightMore"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
-                        android:gravity="center_vertical">
+                        android:gravity="center_vertical"
+                        android:clickable="true"
+                        android:focusable="true">
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -496,10 +499,13 @@
 
                     <!-- 더보기 -->
                     <LinearLayout
+                        android:id="@+id/btnEpisodeMore"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal"
-                        android:gravity="center_vertical">
+                        android:gravity="center_vertical"
+                        android:clickable="true"
+                        android:focusable="true">
 
                         <TextView
                             android:layout_width="wrap_content"

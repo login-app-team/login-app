@@ -48,6 +48,18 @@ class DramaDetailActivity : AppCompatActivity() {
         findViewById<View>(R.id.navBook).setOnClickListener {
             startActivity(Intent(this, MainActivity::class.java))
         }
+        findViewById<View>(R.id.btnHighlightMore).setOnClickListener {
+            startActivity(
+                Intent(this, HighlightListActivity::class.java)
+                    .putExtra("title", "사랑의 불시착")
+            )
+        }
+        findViewById<View>(R.id.btnEpisodeMore).setOnClickListener {
+            startActivity(
+                Intent(this, EpisodeArchiveActivity::class.java)
+                    .putExtra("title", "사랑의 불시착")
+            )
+        }
         findViewById<View>(R.id.fabRecord).setOnClickListener { showRecordTypeDialog() }
     }
 
