@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
@@ -21,7 +22,10 @@ class DramaDetailActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_drama_detail)
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.rootLayout)) { v, insets ->
+        val rootLayout = findViewById<FrameLayout>(R.id.rootLayout)
+        NavBarHelper.attach(rootLayout, 0)
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
@@ -29,11 +33,20 @@ class DramaDetailActivity : AppCompatActivity() {
 
         val tvDesc = findViewById<TextView>(R.id.tvDescription)
         val tvMore = findViewById<TextView>(R.id.tvMoreDescription)
+        val tvCollapse = findViewById<TextView>(R.id.tvCollapseDescription)
         tvMore.paintFlags = tvMore.paintFlags or Paint.UNDERLINE_TEXT_FLAG
+        tvCollapse.paintFlags = tvCollapse.paintFlags or Paint.UNDERLINE_TEXT_FLAG
         tvMore.setOnClickListener {
             tvDesc.maxLines = Int.MAX_VALUE
             tvDesc.ellipsize = null
             tvMore.visibility = View.GONE
+            tvCollapse.visibility = View.VISIBLE
+        }
+        tvCollapse.setOnClickListener {
+            tvDesc.maxLines = 3
+            tvDesc.ellipsize = android.text.TextUtils.TruncateAt.END
+            tvCollapse.visibility = View.GONE
+            tvMore.visibility = View.VISIBLE
         }
 
         val btnFavorite = findViewById<ImageView>(R.id.btnFavorite)
@@ -45,9 +58,6 @@ class DramaDetailActivity : AppCompatActivity() {
         }
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
-        findViewById<View>(R.id.navBook).setOnClickListener {
-            startActivity(Intent(this, MainActivity::class.java))
-        }
         findViewById<View>(R.id.btnHighlightMore).setOnClickListener {
             startActivity(
                 Intent(this, HighlightListActivity::class.java)

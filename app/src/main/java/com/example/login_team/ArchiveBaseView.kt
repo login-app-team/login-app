@@ -4,12 +4,15 @@ import android.content.Context
 import android.content.Context.INPUT_METHOD_SERVICE
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -17,6 +20,11 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
+import androidx.core.view.doOnAttach
+import eightbitlab.com.blurview.BlurAlgorithm
+import eightbitlab.com.blurview.BlurView
+import eightbitlab.com.blurview.RenderEffectBlur
+import eightbitlab.com.blurview.RenderScriptBlur
 import com.example.login_team.R
 
 abstract class ArchiveBaseView(
@@ -179,28 +187,50 @@ abstract class ArchiveBaseView(
             R.drawable.figma_nav_explore,
             R.drawable.figma_nav_person
         )
-        return horizontal().apply {
-            gravity = Gravity.CENTER
-            background = rounded("#803B3B3E", 999f)
+        return BlurView(context).apply {
             elevation = sdp(10).toFloat()
-            setPadding(sdp(5), sdp(4), sdp(5), sdp(4))
-            tabs.forEachIndexed { index, icon ->
-                addView(FrameLayout(context).apply {
-                    if (index == 2) {
-                        addView(View(context).apply {
-                            background = rounded("#17171B", 999f)
-                        }, LayoutParams(sdp(56), sdp(56), Gravity.CENTER))
-                    }
-                    addView(ImageView(context).apply {
-                        setImageResource(icon)
-                    }, LayoutParams(sdp(24), sdp(24), Gravity.CENTER))
-                    if (index == 0) {
-                        setOnClickListener {
-                            context.startActivity(Intent(context, ContentDetailActivity::class.java))
-                        }
-                    }
-                }, LinearLayout.LayoutParams(0, match, 1f))
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, view.height / 2f)
+                }
             }
+            clipToOutline = true
+            doOnAttach {
+                val algorithm: BlurAlgorithm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    RenderEffectBlur()
+                } else {
+                    @Suppress("DEPRECATION")
+                    RenderScriptBlur(context)
+                }
+                setupWith(this@ArchiveBaseView, algorithm)
+                    .setBlurRadius(10f)
+                    .setBlurAutoUpdate(true)
+                    .setOverlayColor(Color.parseColor("#803B3B3E"))
+            }
+            addView(horizontal().apply {
+                gravity = Gravity.CENTER
+                setPadding(sdp(5), sdp(4), sdp(5), sdp(4))
+                tabs.forEachIndexed { index, icon ->
+                    addView(FrameLayout(context).apply {
+                        if (index == 2) {
+                            addView(View(context).apply {
+                                background = rounded("#17171B", 999f)
+                            }, LayoutParams(sdp(56), sdp(56), Gravity.CENTER))
+                        }
+                        addView(ImageView(context).apply {
+                            setImageResource(icon)
+                        }, LayoutParams(sdp(24), sdp(24), Gravity.CENTER))
+                        when (index) {
+                            0 -> setOnClickListener {
+                                context.startActivity(Intent(context, HomeActivity::class.java))
+                            }
+                            2 -> setOnClickListener {
+                                context.startActivity(Intent(context, MainActivity::class.java))
+                            }
+                        }
+                    }, LinearLayout.LayoutParams(0, match, 1f))
+                }
+            }, LayoutParams(match, match))
         }
     }
 

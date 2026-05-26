@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout
+<FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/rootLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -10,12 +9,8 @@
     <!-- Scrollable content -->
     <androidx.core.widget.NestedScrollView
         android:id="@+id/scrollView"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -182,6 +177,16 @@
                     android:text="더보기"
                     android:textColor="#9F9FA1"
                     android:textSize="12sp"/>
+
+                <TextView
+                    android:id="@+id/tvCollapseDescription"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="접기"
+                    android:textColor="#9F9FA1"
+                    android:textSize="12sp"
+                    android:visibility="gone"/>
 
             </LinearLayout>
 
@@ -643,10 +648,8 @@
         android:paddingEnd="16dp"
         android:clickable="true"
         android:focusable="true"
-        android:layout_marginBottom="90dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
+        android:layout_gravity="bottom|center_horizontal"
+        android:layout_marginBottom="90dp">
 
         <ImageView
             android:layout_width="20dp"
@@ -665,91 +668,4 @@
 
     </LinearLayout>
 
-    <!-- Bottom Navigation Bar -->
-    <FrameLayout
-        android:id="@+id/bottomNav"
-        android:layout_width="340dp"
-        android:layout_height="64dp"
-        android:background="@drawable/shape_bottom_nav"
-        android:layout_marginBottom="16dp"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
-
-        <!-- Active tab background (Home) -->
-        <View
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:layout_gravity="start|center_vertical"
-            android:layout_marginStart="5dp"
-            android:background="@drawable/shape_nav_active"/>
-
-        <androidx.constraintlayout.widget.ConstraintLayout
-            android:layout_width="match_parent"
-            android:layout_height="match_parent">
-
-            <ImageView
-                android:id="@+id/navHome"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@drawable/figma_nav_home"
-                android:tint="#DAFF9E"
-                android:contentDescription="홈"
-                android:layout_marginStart="21dp"
-                app:layout_constraintHorizontal_chainStyle="spread_inside"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintEnd_toStartOf="@id/navSearch"
-                app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintBottom_toBottomOf="parent"/>
-
-            <ImageView
-                android:id="@+id/navSearch"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@drawable/figma_nav_search"
-                android:contentDescription="검색"
-                app:layout_constraintStart_toEndOf="@id/navHome"
-                app:layout_constraintEnd_toStartOf="@id/navBook"
-                app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintBottom_toBottomOf="parent"/>
-
-            <ImageView
-                android:id="@+id/navBook"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@drawable/figma_nav_archive"
-                android:tint="#8C8C90"
-                android:contentDescription="아카이빙"
-                app:layout_constraintStart_toEndOf="@id/navSearch"
-                app:layout_constraintEnd_toStartOf="@id/navExplore"
-                app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintBottom_toBottomOf="parent"/>
-
-            <ImageView
-                android:id="@+id/navExplore"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@drawable/figma_nav_explore"
-                android:contentDescription="추천"
-                app:layout_constraintStart_toEndOf="@id/navBook"
-                app:layout_constraintEnd_toStartOf="@id/navPerson"
-                app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintBottom_toBottomOf="parent"/>
-
-            <ImageView
-                android:id="@+id/navPerson"
-                android:layout_width="24dp"
-                android:layout_height="24dp"
-                android:src="@drawable/figma_nav_person"
-                android:contentDescription="마이페이지"
-                android:layout_marginEnd="21dp"
-                app:layout_constraintStart_toEndOf="@id/navExplore"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintBottom_toBottomOf="parent"/>
-
-        </androidx.constraintlayout.widget.ConstraintLayout>
-
-    </FrameLayout>
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+</FrameLayout>
