@@ -6,7 +6,8 @@
       "Bash(gradlew.bat assembleDebug)",
       "Bash(xargs grep -l \"swipe\\\\|ItemTouchHelper\\\\|foreground\\\\|background.*item\" -i)",
       "Bash(xargs grep -l \"swipe\\\\|foreground\\\\|background\")",
-      "Bash(xargs grep -l \"item_\")"
+      "Bash(xargs grep -l \"item_\")",
+      "Bash(cmd /c \"gradlew.bat assembleDebug 2>&1\")"
     ]
   }
 }
