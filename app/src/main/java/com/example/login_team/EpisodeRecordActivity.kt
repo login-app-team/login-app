@@ -11,6 +11,7 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -19,6 +20,7 @@ class EpisodeRecordActivity : AppCompatActivity() {
 
     private var selectedEpisode = 1
     private lateinit var tvEpisode: TextView
+    private var contentTitle = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,11 +34,12 @@ class EpisodeRecordActivity : AppCompatActivity() {
 
         tvEpisode = findViewById(R.id.tvEpisode)
 
-        intent.getStringExtra("title")?.let {
-            findViewById<TextView>(R.id.tvContentTitle).text = it
+        contentTitle = intent.getStringExtra("title") ?: ""
+        if (contentTitle.isNotEmpty()) {
+            findViewById<TextView>(R.id.tvContentTitle).text = contentTitle
         }
 
-        findViewById<EditText>(R.id.etEpisodeNote).apply {
+        val etEpisodeNote = findViewById<EditText>(R.id.etEpisodeNote).apply {
             maxLines = Int.MAX_VALUE
             setOnTouchListener { v, event ->
                 v.parent.requestDisallowInterceptTouchEvent(true)
@@ -50,7 +53,24 @@ class EpisodeRecordActivity : AppCompatActivity() {
         findViewById<View>(R.id.episodeSelector).setOnClickListener { showEpisodePopup(it) }
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
         findViewById<View>(R.id.btnCancel).setOnClickListener { finish() }
-        findViewById<View>(R.id.btnSave).setOnClickListener { finish() }
+        findViewById<View>(R.id.btnSave).setOnClickListener {
+            val note = etEpisodeNote.text.toString().trim()
+            if (note.isEmpty()) {
+                Toast.makeText(this, "내용을 입력해 주세요.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            RecordRepository.saveEpisode(
+                this,
+                RecordRepository.EpisodeRecord(
+                    contentTitle = contentTitle,
+                    episode = "${selectedEpisode}화",
+                    note = note,
+                    savedAt = RecordRepository.today()
+                )
+            )
+            Toast.makeText(this, "${selectedEpisode}화 기록이 저장됐어요!", Toast.LENGTH_SHORT).show()
+            finish()
+        }
     }
 
     private fun showEpisodePopup(anchor: View) {
@@ -85,17 +105,12 @@ class EpisodeRecordActivity : AppCompatActivity() {
         }
 
         popup = PopupWindow(
-            popupView,
-            popupWidthPx,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            true
+            popupView, popupWidthPx, ViewGroup.LayoutParams.WRAP_CONTENT, true
         ).apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             isOutsideTouchable = true
             elevation = 8f * density
         }
-
-        // 팝업 왼쪽을 칩 오른쪽에 붙여서 표시
         popup.showAsDropDown(anchor, anchor.width, (4 * density).toInt())
     }
 }

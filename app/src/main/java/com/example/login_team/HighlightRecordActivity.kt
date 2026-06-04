@@ -1,17 +1,21 @@
 package com.example.login_team
 
+import android.app.AlertDialog
 import android.app.Dialog
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
+import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -20,6 +24,9 @@ class HighlightRecordActivity : AppCompatActivity() {
 
     private var selectedEpisode = 1
     private lateinit var tvEpisode: TextView
+    private lateinit var tvStartTime: TextView
+    private lateinit var tvEndTime: TextView
+    private var contentTitle = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,22 +39,66 @@ class HighlightRecordActivity : AppCompatActivity() {
         }
 
         tvEpisode = findViewById(R.id.tvEpisode)
+        tvStartTime = findViewById(R.id.tvStartTime)
+        tvEndTime = findViewById(R.id.tvEndTime)
 
-        intent.getStringExtra("title")?.let {
-            findViewById<TextView>(R.id.tvContentTitle).text = it
+        contentTitle = intent.getStringExtra("title") ?: ""
+        if (contentTitle.isNotEmpty()) {
+            findViewById<TextView>(R.id.tvContentTitle).text = contentTitle
         }
 
         val isDrama = intent.getStringExtra("contentType") == "drama"
         findViewById<View>(R.id.episodeChipRow).visibility =
             if (isDrama) View.VISIBLE else View.GONE
 
+        tvStartTime.setOnClickListener { showTimeInputDialog(tvStartTime) }
+        tvEndTime.setOnClickListener { showTimeInputDialog(tvEndTime) }
+
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
         findViewById<View>(R.id.btnCancel).setOnClickListener { finish() }
-        findViewById<View>(R.id.btnSave).setOnClickListener { finish() }
+        findViewById<View>(R.id.btnSave).setOnClickListener { saveAndFinish() }
         findViewById<View>(R.id.photoArea).setOnClickListener { showPhotoSourceDialog() }
+        findViewById<View>(R.id.episodeChip).setOnClickListener { showEpisodePopup(it) }
+    }
 
-        val episodeChip = findViewById<View>(R.id.episodeChip)
-        episodeChip.setOnClickListener { showEpisodePopup(it) }
+    private fun saveAndFinish() {
+        val sceneName = findViewById<EditText>(R.id.etSceneName).text.toString().trim()
+        if (sceneName.isEmpty()) {
+            Toast.makeText(this, "장면 이름을 입력해 주세요.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val comment = findViewById<EditText>(R.id.etComment).text.toString().trim()
+        val episode = if (intent.getStringExtra("contentType") == "drama") "${selectedEpisode}화" else ""
+
+        RecordRepository.saveHighlight(
+            this,
+            RecordRepository.HighlightRecord(
+                contentTitle = contentTitle,
+                sceneName = sceneName,
+                timeRange = "${tvStartTime.text} ~ ${tvEndTime.text}",
+                comment = comment,
+                episode = episode,
+                savedAt = RecordRepository.today()
+            )
+        )
+        Toast.makeText(this, "명장면이 저장됐어요!", Toast.LENGTH_SHORT).show()
+        finish()
+    }
+
+    private fun showTimeInputDialog(target: TextView) {
+        val et = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT
+            hint = "예) 01:23"
+            setText(target.text)
+            selectAll()
+            setPadding(48, 32, 48, 32)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("시간 입력 (분:초)")
+            .setView(et)
+            .setPositiveButton("확인") { _, _ -> target.text = et.text }
+            .setNegativeButton("취소", null)
+            .show()
     }
 
     private fun showEpisodePopup(anchor: View) {
@@ -82,17 +133,12 @@ class HighlightRecordActivity : AppCompatActivity() {
         }
 
         popup = PopupWindow(
-            popupView,
-            popupWidthPx,
-            ViewGroup.LayoutParams.WRAP_CONTENT,
-            true
+            popupView, popupWidthPx, ViewGroup.LayoutParams.WRAP_CONTENT, true
         ).apply {
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             isOutsideTouchable = true
             elevation = 8f * density
         }
-
-        // 팝업 왼쪽을 칩 오른쪽에 붙여서 표시
         popup.showAsDropDown(anchor, anchor.width, (4 * density).toInt())
     }
 
@@ -106,10 +152,8 @@ class HighlightRecordActivity : AppCompatActivity() {
             setDimAmount(0f)
         }
         dialog.setCanceledOnTouchOutside(true)
-
         dialog.findViewById<View>(R.id.btnCamera).setOnClickListener { dialog.dismiss() }
         dialog.findViewById<View>(R.id.btnGallery).setOnClickListener { dialog.dismiss() }
-
         dialog.show()
     }
 }

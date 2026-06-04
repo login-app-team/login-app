@@ -239,6 +239,7 @@
                                 android:contentDescription="@null"/>
 
                             <TextView
+                                android:id="@+id/tvCast1"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
@@ -269,6 +270,7 @@
                                 android:contentDescription="@null"/>
 
                             <TextView
+                                android:id="@+id/tvCast2"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
@@ -298,6 +300,7 @@
                                 android:contentDescription="@null"/>
 
                             <TextView
+                                android:id="@+id/tvCast3"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
@@ -337,6 +340,7 @@
 
                     <!-- Highlight card 1 -->
                     <LinearLayout
+                        android:id="@+id/cardHighlight1"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
                         android:layout_weight="1"
@@ -344,9 +348,11 @@
                         android:gravity="center_vertical"
                         android:background="@drawable/shape_card"
                         android:paddingStart="12dp"
-                        android:layout_marginEnd="12dp">
+                        android:layout_marginEnd="12dp"
+                        android:visibility="gone">
 
                         <TextView
+                            android:id="@+id/tvHighlight1Name"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="명장면이름"
@@ -355,6 +361,7 @@
                             android:textStyle="bold"/>
 
                         <TextView
+                            android:id="@+id/tvHighlight1Time"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
@@ -366,15 +373,18 @@
 
                     <!-- Highlight card 2 -->
                     <LinearLayout
+                        android:id="@+id/cardHighlight2"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
                         android:layout_weight="1"
                         android:orientation="vertical"
                         android:gravity="center_vertical"
                         android:background="@drawable/shape_card"
-                        android:paddingStart="12dp">
+                        android:paddingStart="12dp"
+                        android:visibility="gone">
 
                         <TextView
+                            android:id="@+id/tvHighlight2Name"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="명장면이름"
@@ -383,6 +393,7 @@
                             android:textStyle="bold"/>
 
                         <TextView
+                            android:id="@+id/tvHighlight2Time"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
@@ -415,14 +426,17 @@
 
                 <!-- Review card 1 -->
                 <LinearLayout
+                    android:id="@+id/cardReview1"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:background="@drawable/shape_card"
                     android:padding="16dp"
-                    android:layout_marginTop="16dp">
+                    android:layout_marginTop="16dp"
+                    android:visibility="gone">
 
                     <TextView
+                        android:id="@+id/tvReview1Date"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="2026.04.07"
@@ -443,10 +457,11 @@
                         android:layout_marginTop="10dp">
 
                         <TextView
+                            android:id="@+id/tvReview1Text"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="총평총평총평총평총평총평총평총평총평총평총평총평총평총평총평"
+                            android:text=""
                             android:textColor="#E7E7E7"
                             android:textSize="12sp"
                             android:maxLines="2"
@@ -465,14 +480,17 @@
 
                 <!-- Review card 2 -->
                 <LinearLayout
+                    android:id="@+id/cardReview2"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
                     android:background="@drawable/shape_card"
                     android:padding="16dp"
-                    android:layout_marginTop="8dp">
+                    android:layout_marginTop="8dp"
+                    android:visibility="gone">
 
                     <TextView
+                        android:id="@+id/tvReview2Date"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="2026.04.07"
@@ -493,10 +511,11 @@
                         android:layout_marginTop="10dp">
 
                         <TextView
+                            android:id="@+id/tvReview2Text"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="총평총평총평총평총평총평총평총평총평총평총평총평총평총평총평"
+                            android:text=""
                             android:textColor="#E7E7E7"
                             android:textSize="12sp"
                             android:maxLines="2"
@@ -570,6 +589,7 @@
                         android:layout_marginStart="16dp">
 
                         <TextView
+                            android:id="@+id/tvVideo1Title"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="[왕과 사는 남자] 공식 예고편"
@@ -612,6 +632,7 @@
                         android:layout_marginStart="16dp">
 
                         <TextView
+                            android:id="@+id/tvVideo2Title"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="[왕과 사는 남자] 공식 예고편"

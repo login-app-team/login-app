@@ -5,6 +5,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.EditText
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -21,10 +22,8 @@ class ReviewRecordActivity : AppCompatActivity() {
             insets
         }
 
-        // 내부 스크롤 없이 텍스트 양에 따라 필드가 늘어나도록 설정
-        findViewById<EditText>(R.id.etReview).apply {
+        val etReview = findViewById<EditText>(R.id.etReview).apply {
             maxLines = Int.MAX_VALUE
-            // NestedScrollView 안에서 터치 이벤트 충돌 방지
             setOnTouchListener { v, event ->
                 v.parent.requestDisallowInterceptTouchEvent(true)
                 if (event.action == MotionEvent.ACTION_UP) {
@@ -34,12 +33,29 @@ class ReviewRecordActivity : AppCompatActivity() {
             }
         }
 
-        intent.getStringExtra("title")?.let {
-            findViewById<TextView>(R.id.tvContentTitle).text = it
+        val contentTitle = intent.getStringExtra("title") ?: ""
+        if (contentTitle.isNotEmpty()) {
+            findViewById<TextView>(R.id.tvContentTitle).text = contentTitle
         }
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
         findViewById<View>(R.id.btnCancel).setOnClickListener { finish() }
-        findViewById<View>(R.id.btnSave).setOnClickListener { finish() }
+        findViewById<View>(R.id.btnSave).setOnClickListener {
+            val reviewText = etReview.text.toString().trim()
+            if (reviewText.isEmpty()) {
+                Toast.makeText(this, "총평을 입력해 주세요.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            RecordRepository.saveReview(
+                this,
+                RecordRepository.ReviewRecord(
+                    contentTitle = contentTitle,
+                    reviewText = reviewText,
+                    savedAt = RecordRepository.today()
+                )
+            )
+            Toast.makeText(this, "총평이 저장됐어요!", Toast.LENGTH_SHORT).show()
+            finish()
+        }
     }
 }

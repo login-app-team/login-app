@@ -15,6 +15,8 @@ import androidx.core.view.WindowInsetsCompat
 
 class ContentDetailActivity : AppCompatActivity() {
 
+    private var contentTitle = ""
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_content_detail)
@@ -26,6 +28,24 @@ class ContentDetailActivity : AppCompatActivity() {
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
+        }
+
+        contentTitle = intent.getStringExtra("title") ?: ""
+        val title = contentTitle
+        val releaseDate = intent.getStringExtra("releaseDate") ?: ""
+        val description = intent.getStringExtra("description") ?: ""
+        val cast = intent.getStringArrayListExtra("cast") ?: emptyList<String>()
+
+        if (title.isNotEmpty()) {
+            findViewById<TextView>(R.id.tvTitle).text = title
+            findViewById<TextView>(R.id.tvDescription).text = description
+            findViewById<TextView>(R.id.tvReleaseDate).text = releaseDate
+            if (cast.size >= 1) findViewById<TextView>(R.id.tvCast1).text = cast[0]
+            if (cast.size >= 2) findViewById<TextView>(R.id.tvCast2).text = cast[1]
+            if (cast.size >= 3) findViewById<TextView>(R.id.tvCast3).text = cast[2]
+            val videoTitle = "[$title] 공식 예고편"
+            findViewById<TextView>(R.id.tvVideo1Title).text = videoTitle
+            findViewById<TextView>(R.id.tvVideo2Title).text = videoTitle
         }
 
         val tvDesc = findViewById<TextView>(R.id.tvDescription)
@@ -46,11 +66,49 @@ class ContentDetailActivity : AppCompatActivity() {
             tvMore.visibility = View.VISIBLE
         }
 
+        val contentTitle = title.ifEmpty { "왕과사는남자" }
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
-        findViewById<View>(R.id.fabRecord).setOnClickListener { showRecordTypeDialog() }
+        findViewById<View>(R.id.fabRecord).setOnClickListener { showRecordTypeDialog(contentTitle) }
     }
 
-    private fun showRecordTypeDialog() {
+    override fun onResume() {
+        super.onResume()
+        refreshRecords()
+    }
+
+    private fun refreshRecords() {
+        if (contentTitle.isEmpty()) return
+
+        val highlights = RecordRepository.getHighlights(this, contentTitle)
+        val card1 = findViewById<android.view.View>(R.id.cardHighlight1)
+        val card2 = findViewById<android.view.View>(R.id.cardHighlight2)
+        highlights.getOrNull(0)?.let { r ->
+            card1.visibility = android.view.View.VISIBLE
+            findViewById<TextView>(R.id.tvHighlight1Name).text = r.sceneName
+            findViewById<TextView>(R.id.tvHighlight1Time).text = r.timeRange
+        } ?: run { card1.visibility = android.view.View.GONE }
+        highlights.getOrNull(1)?.let { r ->
+            card2.visibility = android.view.View.VISIBLE
+            findViewById<TextView>(R.id.tvHighlight2Name).text = r.sceneName
+            findViewById<TextView>(R.id.tvHighlight2Time).text = r.timeRange
+        } ?: run { card2.visibility = android.view.View.GONE }
+
+        val reviews = RecordRepository.getReviews(this, contentTitle)
+        val rCard1 = findViewById<android.view.View>(R.id.cardReview1)
+        val rCard2 = findViewById<android.view.View>(R.id.cardReview2)
+        reviews.getOrNull(0)?.let { r ->
+            rCard1.visibility = android.view.View.VISIBLE
+            findViewById<TextView>(R.id.tvReview1Date).text = r.savedAt
+            findViewById<TextView>(R.id.tvReview1Text).text = r.reviewText
+        } ?: run { rCard1.visibility = android.view.View.GONE }
+        reviews.getOrNull(1)?.let { r ->
+            rCard2.visibility = android.view.View.VISIBLE
+            findViewById<TextView>(R.id.tvReview2Date).text = r.savedAt
+            findViewById<TextView>(R.id.tvReview2Text).text = r.reviewText
+        } ?: run { rCard2.visibility = android.view.View.GONE }
+    }
+
+    private fun showRecordTypeDialog(title: String) {
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(R.layout.dialog_record_type)
@@ -68,12 +126,12 @@ class ContentDetailActivity : AppCompatActivity() {
         dialog.findViewById<View>(R.id.optionHighlight).setOnClickListener {
             dialog.dismiss()
             startActivity(Intent(this, HighlightRecordActivity::class.java)
-                .putExtra("title", "왕과사는남자")
+                .putExtra("title", title)
                 .putExtra("contentType", "movie"))
         }
         dialog.findViewById<View>(R.id.optionReview).setOnClickListener {
             dialog.dismiss()
-            startActivity(Intent(this, ReviewRecordActivity::class.java).putExtra("title", "왕과사는남자"))
+            startActivity(Intent(this, ReviewRecordActivity::class.java).putExtra("title", title))
         }
 
         dialog.show()

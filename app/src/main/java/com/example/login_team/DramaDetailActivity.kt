@@ -17,6 +17,7 @@ import androidx.core.view.WindowInsetsCompat
 class DramaDetailActivity : AppCompatActivity() {
 
     private var isFavorite = false
+    private var contentTitle = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -29,6 +30,24 @@ class DramaDetailActivity : AppCompatActivity() {
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
             insets
+        }
+
+        contentTitle = intent.getStringExtra("title") ?: ""
+        val title = contentTitle
+        val releaseDate = intent.getStringExtra("releaseDate") ?: ""
+        val description = intent.getStringExtra("description") ?: ""
+        val cast = intent.getStringArrayListExtra("cast") ?: emptyList<String>()
+
+        if (title.isNotEmpty()) {
+            findViewById<TextView>(R.id.tvTitle).text = title
+            findViewById<TextView>(R.id.tvDescription).text = description
+            findViewById<TextView>(R.id.tvReleaseDate).text = releaseDate
+            if (cast.size >= 1) findViewById<TextView>(R.id.tvCast1).text = cast[0]
+            if (cast.size >= 2) findViewById<TextView>(R.id.tvCast2).text = cast[1]
+            if (cast.size >= 3) findViewById<TextView>(R.id.tvCast3).text = cast[2]
+            val videoTitle = "[$title] 공식 예고편"
+            findViewById<TextView>(R.id.tvVideo1Title).text = videoTitle
+            findViewById<TextView>(R.id.tvVideo2Title).text = videoTitle
         }
 
         val tvDesc = findViewById<TextView>(R.id.tvDescription)
@@ -57,23 +76,61 @@ class DramaDetailActivity : AppCompatActivity() {
             )
         }
 
+        val contentTitle = title.ifEmpty { "사랑의 불시착" }
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
         findViewById<View>(R.id.btnHighlightMore).setOnClickListener {
             startActivity(
                 Intent(this, HighlightListActivity::class.java)
-                    .putExtra("title", "사랑의 불시착")
+                    .putExtra("title", contentTitle)
             )
         }
         findViewById<View>(R.id.btnEpisodeMore).setOnClickListener {
             startActivity(
                 Intent(this, EpisodeArchiveActivity::class.java)
-                    .putExtra("title", "사랑의 불시착")
+                    .putExtra("title", contentTitle)
             )
         }
-        findViewById<View>(R.id.fabRecord).setOnClickListener { showRecordTypeDialog() }
+        findViewById<View>(R.id.fabRecord).setOnClickListener { showRecordTypeDialog(contentTitle) }
     }
 
-    private fun showRecordTypeDialog() {
+    override fun onResume() {
+        super.onResume()
+        refreshRecords()
+    }
+
+    private fun refreshRecords() {
+        if (contentTitle.isEmpty()) return
+
+        val highlights = RecordRepository.getHighlights(this, contentTitle)
+        val card1 = findViewById<android.view.View>(R.id.cardHighlight1)
+        val card2 = findViewById<android.view.View>(R.id.cardHighlight2)
+        highlights.getOrNull(0)?.let { r ->
+            card1.visibility = android.view.View.VISIBLE
+            findViewById<TextView>(R.id.tvHighlight1Name).text = r.sceneName
+            findViewById<TextView>(R.id.tvHighlight1Time).text = r.timeRange
+        } ?: run { card1.visibility = android.view.View.GONE }
+        highlights.getOrNull(1)?.let { r ->
+            card2.visibility = android.view.View.VISIBLE
+            findViewById<TextView>(R.id.tvHighlight2Name).text = r.sceneName
+            findViewById<TextView>(R.id.tvHighlight2Time).text = r.timeRange
+        } ?: run { card2.visibility = android.view.View.GONE }
+
+        val episodes = RecordRepository.getEpisodes(this, contentTitle)
+        val eCard1 = findViewById<android.view.View>(R.id.cardEpisode1)
+        val eCard2 = findViewById<android.view.View>(R.id.cardEpisode2)
+        episodes.getOrNull(0)?.let { r ->
+            eCard1.visibility = android.view.View.VISIBLE
+            findViewById<TextView>(R.id.tvEpisode1Label).text = "${r.savedAt} ${r.episode}"
+            findViewById<TextView>(R.id.tvEpisode1Text).text = r.note
+        } ?: run { eCard1.visibility = android.view.View.GONE }
+        episodes.getOrNull(1)?.let { r ->
+            eCard2.visibility = android.view.View.VISIBLE
+            findViewById<TextView>(R.id.tvEpisode2Label).text = "${r.savedAt} ${r.episode}"
+            findViewById<TextView>(R.id.tvEpisode2Text).text = r.note
+        } ?: run { eCard2.visibility = android.view.View.GONE }
+    }
+
+    private fun showRecordTypeDialog(title: String) {
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(R.layout.dialog_record_type_drama)
@@ -91,16 +148,16 @@ class DramaDetailActivity : AppCompatActivity() {
         dialog.findViewById<View>(R.id.optionHighlight).setOnClickListener {
             dialog.dismiss()
             startActivity(Intent(this, HighlightRecordActivity::class.java)
-                .putExtra("title", "사랑의 불시착")
+                .putExtra("title", title)
                 .putExtra("contentType", "drama"))
         }
         dialog.findViewById<View>(R.id.optionEpisode).setOnClickListener {
             dialog.dismiss()
-            startActivity(Intent(this, EpisodeRecordActivity::class.java).putExtra("title", "사랑의 불시착"))
+            startActivity(Intent(this, EpisodeRecordActivity::class.java).putExtra("title", title))
         }
         dialog.findViewById<View>(R.id.optionReview).setOnClickListener {
             dialog.dismiss()
-            startActivity(Intent(this, ReviewRecordActivity::class.java).putExtra("title", "사랑의 불시착"))
+            startActivity(Intent(this, ReviewRecordActivity::class.java).putExtra("title", title))
         }
 
         dialog.show()
