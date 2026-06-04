@@ -21,12 +21,12 @@ import eightbitlab.com.blurview.RenderScriptBlur
 
 object NavBarHelper {
 
-    fun attach(root: FrameLayout, activeIndex: Int) {
+    fun attach(root: FrameLayout, activeIndex: Int, bottomInset: Int = 0) {
         val ctx = root.context
         root.addView(
             build(ctx, root, activeIndex),
             FrameLayout.LayoutParams(sdp(ctx, 340), sdp(ctx, 64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-                bottomMargin = sdp(ctx, 16)
+                bottomMargin = sdp(ctx, 16) + bottomInset
             }
         )
     }

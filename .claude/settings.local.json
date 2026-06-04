@@ -7,7 +7,14 @@
       "Bash(xargs grep -l \"swipe\\\\|ItemTouchHelper\\\\|foreground\\\\|background.*item\" -i)",
       "Bash(xargs grep -l \"swipe\\\\|foreground\\\\|background\")",
       "Bash(xargs grep -l \"item_\")",
-      "Bash(cmd /c \"gradlew.bat assembleDebug 2>&1\")"
+      "Bash(cmd /c \"gradlew.bat assembleDebug 2>&1\")",
+      "Bash(adb logcat *)",
+      "PowerShell(Get-ChildItem *)",
+      "PowerShell(& \"$env:LOCALAPPDATA\\\\Android\\\\Sdk\\\\platform-tools\\\\adb.exe\" logcat -d -s AndroidRuntime:E 2>&1 | Select-Object -Last 60)",
+      "PowerShell($adb = \"$env:LOCALAPPDATA\\\\Android\\\\Sdk\\\\platform-tools\\\\adb.exe\"; & $adb devices)",
+      "PowerShell(Invoke-WebRequest -Uri \"https://www.figma.com/api/mcp/asset/58722cff-37d5-4d51-89b6-a77d191fe40f\" -OutFile \"$env:TEMP\\\\card_screenshot.png\")",
+      "Bash(Get-ChildItem -Path \"C:\\\\Users\\\\wjddb\\\\AndroidStudioProjects\\\\login-app\" -Recurse -Directory)",
+      "Bash(Select-Object -ExpandProperty FullName)"
     ]
   }
 }
