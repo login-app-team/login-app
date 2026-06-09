@@ -1,4 +1,4 @@
-package com.example.login_team
+package com.example.login_team.archive
 
 import android.content.Context
 import android.content.Intent
@@ -8,6 +8,10 @@ import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.ScrollView
+import com.example.login_team.common.ArchiveItem
+import com.example.login_team.common.ArchiveStatus
+import com.example.login_team.common.ContentType
+import com.example.login_team.home.detail.DramaDetailActivity
 
 class ArchiveCompletedView(
     context: Context,
@@ -30,6 +34,8 @@ class ArchiveCompletedView(
         .filter { it.type == selectedType && it.status == ArchiveStatus.COMPLETED }
         .sortedByDescending { it.updatedAt }
 
+    private lateinit var gridContainer: FrameLayout
+
     init {
         installArchiveContent(contentView())
     }
@@ -38,17 +44,28 @@ class ArchiveCompletedView(
         return ScrollView(context).apply {
             clipToPadding = false
             setPadding(0, 0, 0, navigationBarInset + sdp(96))
-            addView(FrameLayout(context).apply {
+            gridContainer = FrameLayout(context).apply {
                 setPadding(0, sdp(24), 0, sdp(24))
-                addView(grid(), FrameLayout.LayoutParams(wrap, wrap, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
-            })
+                addView(grid(visibleItems), LayoutParams(wrap, wrap, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+            }
+            addView(gridContainer)
         }
     }
 
-    private fun grid(): GridLayout {
+    override fun onSearchQuery(query: String) {
+        gridContainer.removeAllViews()
+        val filtered = if (query.isBlank()) visibleItems
+                       else visibleItems.filter { it.title.contains(query, ignoreCase = true) }
+        gridContainer.addView(
+            grid(filtered),
+            LayoutParams(wrap, wrap, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+        )
+    }
+
+    private fun grid(items: List<ArchiveItem>): GridLayout {
         return GridLayout(context).apply {
             columnCount = 3
-            visibleItems.forEach { item ->
+            items.forEach { item ->
                 addView(ImageView(context).apply {
                     setImageResource(item.posterRes)
                     scaleType = ImageView.ScaleType.CENTER_CROP

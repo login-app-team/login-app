@@ -1,4 +1,4 @@
-package com.example.login_team
+package com.example.login_team.archive
 
 import android.content.Context
 import android.content.Context.INPUT_METHOD_SERVICE
@@ -18,14 +18,18 @@ import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.PopupWindow
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.view.doOnAttach
+import com.example.login_team.common.ArchiveStatus
+import com.example.login_team.common.ContentType
 import eightbitlab.com.blurview.BlurAlgorithm
 import eightbitlab.com.blurview.BlurView
 import eightbitlab.com.blurview.RenderEffectBlur
 import eightbitlab.com.blurview.RenderScriptBlur
 import com.example.login_team.R
+import com.example.login_team.home.HomeActivity
+import com.example.login_team.search.SearchActivity
 
 abstract class ArchiveBaseView(
     context: Context,
@@ -36,17 +40,50 @@ abstract class ArchiveBaseView(
     private val onTypeChange: (ContentType) -> Unit,
     private val onStatusChange: (ArchiveStatus) -> Unit
 ) : FrameLayout(context) {
+
+    private var dropdownViews: Pair<View, View>? = null
+
     protected fun installArchiveContent(content: View) {
         removeAllViews()
         setBackgroundColor(color("#212121"))
+
+        // Controls area height: statusBar + top padding + typePill(30) + gap(24) + statusTabs(28) + gap(24) + searchBar(35)
+        val controlsAreaHeight = statusBarInset + sdp(12) +
+                dp(30) + sdp(24) + dp(28) + sdp(24) + sdp(35)
+
+        // Full-height scroll: paddingTop pushes content start below controls at rest;
+        // clipToPadding=false lets it scroll behind the blur overlay above
+        (content as? ScrollView)?.let { sv ->
+            sv.setPadding(sv.paddingLeft, sv.paddingTop + controlsAreaHeight, sv.paddingRight, sv.paddingBottom)
+        }
+        addView(content, LayoutParams(match, match))
+
+        // Blur overlay: always visible, covers status bar + controls area
+        val blurH = controlsAreaHeight + sdp(8)
+        val blurAlgorithm: BlurAlgorithm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            RenderEffectBlur()
+        } else {
+            @Suppress("DEPRECATION")
+            RenderScriptBlur(context)
+        }
+        addView(BlurView(context).apply {
+            doOnAttach {
+                setupWith(this@ArchiveBaseView, blurAlgorithm)
+                    .setBlurRadius(2f)
+                    .setBlurAutoUpdate(true)
+                    .setOverlayColor(Color.argb(204, 33, 33, 33))
+            }
+        }, LayoutParams(match, blurH))
+
+        // Top controls sit on top of the blur
         addView(
             vertical().apply {
                 setPadding(0, statusBarInset + sdp(12), 0, 0)
                 addView(topControls())
-                addView(content, LinearLayout.LayoutParams(match, 0, 1f))
             },
-            LayoutParams(match, match)
+            LayoutParams(match, wrap)
         )
+
         addView(bottomNav(), LayoutParams(sdp(340), sdp(64), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
             bottomMargin = sdp(16)
         })
@@ -83,44 +120,92 @@ abstract class ArchiveBaseView(
                 rotation = 90f
             }, LinearLayout.LayoutParams(dp(12), dp(12)).apply { leftMargin = dp(8) })
             setOnClickListener {
-                showTypeMenu(this)
+                if (dropdownViews != null) dismissTypeMenu() else showTypeMenu(this)
             }
         }
     }
 
     private fun showTypeMenu(anchor: View) {
-        val menu = vertical().apply {
-            background = rounded("#333335", 12f, strokeColor = "#DAFF9E", strokeWidthDp = 1, strokeAlpha = 140)
-            setPadding(0, dp(16), 0, dp(16))
-            ContentType.values().forEach { type ->
-                addView(text(type.label, 14, "#E7E7E7", false).apply {
-                    gravity = Gravity.CENTER
-                    includeFontPadding = false
-                    textSize = 14f
-                    setOnClickListener {
-                        (parent as? ViewGroup)?.let { viewGroup ->
-                            (viewGroup.tag as? PopupWindow)?.dismiss()
-                        }
-                        onTypeChange(type)
-                    }
-                }, LinearLayout.LayoutParams(match, dp(17)))
-                if (type != ContentType.values().last()) {
-                    addView(View(context).apply {
-                        setBackgroundColor(color("#6F6F73"))
-                        alpha = 0.5f
-                    }, LinearLayout.LayoutParams(match, 1).apply {
-                        topMargin = dp(12)
-                        bottomMargin = dp(12)
-                    })
+        // 앵커(드롭다운 버튼) 위치 계산
+        val anchorLoc = IntArray(2)
+        anchor.getLocationInWindow(anchorLoc)
+        val selfLoc = IntArray(2)
+        this.getLocationInWindow(selfLoc)
+        val menuTop = anchorLoc[1] - selfLoc[1] + anchor.height + dp(8)
+
+        // 바깥 터치 차단용 투명 오버레이
+        val touchBlocker = View(context).apply {
+            isClickable = true
+            setOnClickListener { dismissTypeMenu() }
+        }
+
+        val algorithm: BlurAlgorithm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            RenderEffectBlur()
+        } else {
+            @Suppress("DEPRECATION")
+            RenderScriptBlur(context)
+        }
+
+        val menuBlur = BlurView(context).apply {
+            elevation = dp(8).toFloat()
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, sdp(12).toFloat())
                 }
             }
+            clipToOutline = true
+            // 테두리: #DAFF9E, foreground로 클리핑 후 위에 그림
+            foreground = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                cornerRadius = sdp(12).toFloat()
+                setStroke(dp(1), color("#DAFF9E"))
+            }
+            doOnAttach {
+                setupWith(this@ArchiveBaseView, algorithm)
+                    .setBlurRadius(10f)
+                    .setBlurAutoUpdate(true)
+                    .setOverlayColor(Color.argb(20, 59, 59, 62)) // rgba(59,59,62,0.08)
+            }
+
+            addView(vertical().apply {
+                setPadding(sdp(20), sdp(16), sdp(20), sdp(16))
+                ContentType.values().forEachIndexed { idx, type ->
+                    addView(text(type.label, 14, "#E7E7E7", false).apply {
+                        gravity = Gravity.CENTER
+                        includeFontPadding = false
+                        setOnClickListener {
+                            dismissTypeMenu()
+                            onTypeChange(type)
+                        }
+                    }, LinearLayout.LayoutParams(match, dp(17)))
+                    if (idx < ContentType.values().size - 1) {
+                        addView(View(context).apply {
+                            setBackgroundColor(color("#6F6F73"))
+                            alpha = 0.5f
+                        }, LinearLayout.LayoutParams(match, 1).apply {
+                            topMargin = dp(12)
+                            bottomMargin = dp(12)
+                        })
+                    }
+                }
+            }, LayoutParams(match, wrap))
         }
-        val popup = PopupWindow(menu, dp(109), dp(90), true).apply {
-            isOutsideTouchable = true
-            elevation = dp(8).toFloat()
+
+        addView(touchBlocker, LayoutParams(match, match))
+        addView(menuBlur, LayoutParams(dp(109), wrap).apply {
+            gravity = Gravity.TOP or Gravity.END
+            topMargin = menuTop
+            rightMargin = sdp(15)
+        })
+        dropdownViews = Pair(touchBlocker, menuBlur)
+    }
+
+    private fun dismissTypeMenu() {
+        dropdownViews?.let { (blocker, menu) ->
+            removeView(blocker)
+            removeView(menu)
         }
-        menu.tag = popup
-        popup.showAsDropDown(anchor, anchor.width - dp(109), dp(10))
+        dropdownViews = null
     }
 
     private fun statusTabs(): View {
@@ -145,9 +230,14 @@ abstract class ArchiveBaseView(
         }
     }
 
+    protected open fun onSearchQuery(query: String) {}
+
     private fun searchBar(): View {
         return FrameLayout(context).apply {
-            background = rounded("#303033", 12f)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(Color.argb(128, 59, 59, 62))
+                cornerRadius = sdp(12).toFloat()
+            }
             addView(ImageView(context).apply {
                 setImageResource(R.drawable.ic_search)
                 setColorFilter(color("#8C8C90"))
@@ -157,7 +247,7 @@ abstract class ArchiveBaseView(
             })
             addView(EditText(context).apply {
                 hint = "Search"
-                setHintTextColor(color("#E7E7E7"))
+                setHintTextColor(color("#B7B7B8"))
                 setTextColor(color("#E7E7E7"))
                 textSize = ssp(16)
                 typeface = Typeface.create("sans", Typeface.NORMAL)
@@ -172,6 +262,13 @@ abstract class ArchiveBaseView(
                         imm.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT)
                     }
                 }
+                addTextChangedListener(object : android.text.TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                    override fun afterTextChanged(s: android.text.Editable?) {
+                        onSearchQuery(s?.toString() ?: "")
+                    }
+                })
             }, LayoutParams(match, match).apply {
                 leftMargin = sdp(51)
                 rightMargin = sdp(16)
@@ -209,7 +306,9 @@ abstract class ArchiveBaseView(
             }
             addView(horizontal().apply {
                 gravity = Gravity.CENTER
+                isClickable = true  // 탭 영역 터치 통과 차단
                 setPadding(sdp(5), sdp(4), sdp(5), sdp(4))
+                val flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
                 tabs.forEachIndexed { index, icon ->
                     addView(FrameLayout(context).apply {
                         if (index == 2) {
@@ -219,13 +318,24 @@ abstract class ArchiveBaseView(
                         }
                         addView(ImageView(context).apply {
                             setImageResource(icon)
+                            setColorFilter(
+                                if (index == 2) Color.parseColor("#DAFF9E")
+                                else Color.parseColor("#9F9FA1")
+                            )
                         }, LayoutParams(sdp(24), sdp(24), Gravity.CENTER))
-                        when (index) {
-                            0 -> setOnClickListener {
-                                context.startActivity(Intent(context, HomeActivity::class.java))
-                            }
-                            2 -> setOnClickListener {
-                                context.startActivity(Intent(context, MainActivity::class.java))
+                        // 모든 탭에 클릭 리스너를 달아 터치 이벤트를 반드시 소비
+                        setOnClickListener {
+                            when (index) {
+                                0 -> context.startActivity(
+                                    Intent(context, HomeActivity::class.java).addFlags(flags)
+                                )
+                                1 -> context.startActivity(
+                                    Intent(context, SearchActivity::class.java).addFlags(flags)
+                                )
+                                2 -> context.startActivity(
+                                    Intent(context, MainActivity::class.java).addFlags(flags)
+                                )
+                                // 3·4번 탭은 미구현이므로 클릭만 소비
                             }
                         }
                     }, LinearLayout.LayoutParams(0, match, 1f))
@@ -282,7 +392,7 @@ abstract class ArchiveBaseView(
     }
 
     protected companion object {
-        const val match = ViewGroup.LayoutParams.MATCH_PARENT
-        const val wrap = ViewGroup.LayoutParams.WRAP_CONTENT
+        const val match = LayoutParams.MATCH_PARENT
+        const val wrap = LayoutParams.WRAP_CONTENT
     }
 }

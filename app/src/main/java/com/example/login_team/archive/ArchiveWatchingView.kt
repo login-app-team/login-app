@@ -1,4 +1,4 @@
-package com.example.login_team
+package com.example.login_team.archive
 
 import android.content.Context
 import android.graphics.Color
@@ -11,6 +11,9 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.example.login_team.common.ArchiveItem
+import com.example.login_team.common.ArchiveStatus
+import com.example.login_team.common.ContentType
 import com.example.login_team.R
 
 class ArchiveWatchingView(
@@ -20,7 +23,8 @@ class ArchiveWatchingView(
     statusBarInset: Int,
     navigationBarInset: Int,
     onTypeChange: (ContentType) -> Unit,
-    onStatusChange: (ArchiveStatus) -> Unit
+    onStatusChange: (ArchiveStatus) -> Unit,
+    private val onItemComplete: (String) -> Unit
 ) : ArchiveBaseView(
     context,
     selectedType,
@@ -34,6 +38,8 @@ class ArchiveWatchingView(
         .filter { it.type == selectedType && it.status == ArchiveStatus.WATCHING }
         .sortedByDescending { it.updatedAt }
 
+    private lateinit var rowContainer: LinearLayout
+
     init {
         installArchiveContent(contentView())
     }
@@ -42,13 +48,25 @@ class ArchiveWatchingView(
         return ScrollView(context).apply {
             clipToPadding = false
             setPadding(0, 0, 0, navigationBarInset + sdp(96))
-            addView(vertical().apply {
+            rowContainer = vertical().apply {
                 setPadding(sdp(15), sdp(24), sdp(17), sdp(24))
                 visibleItems.forEach { item ->
                     addView(row(item), LinearLayout.LayoutParams(match, sdp(76)).apply {
                         bottomMargin = sdp(12)
                     })
                 }
+            }
+            addView(rowContainer)
+        }
+    }
+
+    override fun onSearchQuery(query: String) {
+        rowContainer.removeAllViews()
+        val filtered = if (query.isBlank()) visibleItems
+                       else visibleItems.filter { it.title.contains(query, ignoreCase = true) }
+        filtered.forEach { item ->
+            rowContainer.addView(row(item), LinearLayout.LayoutParams(match, sdp(76)).apply {
+                bottomMargin = sdp(12)
             })
         }
     }
@@ -77,7 +95,8 @@ class ArchiveWatchingView(
                     setColorFilter(Color.parseColor("#212121"))
                     scaleType = ImageView.ScaleType.FIT_CENTER
                 }, LinearLayout.LayoutParams(sdp(20), sdp(20)))
-            }, FrameLayout.LayoutParams(sdp(51), match, Gravity.END or Gravity.CENTER_VERTICAL))
+                setOnClickListener { onItemComplete(item.id) }
+            }, LayoutParams(sdp(51), match, Gravity.END or Gravity.CENTER_VERTICAL))
 
             foreground = rowContent(item).apply {
                 setOnTouchListener { view, event ->
@@ -104,7 +123,7 @@ class ArchiveWatchingView(
                     }
                 }
             }
-            addView(foreground, FrameLayout.LayoutParams(match, match))
+            addView(foreground, LayoutParams(match, match))
         }
     }
 

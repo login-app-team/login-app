@@ -364,96 +364,19 @@
 
                 </LinearLayout>
 
-                <!-- 명장면 카드 3개 -->
-                <LinearLayout
+                <!-- 명장면 카드 (스와이프) -->
+                <HorizontalScrollView
                     android:layout_width="match_parent"
                     android:layout_height="68dp"
-                    android:orientation="horizontal"
-                    android:layout_marginTop="16dp">
-
+                    android:layout_marginTop="16dp"
+                    android:scrollbars="none"
+                    android:clipToPadding="false">
                     <LinearLayout
-                        android:id="@+id/cardHighlight1"
-                        android:layout_width="0dp"
+                        android:id="@+id/highlightCardContainer"
+                        android:layout_width="wrap_content"
                         android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:orientation="vertical"
-                        android:gravity="center_vertical"
-                        android:background="@drawable/shape_card"
-                        android:paddingStart="12dp"
-                        android:layout_marginEnd="12dp"
-                        android:visibility="gone">
-
-                        <TextView
-                            android:id="@+id/tvHighlight1Name"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="명장면이름"
-                            android:textColor="#E7E7E7"
-                            android:textSize="12sp"
-                            android:textStyle="bold"/>
-
-                        <TextView
-                            android:id="@+id/tvHighlight1Time"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="00:00 ~ 00:00"
-                            android:textColor="#E7E7E7"
-                            android:textSize="11sp"/>
-
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:id="@+id/cardHighlight2"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:orientation="vertical"
-                        android:gravity="center_vertical"
-                        android:background="@drawable/shape_card"
-                        android:paddingStart="12dp"
-                        android:layout_marginEnd="12dp"
-                        android:visibility="gone">
-
-                        <TextView
-                            android:id="@+id/tvHighlight2Name"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="명장면이름"
-                            android:textColor="#E7E7E7"
-                            android:textSize="12sp"
-                            android:textStyle="bold"/>
-
-                        <TextView
-                            android:id="@+id/tvHighlight2Time"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
-                            android:text="00:00 ~ 00:00"
-                            android:textColor="#E7E7E7"
-                            android:textSize="11sp"/>
-
-                    </LinearLayout>
-
-                    <FrameLayout
-                        android:id="@+id/btnAddHighlight"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:background="@drawable/shape_card"
-                        android:clickable="true"
-                        android:focusable="true">
-
-                        <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:layout_gravity="center"
-                            android:src="@drawable/ic_add"
-                            android:contentDescription="명장면 추가"/>
-
-                    </FrameLayout>
-
-                </LinearLayout>
+                        android:orientation="horizontal"/>
+                </HorizontalScrollView>
 
             </LinearLayout>
 
@@ -495,7 +418,9 @@
                             android:paddingEnd="8dp"
                             android:paddingTop="8dp"
                             android:paddingBottom="8dp"
-                            android:layout_marginEnd="8dp"/>
+                            android:layout_marginEnd="8dp"
+                            android:clickable="true"
+                            android:focusable="true"/>
 
                         <!-- 비활성: 총평 -->
                         <TextView
@@ -510,7 +435,9 @@
                             android:paddingStart="8dp"
                             android:paddingEnd="8dp"
                             android:paddingTop="8dp"
-                            android:paddingBottom="8dp"/>
+                            android:paddingBottom="8dp"
+                            android:clickable="true"
+                            android:focusable="true"/>
 
                     </LinearLayout>
 
@@ -541,113 +468,13 @@
 
                 </LinearLayout>
 
-                <!-- 기록 카드 1 -->
+                <!-- 기록 카드 (동적) + + 카드 -->
                 <LinearLayout
-                    android:id="@+id/cardEpisode1"
+                    android:id="@+id/recordCardContainer"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:background="@drawable/shape_card"
-                    android:padding="16dp"
-                    android:layout_marginTop="16dp"
-                    android:visibility="gone">
-
-                    <TextView
-                        android:id="@+id/tvEpisode1Label"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text=""
-                        android:textColor="#3B3B3E"
-                        android:textSize="12sp"
-                        android:textStyle="bold"
-                        android:background="@drawable/shape_date_badge"
-                        android:paddingStart="8dp"
-                        android:paddingEnd="8dp"
-                        android:paddingTop="2dp"
-                        android:paddingBottom="2dp"/>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:layout_marginTop="10dp">
-
-                        <TextView
-                            android:id="@+id/tvEpisode1Text"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text=""
-                            android:textColor="#E7E7E7"
-                            android:textSize="12sp"
-                            android:maxLines="2"
-                            android:ellipsize="end"/>
-
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:layout_marginStart="8dp"
-                            android:src="@drawable/ic_chevron_right"
-                            android:contentDescription="@null"/>
-
-                    </LinearLayout>
-
-                </LinearLayout>
-
-                <!-- 기록 카드 2 -->
-                <LinearLayout
-                    android:id="@+id/cardEpisode2"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:background="@drawable/shape_card"
-                    android:padding="16dp"
-                    android:layout_marginTop="8dp"
-                    android:visibility="gone">
-
-                    <TextView
-                        android:id="@+id/tvEpisode2Label"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text=""
-                        android:textColor="#3B3B3E"
-                        android:textSize="12sp"
-                        android:textStyle="bold"
-                        android:background="@drawable/shape_date_badge"
-                        android:paddingStart="8dp"
-                        android:paddingEnd="8dp"
-                        android:paddingTop="2dp"
-                        android:paddingBottom="2dp"/>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:layout_marginTop="10dp">
-
-                        <TextView
-                            android:id="@+id/tvEpisode2Text"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text=""
-                            android:textColor="#E7E7E7"
-                            android:textSize="12sp"
-                            android:maxLines="2"
-                            android:ellipsize="end"/>
-
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:layout_marginStart="8dp"
-                            android:src="@drawable/ic_chevron_right"
-                            android:contentDescription="@null"/>
-
-                    </LinearLayout>
-
-                </LinearLayout>
+                    android:layout_marginTop="16dp"/>
 
             </LinearLayout>
 

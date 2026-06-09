@@ -1,4 +1,4 @@
-package com.example.login_team
+package com.example.login_team.common
 
 import android.content.Context
 import org.json.JSONArray
@@ -62,6 +62,28 @@ object RecordRepository {
             )
         }.reversed()
 
+    fun updateHighlight(ctx: Context, original: HighlightRecord, updated: HighlightRecord) {
+        val key = "highlights_${original.contentTitle}"
+        val arr = load(ctx, key)
+        for (i in 0 until arr.length()) {
+            val obj = arr.getJSONObject(i)
+            if (obj.getString("sceneName") == original.sceneName &&
+                obj.getString("timeRange") == original.timeRange &&
+                obj.getString("savedAt") == original.savedAt) {
+                arr.put(i, JSONObject().apply {
+                    put("contentTitle", updated.contentTitle)
+                    put("sceneName", updated.sceneName)
+                    put("timeRange", updated.timeRange)
+                    put("comment", updated.comment)
+                    put("episode", updated.episode)
+                    put("savedAt", updated.savedAt)
+                })
+                break
+            }
+        }
+        prefs(ctx).edit().putString(key, arr.toString()).apply()
+    }
+
     // ─── 총평 ───
     fun saveReview(ctx: Context, r: ReviewRecord) {
         val key = "reviews_${r.contentTitle}"
@@ -82,6 +104,24 @@ object RecordRepository {
                 getString("savedAt")
             )
         }.reversed()
+
+    fun updateReview(ctx: Context, original: ReviewRecord, updated: ReviewRecord) {
+        val key = "reviews_${original.contentTitle}"
+        val arr = load(ctx, key)
+        for (i in 0 until arr.length()) {
+            val obj = arr.getJSONObject(i)
+            if (obj.getString("reviewText") == original.reviewText &&
+                obj.getString("savedAt") == original.savedAt) {
+                arr.put(i, JSONObject().apply {
+                    put("contentTitle", updated.contentTitle)
+                    put("reviewText", updated.reviewText)
+                    put("savedAt", updated.savedAt)
+                })
+                break
+            }
+        }
+        prefs(ctx).edit().putString(key, arr.toString()).apply()
+    }
 
     // ─── 회차별 기록 ───
     fun saveEpisode(ctx: Context, r: EpisodeRecord) {
@@ -105,6 +145,25 @@ object RecordRepository {
                 getString("savedAt")
             )
         }.reversed()
+
+    fun updateEpisode(ctx: Context, original: EpisodeRecord, updated: EpisodeRecord) {
+        val key = "episodes_${original.contentTitle}"
+        val arr = load(ctx, key)
+        for (i in 0 until arr.length()) {
+            val obj = arr.getJSONObject(i)
+            if (obj.getString("episode") == original.episode &&
+                obj.getString("savedAt") == original.savedAt) {
+                arr.put(i, JSONObject().apply {
+                    put("contentTitle", updated.contentTitle)
+                    put("episode", updated.episode)
+                    put("note", updated.note)
+                    put("savedAt", updated.savedAt)
+                })
+                break
+            }
+        }
+        prefs(ctx).edit().putString(key, arr.toString()).apply()
+    }
 
     // ─── 내부 헬퍼 ───
     private fun prefs(ctx: Context) =

@@ -1,4 +1,4 @@
-package com.example.login_team
+package com.example.login_team.common
 
 import android.content.Context
 import android.content.Intent
@@ -14,6 +14,10 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import androidx.core.view.doOnAttach
+import com.example.login_team.R
+import com.example.login_team.archive.MainActivity
+import com.example.login_team.home.HomeActivity
+import com.example.login_team.search.SearchActivity
 import eightbitlab.com.blurview.BlurAlgorithm
 import eightbitlab.com.blurview.BlurView
 import eightbitlab.com.blurview.RenderEffectBlur
@@ -63,6 +67,7 @@ object NavBarHelper {
                 LinearLayout(context).apply {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = Gravity.CENTER
+                    isClickable = true  // 탭 영역 터치가 뒤 뷰로 통과하지 않도록 차단
                     setPadding(sdp(context, 5), sdp(context, 4), sdp(context, 5), sdp(context, 4))
                     tabs.forEachIndexed { index, icon ->
                         addView(FrameLayout(context).apply {
@@ -82,12 +87,20 @@ object NavBarHelper {
                                 },
                                 FrameLayout.LayoutParams(sdp(context, 24), sdp(context, 24), Gravity.CENTER)
                             )
-                            when (index) {
-                                0 -> setOnClickListener {
-                                    context.startActivity(Intent(context, HomeActivity::class.java))
-                                }
-                                2 -> setOnClickListener {
-                                    context.startActivity(Intent(context, MainActivity::class.java))
+                            // 모든 탭에 클릭 리스너를 달아 터치 이벤트를 반드시 소비
+                            setOnClickListener {
+                                val flags = Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                                when (index) {
+                                    0 -> context.startActivity(
+                                        Intent(context, HomeActivity::class.java).addFlags(flags)
+                                    )
+                                    1 -> context.startActivity(
+                                        Intent(context, SearchActivity::class.java).addFlags(flags)
+                                    )
+                                    2 -> context.startActivity(
+                                        Intent(context, MainActivity::class.java).addFlags(flags)
+                                    )
+                                    // 3·4번 탭은 미구현이므로 클릭만 소비
                                 }
                             }
                         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))

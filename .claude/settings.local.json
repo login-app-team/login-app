@@ -14,7 +14,14 @@
       "PowerShell($adb = \"$env:LOCALAPPDATA\\\\Android\\\\Sdk\\\\platform-tools\\\\adb.exe\"; & $adb devices)",
       "PowerShell(Invoke-WebRequest -Uri \"https://www.figma.com/api/mcp/asset/58722cff-37d5-4d51-89b6-a77d191fe40f\" -OutFile \"$env:TEMP\\\\card_screenshot.png\")",
       "Bash(Get-ChildItem -Path \"C:\\\\Users\\\\wjddb\\\\AndroidStudioProjects\\\\login-app\" -Recurse -Directory)",
-      "Bash(Select-Object -ExpandProperty FullName)"
+      "Bash(Select-Object -ExpandProperty FullName)",
+      "PowerShell(tree *)",
+      "PowerShell(\\(Get-ChildItem -Path \"C:\\\\Users\\\\wjddb\\\\AndroidStudioProjects\\\\login-app\" -Recurse -File | Measure-Object\\).Count)",
+      "mcp__figma__get_screenshot",
+      "Bash(./gradlew.bat assembleDebug)",
+      "Bash(./gradlew.bat clean *)",
+      "Bash(./gradlew.bat assembleDebug --info)",
+      "Bash(./gradlew.bat compileDebugKotlin)"
     ]
   }
 }

@@ -1,4 +1,4 @@
-package com.example.login_team
+package com.example.login_team.common
 
 import java.io.Serializable
 

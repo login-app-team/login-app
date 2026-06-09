@@ -12,7 +12,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.LoginTeam">
         <activity
-            android:name=".HomeActivity"
+            android:name=".home.HomeActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -20,30 +20,43 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".MainActivity"
+            android:name=".archive.MainActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustPan"/>
         <activity
-            android:name=".ContentDetailActivity"
+            android:name=".home.detail.ContentDetailActivity"
             android:exported="false"/>
         <activity
-            android:name=".HighlightRecordActivity"
+            android:name=".home.detail.HighlightRecordActivity"
             android:exported="false"/>
         <activity
-            android:name=".ReviewRecordActivity"
+            android:name=".home.detail.ReviewRecordActivity"
             android:exported="false"/>
         <activity
-            android:name=".DramaDetailActivity"
+            android:name=".home.detail.DramaDetailActivity"
             android:exported="false"/>
         <activity
-            android:name=".EpisodeRecordActivity"
+            android:name=".home.detail.EpisodeRecordActivity"
             android:exported="false"/>
         <activity
-            android:name=".HighlightListActivity"
+            android:name=".home.detail.HighlightListActivity"
             android:exported="false"/>
         <activity
-            android:name=".EpisodeArchiveActivity"
+            android:name=".home.detail.ReviewListActivity"
             android:exported="false"/>
+        <activity
+            android:name=".home.detail.ReviewDetailActivity"
+            android:exported="false"/>
+        <activity
+            android:name=".home.detail.EpisodeArchiveActivity"
+            android:exported="false"/>
+        <activity
+            android:name=".home.detail.EpisodeDetailActivity"
+            android:exported="false"/>
+        <activity
+            android:name=".search.SearchActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustPan"/>
     </application>
 
 </manifest>
