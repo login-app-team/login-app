@@ -1,4 +1,4 @@
-package com.example.login_team
+package com.example.login_team.common
 
 enum class ContentType(val label: String) {
     TV("드라마"),

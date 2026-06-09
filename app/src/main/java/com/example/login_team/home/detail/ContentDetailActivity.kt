@@ -1,17 +1,26 @@
-package com.example.login_team
+package com.example.login_team.home.detail
 
 import android.app.Dialog
 import android.content.Intent
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.graphics.Paint
 import android.os.Bundle
+import android.text.TextUtils
+import android.view.Gravity
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.example.login_team.common.NavBarHelper
+import com.example.login_team.R
+import com.example.login_team.common.RecordRepository
 
 class ContentDetailActivity : AppCompatActivity() {
 
@@ -61,13 +70,27 @@ class ContentDetailActivity : AppCompatActivity() {
         }
         tvCollapse.setOnClickListener {
             tvDesc.maxLines = 3
-            tvDesc.ellipsize = android.text.TextUtils.TruncateAt.END
+            tvDesc.ellipsize = TextUtils.TruncateAt.END
             tvCollapse.visibility = View.GONE
             tvMore.visibility = View.VISIBLE
         }
 
         val contentTitle = title.ifEmpty { "왕과사는남자" }
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
+        findViewById<View>(R.id.btnHighlightMore).setOnClickListener {
+            startActivity(
+                Intent(this, HighlightListActivity::class.java)
+                    .putExtra("title", contentTitle)
+            )
+        }
+        findViewById<View>(R.id.btnReviewMore).setOnClickListener {
+            startActivity(
+                Intent(this, ReviewListActivity::class.java)
+                    .putExtra("title", contentTitle)
+                    .putExtra("releaseDate", releaseDate)
+                    .putExtra("contentType", "movie")
+            )
+        }
         findViewById<View>(R.id.fabRecord).setOnClickListener { showRecordTypeDialog(contentTitle) }
     }
 
@@ -78,35 +101,96 @@ class ContentDetailActivity : AppCompatActivity() {
 
     private fun refreshRecords() {
         if (contentTitle.isEmpty()) return
-
-        val highlights = RecordRepository.getHighlights(this, contentTitle)
-        val card1 = findViewById<android.view.View>(R.id.cardHighlight1)
-        val card2 = findViewById<android.view.View>(R.id.cardHighlight2)
-        highlights.getOrNull(0)?.let { r ->
-            card1.visibility = android.view.View.VISIBLE
-            findViewById<TextView>(R.id.tvHighlight1Name).text = r.sceneName
-            findViewById<TextView>(R.id.tvHighlight1Time).text = r.timeRange
-        } ?: run { card1.visibility = android.view.View.GONE }
-        highlights.getOrNull(1)?.let { r ->
-            card2.visibility = android.view.View.VISIBLE
-            findViewById<TextView>(R.id.tvHighlight2Name).text = r.sceneName
-            findViewById<TextView>(R.id.tvHighlight2Time).text = r.timeRange
-        } ?: run { card2.visibility = android.view.View.GONE }
+        refreshHighlightCards()
 
         val reviews = RecordRepository.getReviews(this, contentTitle)
-        val rCard1 = findViewById<android.view.View>(R.id.cardReview1)
-        val rCard2 = findViewById<android.view.View>(R.id.cardReview2)
+        val rCard1 = findViewById<View>(R.id.cardReview1)
+        val rCard2 = findViewById<View>(R.id.cardReview2)
         reviews.getOrNull(0)?.let { r ->
-            rCard1.visibility = android.view.View.VISIBLE
+            rCard1.visibility = View.VISIBLE
             findViewById<TextView>(R.id.tvReview1Date).text = r.savedAt
             findViewById<TextView>(R.id.tvReview1Text).text = r.reviewText
-        } ?: run { rCard1.visibility = android.view.View.GONE }
+        } ?: run { rCard1.visibility = View.GONE }
         reviews.getOrNull(1)?.let { r ->
-            rCard2.visibility = android.view.View.VISIBLE
+            rCard2.visibility = View.VISIBLE
             findViewById<TextView>(R.id.tvReview2Date).text = r.savedAt
             findViewById<TextView>(R.id.tvReview2Text).text = r.reviewText
-        } ?: run { rCard2.visibility = android.view.View.GONE }
+        } ?: run { rCard2.visibility = View.GONE }
     }
+
+    private fun refreshHighlightCards() {
+        val container = findViewById<LinearLayout>(R.id.highlightCardContainer)
+        container.removeAllViews()
+
+        val highlights = RecordRepository.getHighlights(this, contentTitle)
+        val cardLp = LinearLayout.LayoutParams(dp(102), LinearLayout.LayoutParams.MATCH_PARENT).apply {
+            marginEnd = dp(12)
+        }
+
+        highlights.forEach { r ->
+            container.addView(buildHighlightCard(r.sceneName, r.timeRange), cardLp)
+        }
+
+        // + 추가 카드 (항상 마지막)
+        container.addView(buildAddCard(), LinearLayout.LayoutParams(dp(102), LinearLayout.LayoutParams.MATCH_PARENT))
+    }
+
+    private fun buildHighlightCard(sceneName: String, timeRange: String): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(15), 0, dp(8), 0)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#3B3B3E"))
+                cornerRadius = dp(12).toFloat()
+            }
+
+            addView(TextView(this@ContentDetailActivity).apply {
+                text = sceneName
+                setTextColor(Color.parseColor("#E7E7E7"))
+                textSize = 12f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setLineSpacing(0f, 1.5f)
+                includeFontPadding = false
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+
+            addView(TextView(this@ContentDetailActivity).apply {
+                text = timeRange
+                setTextColor(Color.parseColor("#E7E7E7"))
+                textSize = 11f
+                includeFontPadding = false
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                topMargin = dp(4)
+            })
+        }
+    }
+
+    private fun buildAddCard(): FrameLayout {
+        return FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#3B3B3E"))
+                cornerRadius = dp(12).toFloat()
+            }
+            isClickable = true
+            isFocusable = true
+            addView(ImageView(this@ContentDetailActivity).apply {
+                setImageResource(R.drawable.ic_add)
+            }, FrameLayout.LayoutParams(dp(24), dp(24)).apply {
+                gravity = Gravity.CENTER
+            })
+            setOnClickListener {
+                startActivity(
+                    Intent(this@ContentDetailActivity, HighlightRecordActivity::class.java)
+                        .putExtra("title", contentTitle)
+                        .putExtra("contentType", "movie")
+                )
+            }
+        }
+    }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     private fun showRecordTypeDialog(title: String) {
         val dialog = Dialog(this)
@@ -125,7 +209,8 @@ class ContentDetailActivity : AppCompatActivity() {
 
         dialog.findViewById<View>(R.id.optionHighlight).setOnClickListener {
             dialog.dismiss()
-            startActivity(Intent(this, HighlightRecordActivity::class.java)
+            startActivity(
+                Intent(this, HighlightRecordActivity::class.java)
                 .putExtra("title", title)
                 .putExtra("contentType", "movie"))
         }

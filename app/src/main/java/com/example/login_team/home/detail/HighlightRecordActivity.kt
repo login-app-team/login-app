@@ -1,4 +1,4 @@
-package com.example.login_team
+package com.example.login_team.home.detail
 
 import android.app.AlertDialog
 import android.app.Dialog
@@ -19,6 +19,8 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.example.login_team.R
+import com.example.login_team.common.RecordRepository
 
 class HighlightRecordActivity : AppCompatActivity() {
 
@@ -27,6 +29,14 @@ class HighlightRecordActivity : AppCompatActivity() {
     private lateinit var tvStartTime: TextView
     private lateinit var tvEndTime: TextView
     private var contentTitle = ""
+
+    // 편집 모드 원본 데이터
+    private var isEditMode = false
+    private var originalSceneName = ""
+    private var originalTimeRange = ""
+    private var originalComment = ""
+    private var originalEpisode = ""
+    private var originalSavedAt = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,6 +61,35 @@ class HighlightRecordActivity : AppCompatActivity() {
         findViewById<View>(R.id.episodeChipRow).visibility =
             if (isDrama) View.VISIBLE else View.GONE
 
+        // 편집 모드: 기존 데이터 pre-fill
+        isEditMode = intent.getBooleanExtra("editMode", false)
+        if (isEditMode) {
+            originalSceneName = intent.getStringExtra("editSceneName") ?: ""
+            originalTimeRange = intent.getStringExtra("editTimeRange") ?: ""
+            originalComment   = intent.getStringExtra("editComment") ?: ""
+            originalEpisode   = intent.getStringExtra("editEpisode") ?: ""
+            originalSavedAt   = intent.getStringExtra("editSavedAt") ?: ""
+
+            findViewById<EditText>(R.id.etSceneName).setText(originalSceneName)
+            findViewById<EditText>(R.id.etComment).setText(originalComment)
+
+            // 시간 파싱: "00:00 ~ 00:00" 또는 "00:00 - 00:00" 형식 모두 처리
+            val parts = originalTimeRange.split(Regex(" [~\\-] "))
+            if (parts.size == 2) {
+                tvStartTime.text = parts[0]
+                tvEndTime.text   = parts[1]
+            }
+
+            // 화수 복원
+            if (originalEpisode.isNotEmpty()) {
+                val epNum = originalEpisode.replace("화", "").toIntOrNull() ?: 1
+                selectedEpisode = epNum
+                tvEpisode.text = originalEpisode
+            }
+
+            findViewById<TextView>(R.id.btnSave).text = "수정"
+        }
+
         tvStartTime.setOnClickListener { showTimeInputDialog(tvStartTime) }
         tvEndTime.setOnClickListener { showTimeInputDialog(tvEndTime) }
 
@@ -70,18 +109,33 @@ class HighlightRecordActivity : AppCompatActivity() {
         val comment = findViewById<EditText>(R.id.etComment).text.toString().trim()
         val episode = if (intent.getStringExtra("contentType") == "drama") "${selectedEpisode}화" else ""
 
-        RecordRepository.saveHighlight(
-            this,
-            RecordRepository.HighlightRecord(
-                contentTitle = contentTitle,
-                sceneName = sceneName,
-                timeRange = "${tvStartTime.text} ~ ${tvEndTime.text}",
-                comment = comment,
-                episode = episode,
-                savedAt = RecordRepository.today()
-            )
+        val updatedRecord = RecordRepository.HighlightRecord(
+            contentTitle = contentTitle,
+            sceneName = sceneName,
+            timeRange = "${tvStartTime.text} ~ ${tvEndTime.text}",
+            comment = comment,
+            episode = episode,
+            savedAt = if (isEditMode) originalSavedAt else RecordRepository.today()
         )
-        Toast.makeText(this, "명장면이 저장됐어요!", Toast.LENGTH_SHORT).show()
+
+        if (isEditMode) {
+            RecordRepository.updateHighlight(
+                this,
+                RecordRepository.HighlightRecord(
+                    contentTitle = contentTitle,
+                    sceneName = originalSceneName,
+                    timeRange = originalTimeRange,
+                    comment = originalComment,
+                    episode = originalEpisode,
+                    savedAt = originalSavedAt
+                ),
+                updatedRecord
+            )
+            Toast.makeText(this, "수정됐어요!", Toast.LENGTH_SHORT).show()
+        } else {
+            RecordRepository.saveHighlight(this, updatedRecord)
+            Toast.makeText(this, "명장면이 저장됐어요!", Toast.LENGTH_SHORT).show()
+        }
         finish()
     }
 
