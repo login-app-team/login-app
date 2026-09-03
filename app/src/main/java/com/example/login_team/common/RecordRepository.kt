@@ -23,7 +23,8 @@ object RecordRepository {
     data class ReviewRecord(
         val contentTitle: String,
         val reviewText: String,
-        val savedAt: String
+        val savedAt: String,
+        val emotionIndex: Int = -1
     )
 
     data class EpisodeRecord(
@@ -92,6 +93,7 @@ object RecordRepository {
             put("contentTitle", r.contentTitle)
             put("reviewText", r.reviewText)
             put("savedAt", r.savedAt)
+            put("emotionIndex", r.emotionIndex)
         })
         prefs(ctx).edit().putString(key, arr.toString()).apply()
     }
@@ -101,7 +103,8 @@ object RecordRepository {
             ReviewRecord(
                 getString("contentTitle"),
                 getString("reviewText"),
-                getString("savedAt")
+                getString("savedAt"),
+                optInt("emotionIndex", -1)
             )
         }.reversed()
 
@@ -116,6 +119,7 @@ object RecordRepository {
                     put("contentTitle", updated.contentTitle)
                     put("reviewText", updated.reviewText)
                     put("savedAt", updated.savedAt)
+                    put("emotionIndex", updated.emotionIndex)
                 })
                 break
             }

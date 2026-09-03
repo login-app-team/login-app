@@ -3,12 +3,14 @@ package com.example.login_team.home.detail
 import android.app.Dialog
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.drawable.GradientDrawable
 import android.graphics.Paint
 import android.os.Bundle
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.Window
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -25,6 +27,7 @@ import com.example.login_team.common.RecordRepository
 class ContentDetailActivity : AppCompatActivity() {
 
     private var contentTitle = ""
+    private var isFavorite = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -32,6 +35,12 @@ class ContentDetailActivity : AppCompatActivity() {
 
         val rootLayout = findViewById<FrameLayout>(R.id.rootLayout)
         NavBarHelper.attach(rootLayout, 0)
+
+        clipToCircle(findViewById(R.id.ivCast1))
+        clipToCircle(findViewById(R.id.ivCast2))
+        clipToCircle(findViewById(R.id.ivCast3))
+        clipToRoundRect(findViewById(R.id.ivVideoThumb1), dp(8))
+        clipToRoundRect(findViewById(R.id.ivVideoThumb2), dp(8))
 
         ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -77,6 +86,7 @@ class ContentDetailActivity : AppCompatActivity() {
 
         val contentTitle = title.ifEmpty { "왕과사는남자" }
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
+        findViewById<ImageView>(R.id.btnFavorite).setOnClickListener { toggleFavorite(it as ImageView) }
         findViewById<View>(R.id.btnHighlightMore).setOnClickListener {
             startActivity(
                 Intent(this, HighlightListActivity::class.java)
@@ -191,6 +201,31 @@ class ContentDetailActivity : AppCompatActivity() {
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun toggleFavorite(heart: ImageView) {
+        isFavorite = !isFavorite
+        heart.setColorFilter(
+            Color.parseColor(if (isFavorite) "#DAFF9E" else "#9F9FA1")
+        )
+    }
+
+    private fun clipToCircle(view: View) {
+        view.clipToOutline = true
+        view.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(v: View, outline: Outline) {
+                outline.setOval(0, 0, v.width, v.height)
+            }
+        }
+    }
+
+    private fun clipToRoundRect(view: View, radiusPx: Int) {
+        view.clipToOutline = true
+        view.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(v: View, outline: Outline) {
+                outline.setRoundRect(0, 0, v.width, v.height, radiusPx.toFloat())
+            }
+        }
+    }
 
     private fun showRecordTypeDialog(title: String) {
         val dialog = Dialog(this)

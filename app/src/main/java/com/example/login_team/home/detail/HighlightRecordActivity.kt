@@ -1,11 +1,9 @@
 package com.example.login_team.home.detail
 
-import android.app.AlertDialog
 import android.app.Dialog
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
-import android.text.InputType
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -140,19 +138,31 @@ class HighlightRecordActivity : AppCompatActivity() {
     }
 
     private fun showTimeInputDialog(target: TextView) {
-        val et = EditText(this).apply {
-            inputType = InputType.TYPE_CLASS_TEXT
-            hint = "예) 01:23"
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_time_input)
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            val lp = attributes
+            lp.dimAmount = 0.49f
+            attributes = lp
+        }
+
+        val etTime = dialog.findViewById<EditText>(R.id.etTimeInput).apply {
             setText(target.text)
             selectAll()
-            setPadding(48, 32, 48, 32)
         }
-        AlertDialog.Builder(this)
-            .setTitle("시간 입력 (분:초)")
-            .setView(et)
-            .setPositiveButton("확인") { _, _ -> target.text = et.text }
-            .setNegativeButton("취소", null)
-            .show()
+
+        dialog.findViewById<View>(R.id.btnCloseTimeDialog).setOnClickListener { dialog.dismiss() }
+        dialog.findViewById<View>(R.id.btnTimeCancel).setOnClickListener { dialog.dismiss() }
+        dialog.findViewById<View>(R.id.btnTimeConfirm).setOnClickListener {
+            target.text = etTime.text
+            dialog.dismiss()
+        }
+
+        dialog.show()
     }
 
     private fun showEpisodePopup(anchor: View) {

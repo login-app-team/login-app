@@ -312,6 +312,7 @@ class DramaDetailActivity : AppCompatActivity() {
                         .putExtra("savedAt", r.savedAt)
                         .putExtra("releaseDate", releaseDate)
                         .putExtra("contentType", "drama")
+                        .putExtra("emotionIndex", r.emotionIndex)
                 )
             }
 

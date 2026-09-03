@@ -28,6 +28,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:background="#3B3B3E"
+                    android:src="@drawable/content_wanggwa_hero"
                     android:scaleType="centerCrop"
                     android:contentDescription="@null"/>
 
@@ -232,9 +233,11 @@
                             android:layout_marginEnd="8dp">
 
                             <ImageView
+                                android:id="@+id/ivCast1"
                                 android:layout_width="42dp"
                                 android:layout_height="42dp"
                                 android:background="@drawable/shape_profile_placeholder"
+                                android:src="@drawable/content_wanggwa_cast_01"
                                 android:scaleType="centerCrop"
                                 android:contentDescription="@null"/>
 
@@ -263,9 +266,11 @@
                             android:layout_marginEnd="8dp">
 
                             <ImageView
+                                android:id="@+id/ivCast2"
                                 android:layout_width="42dp"
                                 android:layout_height="42dp"
                                 android:background="@drawable/shape_profile_placeholder"
+                                android:src="@drawable/content_wanggwa_cast_02"
                                 android:scaleType="centerCrop"
                                 android:contentDescription="@null"/>
 
@@ -293,9 +298,11 @@
                             android:paddingBottom="4dp">
 
                             <ImageView
+                                android:id="@+id/ivCast3"
                                 android:layout_width="42dp"
                                 android:layout_height="42dp"
                                 android:background="@drawable/shape_profile_placeholder"
+                                android:src="@drawable/content_wanggwa_cast_03"
                                 android:scaleType="centerCrop"
                                 android:contentDescription="@null"/>
 
@@ -586,10 +593,14 @@
                     android:gravity="center_vertical"
                     android:layout_marginTop="16dp">
 
-                    <View
+                    <ImageView
+                        android:id="@+id/ivVideoThumb1"
                         android:layout_width="115dp"
                         android:layout_height="65dp"
-                        android:background="@drawable/shape_thumbnail"/>
+                        android:background="@drawable/shape_thumbnail"
+                        android:src="@drawable/content_wanggwa_video_thumb"
+                        android:scaleType="centerCrop"
+                        android:contentDescription="@null"/>
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -629,10 +640,14 @@
                     android:gravity="center_vertical"
                     android:layout_marginTop="8dp">
 
-                    <View
+                    <ImageView
+                        android:id="@+id/ivVideoThumb2"
                         android:layout_width="115dp"
                         android:layout_height="65dp"
-                        android:background="@drawable/shape_thumbnail"/>
+                        android:background="@drawable/shape_thumbnail"
+                        android:src="@drawable/content_wanggwa_video_thumb"
+                        android:scaleType="centerCrop"
+                        android:contentDescription="@null"/>
 
                     <LinearLayout
                         android:layout_width="0dp"
