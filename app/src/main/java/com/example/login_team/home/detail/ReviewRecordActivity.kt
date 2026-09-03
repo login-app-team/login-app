@@ -2,15 +2,18 @@ package com.example.login_team.home.detail
 
 import android.content.Context
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -32,6 +35,17 @@ class ReviewRecordActivity : AppCompatActivity() {
     private var isEditMode = false
     private var originalReviewText = ""
     private var originalSavedAt = ""
+    private var originalEmotionIndex = -1
+
+    private val emotionDrawables = listOf(
+        R.drawable.emotion_happy,
+        R.drawable.emotion_surprised,
+        R.drawable.emotion_angry,
+        R.drawable.emotion_sad,
+        R.drawable.emotion_crying
+    )
+    private val emotionIcons = mutableListOf<ImageView>()
+    private var selectedEmotionIndex = -1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,6 +58,8 @@ class ReviewRecordActivity : AppCompatActivity() {
         if (isEditMode) {
             originalReviewText = intent.getStringExtra("editReviewText") ?: ""
             originalSavedAt    = intent.getStringExtra("editSavedAt") ?: ""
+            originalEmotionIndex = intent.getIntExtra("editEmotionIndex", -1)
+            selectedEmotionIndex = originalEmotionIndex
         }
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#212121")) }
@@ -111,19 +127,56 @@ class ReviewRecordActivity : AppCompatActivity() {
         })
     }
 
+    private fun posterResFor(title: String): Int? = when (title) {
+        "웰컴투 삼달리" -> R.drawable.archive_watching_01
+        "구르미 그린 달빛" -> R.drawable.archive_poster_04
+        "뷰티 인사이드" -> R.drawable.archive_watching_03
+        "치즈인더트랩" -> R.drawable.archive_poster_06
+        "도깨비" -> R.drawable.archive_poster_02
+        "무빙" -> R.drawable.archive_poster_05
+        "왕과사는남자" -> R.drawable.poster_wanggwa_sanun_namja
+        "이태원 클라쓰" -> R.drawable.archive_poster_11
+        "도도솔솔라라솔" -> R.drawable.archive_watching_04
+        "사랑의 불시착" -> R.drawable.archive_poster_10
+        "옷소매 붉은 끝동" -> R.drawable.archive_poster_08
+        else -> null
+    }
+
     private fun buildPosterSection(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
 
-            // 포스터 placeholder
-            addView(FrameLayout(this@ReviewRecordActivity).apply {
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#3B3B3E"))
-                    cornerRadius = dp(12).toFloat()
+            val posterRes = posterResFor(contentTitle)
+            val posterView: View = if (posterRes != null) {
+                ImageView(this@ReviewRecordActivity).apply {
+                    setImageResource(posterRes)
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    clipToOutline = true
+                    outlineProvider = object : ViewOutlineProvider() {
+                        override fun getOutline(v: View, outline: Outline) {
+                            outline.setRoundRect(0, 0, v.width, v.height, dp(12).toFloat())
+                        }
+                    }
+                    elevation = dp(6).toFloat()
                 }
-                elevation = dp(6).toFloat()
-            }, LinearLayout.LayoutParams(dp(116), dp(174)))
+            } else {
+                FrameLayout(this@ReviewRecordActivity).apply {
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#3B3B3E"))
+                        cornerRadius = dp(12).toFloat()
+                    }
+                    elevation = dp(6).toFloat()
+                }
+            }
+            val glowWrapper = FrameLayout(this@ReviewRecordActivity).apply {
+                background = ContextCompat.getDrawable(this@ReviewRecordActivity, R.drawable.glow_poster)
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                addView(posterView, FrameLayout.LayoutParams(dp(116), dp(174)).apply {
+                    gravity = Gravity.CENTER
+                })
+            }
+            addView(glowWrapper, LinearLayout.LayoutParams(dp(116 + 16), dp(174 + 16)))
 
             // 콘텐츠 제목
             addView(TextView(this@ReviewRecordActivity).apply {
@@ -169,6 +222,7 @@ class ReviewRecordActivity : AppCompatActivity() {
     }
 
     private fun buildEmotionSection(): LinearLayout {
+        emotionIcons.clear()
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), 0, dp(16), 0)
@@ -181,22 +235,39 @@ class ReviewRecordActivity : AppCompatActivity() {
                 includeFontPadding = false
             }, LinearLayout.LayoutParams(wrapContent, wrapContent))
 
-            // 원 5개 (justify-between)
+            // 감정 이모지 5개 (justify-between, 선택 시 확대 + 강조)
             addView(LinearLayout(this@ReviewRecordActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                for (i in 0..4) {
+                gravity = Gravity.BOTTOM
+                emotionDrawables.forEachIndexed { i, drawableRes ->
                     if (i > 0) addView(Space(this@ReviewRecordActivity), LinearLayout.LayoutParams(0, 1, 1f))
-                    addView(View(this@ReviewRecordActivity).apply {
-                        background = GradientDrawable().apply {
-                            shape = GradientDrawable.OVAL
-                            setColor(Color.parseColor("#D9D9D9"))
-                        }
-                    }, LinearLayout.LayoutParams(dp(56), dp(56)))
+                    val selected = i == selectedEmotionIndex
+                    val icon = ImageView(this@ReviewRecordActivity).apply {
+                        setImageResource(drawableRes)
+                        alpha = if (selected) 1f else 0.5f
+                        setOnClickListener { selectEmotion(i) }
+                    }
+                    emotionIcons.add(icon)
+                    val size = dp(if (selected) 56 else 48)
+                    addView(icon, LinearLayout.LayoutParams(size, size))
                 }
             }, LinearLayout.LayoutParams(matchParent, wrapContent).apply {
-                topMargin = dp(8)
+                topMargin = dp(16)
             })
+        }
+    }
+
+    private fun selectEmotion(index: Int) {
+        selectedEmotionIndex = index
+        emotionIcons.forEachIndexed { i, icon ->
+            val selected = i == index
+            icon.alpha = if (selected) 1f else 0.5f
+            val size = dp(if (selected) 56 else 48)
+            icon.layoutParams = icon.layoutParams.apply {
+                width = size
+                height = size
+            }
+            icon.requestLayout()
         }
     }
 
@@ -320,20 +391,14 @@ class ReviewRecordActivity : AppCompatActivity() {
         if (isEditMode) {
             RecordRepository.updateReview(
                 this,
-                RecordRepository.ReviewRecord(contentTitle, originalReviewText, originalSavedAt),
-                RecordRepository.ReviewRecord(contentTitle, reviewText, originalSavedAt)
+                RecordRepository.ReviewRecord(contentTitle, originalReviewText, originalSavedAt, originalEmotionIndex),
+                RecordRepository.ReviewRecord(contentTitle, reviewText, originalSavedAt, selectedEmotionIndex)
             )
-            startActivity(
-                android.content.Intent(this, ReviewListActivity::class.java)
-                    .putExtra("title", contentTitle)
-                    .putExtra("releaseDate", releaseDate)
-                    .putExtra("contentType", contentType)
-                    .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            )
+            finish()
         } else {
             RecordRepository.saveReview(
                 this,
-                RecordRepository.ReviewRecord(contentTitle, reviewText, RecordRepository.today())
+                RecordRepository.ReviewRecord(contentTitle, reviewText, RecordRepository.today(), selectedEmotionIndex)
             )
             Toast.makeText(this, "총평이 저장됐어요!", Toast.LENGTH_SHORT).show()
             finish()

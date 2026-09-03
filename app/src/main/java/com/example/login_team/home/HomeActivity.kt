@@ -33,7 +33,9 @@ import com.example.login_team.common.ContentData
 import com.example.login_team.home.detail.ContentDetailActivity
 import com.example.login_team.common.ContentType
 import com.example.login_team.home.detail.DramaDetailActivity
+import com.example.login_team.home.detail.ReviewDetailActivity
 import com.example.login_team.common.NavBarHelper
+import com.example.login_team.common.RecordRepository
 import com.example.login_team.R
 import eightbitlab.com.blurview.BlurAlgorithm
 import eightbitlab.com.blurview.BlurView
@@ -51,8 +53,10 @@ class HomeActivity : AppCompatActivity() {
         "왕과 사는 남자",
         "2026.04.12"
     )
-    private val lastRecordEpisode = "8화"
-    private val lastRecordReview = "작성한 내용 작성한 내용 작성한 내용 작성한 내용 작성한 내용 작성한 내용 작성한 내용 작성한 내용"
+    private val lastRecordFallbackReview = "작성한 내용 작성한 내용 작성한 내용 작성한 내용 작성한 내용 작성한 내용 작성한 내용 작성한 내용"
+    private val lastRecordContentTitle = "왕과사는남자"
+    private val lastRecordReleaseDate = "2026.03.04"
+    private val lastRecordContentType = "movie"
 
     private val recommendRows: List<List<ContentData>> = listOf(
         listOf(
@@ -178,6 +182,11 @@ class HomeActivity : AppCompatActivity() {
             insets
         }
         buildHome()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::root.isInitialized) buildHome()
     }
 
     private fun buildHome() {
@@ -329,7 +338,7 @@ class HomeActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(sdp(40), sdp(40)).apply { rightMargin = sdp(20) })
 
             addView(TextView(this@HomeActivity).apply {
-                text = "안녕하세요, 00님"
+                text = "안녕하세요, 슈니님"
                 setTextColor(Color.parseColor("#E7E7E7"))
                 textSize = ssp(24)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
@@ -339,8 +348,14 @@ class HomeActivity : AppCompatActivity() {
     }
 
     // ─── 지난 기록 카드 ───
+    private fun latestReview(): RecordRepository.ReviewRecord? =
+        RecordRepository.getReviews(this, lastRecordContentTitle).firstOrNull()
+
     private fun lastRecordCard(): FrameLayout {
-        val (posterRes, title, date) = lastRecord
+        val (posterRes, title, fallbackDate) = lastRecord
+        val review = latestReview()
+        val date = review?.savedAt ?: fallbackDate
+        val reviewText = review?.reviewText ?: lastRecordFallbackReview
         return FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#3B3B3E"))
@@ -378,7 +393,7 @@ class HomeActivity : AppCompatActivity() {
 
             // 텍스트 컬럼 (left=24dp, top=29dp, width=172dp)
             addView(
-                lastRecordTextColumn(title, date),
+                lastRecordTextColumn(title, date, reviewText, review),
                 FrameLayout.LayoutParams(sdp(172), wrapContent).apply {
                     leftMargin = sdp(24)
                     topMargin = sdp(29)
@@ -387,11 +402,16 @@ class HomeActivity : AppCompatActivity() {
         }
     }
 
-    private fun lastRecordTextColumn(title: String, date: String): LinearLayout {
+    private fun lastRecordTextColumn(
+        title: String,
+        date: String,
+        reviewText: String,
+        review: RecordRepository.ReviewRecord?
+    ): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
 
-            // 제목 블록 (title + date·episode, gap 4dp)
+            // 제목 블록 (title + date, gap 4dp)
             val titleBlock = LinearLayout(this@HomeActivity).apply {
                 orientation = LinearLayout.VERTICAL
 
@@ -405,27 +425,16 @@ class HomeActivity : AppCompatActivity() {
                     ellipsize = TextUtils.TruncateAt.END
                 }, lpVertical(matchParent, wrapContent))
 
-                // 날짜 · 회차
-                addView(LinearLayout(this@HomeActivity).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-
-                    addView(label(date, 11))
-                    addView(
-                        label("ㆍ", 10),
-                        LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
-                            leftMargin = sdp(2)
-                            rightMargin = sdp(2)
-                        }
-                    )
-                    addView(label(lastRecordEpisode, 11))
-                }, lpVertical(wrapContent, wrapContent).apply { topMargin = sdp(4) })
+                addView(
+                    label(date, 11),
+                    lpVertical(wrapContent, wrapContent).apply { topMargin = sdp(4) }
+                )
             }
             addView(titleBlock, lpVertical(matchParent, wrapContent))
 
             // 리뷰 텍스트 (2줄 말줄임, 피그마 h=25dp)
             addView(TextView(this@HomeActivity).apply {
-                text = lastRecordReview
+                text = reviewText
                 setTextColor(Color.parseColor("#E7E7E7"))
                 textSize = ssp(11)
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
@@ -435,11 +444,11 @@ class HomeActivity : AppCompatActivity() {
             }, lpVertical(matchParent, sdp(25)).apply { topMargin = sdp(16) })
 
             // "기록 보러가기" 버튼
-            addView(goRecordButton(), lpVertical(wrapContent, wrapContent).apply { topMargin = sdp(16) })
+            addView(goRecordButton(review), lpVertical(wrapContent, wrapContent).apply { topMargin = sdp(16) })
         }
     }
 
-    private fun goRecordButton(): TextView {
+    private fun goRecordButton(review: RecordRepository.ReviewRecord?): TextView {
         return TextView(this).apply {
             text = "기록 보러가기"
             setTextColor(Color.BLACK)
@@ -451,6 +460,21 @@ class HomeActivity : AppCompatActivity() {
                 cornerRadius = sdp(999).toFloat()
             }
             setPadding(sdp(12), sdp(8), sdp(12), sdp(8))
+            if (review != null) {
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    startActivity(
+                        Intent(this@HomeActivity, ReviewDetailActivity::class.java)
+                            .putExtra("contentTitle", lastRecordContentTitle)
+                            .putExtra("reviewText", review.reviewText)
+                            .putExtra("savedAt", review.savedAt)
+                            .putExtra("releaseDate", lastRecordReleaseDate)
+                            .putExtra("contentType", lastRecordContentType)
+                            .putExtra("emotionIndex", review.emotionIndex)
+                    )
+                }
+            }
         }
     }
 

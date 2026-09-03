@@ -120,6 +120,7 @@ class ReviewListActivity : AppCompatActivity() {
                         .putExtra("savedAt", record.savedAt)
                         .putExtra("releaseDate", releaseDate)
                         .putExtra("contentType", contentType)
+                        .putExtra("emotionIndex", record.emotionIndex)
                 )
             }
 

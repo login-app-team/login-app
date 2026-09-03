@@ -2,18 +2,22 @@ package com.example.login_team.home.detail
 
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.example.login_team.R
+import com.example.login_team.common.RecordRepository
 
 class ReviewDetailActivity : AppCompatActivity() {
 
@@ -26,6 +30,7 @@ class ReviewDetailActivity : AppCompatActivity() {
     private var savedAt = ""
     private var releaseDate = ""
     private var contentType = ""
+    private var emotionIndex = -1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,6 +41,7 @@ class ReviewDetailActivity : AppCompatActivity() {
         savedAt      = intent.getStringExtra("savedAt") ?: ""
         releaseDate  = intent.getStringExtra("releaseDate") ?: ""
         contentType  = intent.getStringExtra("contentType") ?: ""
+        emotionIndex = intent.getIntExtra("emotionIndex", -1)
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#212121")) }
         setContentView(root)
@@ -50,6 +56,17 @@ class ReviewDetailActivity : AppCompatActivity() {
             insets
         }
         buildUI()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!::root.isInitialized) return
+        val latest = RecordRepository.getReviews(this, contentTitle).find { it.savedAt == savedAt }
+        if (latest != null && (latest.reviewText != reviewText || latest.emotionIndex != emotionIndex)) {
+            reviewText = latest.reviewText
+            emotionIndex = latest.emotionIndex
+            buildUI()
+        }
     }
 
     private fun buildUI() {
@@ -98,19 +115,56 @@ class ReviewDetailActivity : AppCompatActivity() {
         })
     }
 
+    private fun posterResFor(title: String): Int? = when (title) {
+        "웰컴투 삼달리" -> R.drawable.archive_watching_01
+        "구르미 그린 달빛" -> R.drawable.archive_poster_04
+        "뷰티 인사이드" -> R.drawable.archive_watching_03
+        "치즈인더트랩" -> R.drawable.archive_poster_06
+        "도깨비" -> R.drawable.archive_poster_02
+        "무빙" -> R.drawable.archive_poster_05
+        "왕과사는남자" -> R.drawable.poster_wanggwa_sanun_namja
+        "이태원 클라쓰" -> R.drawable.archive_poster_11
+        "도도솔솔라라솔" -> R.drawable.archive_watching_04
+        "사랑의 불시착" -> R.drawable.archive_poster_10
+        "옷소매 붉은 끝동" -> R.drawable.archive_poster_08
+        else -> null
+    }
+
     private fun buildPosterSection(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
 
-            // 포스터 이미지 (TMDB 미연결 → placeholder)
-            addView(FrameLayout(this@ReviewDetailActivity).apply {
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#3B3B3E"))
-                    cornerRadius = dp(12).toFloat()
+            val posterRes = posterResFor(contentTitle)
+            val posterView: View = if (posterRes != null) {
+                ImageView(this@ReviewDetailActivity).apply {
+                    setImageResource(posterRes)
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    clipToOutline = true
+                    outlineProvider = object : ViewOutlineProvider() {
+                        override fun getOutline(v: View, outline: Outline) {
+                            outline.setRoundRect(0, 0, v.width, v.height, dp(12).toFloat())
+                        }
+                    }
+                    elevation = dp(6).toFloat()
                 }
-                elevation = dp(6).toFloat()
-            }, LinearLayout.LayoutParams(dp(116), dp(174)))
+            } else {
+                FrameLayout(this@ReviewDetailActivity).apply {
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#3B3B3E"))
+                        cornerRadius = dp(12).toFloat()
+                    }
+                    elevation = dp(6).toFloat()
+                }
+            }
+            val glowWrapper = FrameLayout(this@ReviewDetailActivity).apply {
+                background = ContextCompat.getDrawable(this@ReviewDetailActivity, R.drawable.glow_poster)
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                addView(posterView, FrameLayout.LayoutParams(dp(116), dp(174)).apply {
+                    gravity = Gravity.CENTER
+                })
+            }
+            addView(glowWrapper, LinearLayout.LayoutParams(dp(116 + 16), dp(174 + 16)))
 
             // 콘텐츠 제목
             addView(TextView(this@ReviewDetailActivity).apply {
@@ -168,25 +222,32 @@ class ReviewDetailActivity : AppCompatActivity() {
                 includeFontPadding = false
             }, LinearLayout.LayoutParams(wrapContent, wrapContent))
 
-            // 원 5개 (justify-between)
+            // 감정 이모지 5개 (justify-between, 읽기 전용)
             addView(LinearLayout(this@ReviewDetailActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
 
-                for (i in 0..4) {
+                val emotionDrawables = listOf(
+                    R.drawable.emotion_happy,
+                    R.drawable.emotion_surprised,
+                    R.drawable.emotion_angry,
+                    R.drawable.emotion_sad,
+                    R.drawable.emotion_crying
+                )
+                emotionDrawables.forEachIndexed { i, drawableRes ->
                     if (i > 0) {
                         addView(Space(this@ReviewDetailActivity),
                             LinearLayout.LayoutParams(0, 1, 1f))
                     }
-                    addView(View(this@ReviewDetailActivity).apply {
-                        background = GradientDrawable().apply {
-                            shape = GradientDrawable.OVAL
-                            setColor(Color.parseColor("#D9D9D9"))
-                        }
-                    }, LinearLayout.LayoutParams(dp(48), dp(48)))
+                    val selected = i == emotionIndex
+                    val size = dp(if (selected) 56 else 48)
+                    addView(ImageView(this@ReviewDetailActivity).apply {
+                        setImageResource(drawableRes)
+                        alpha = if (selected || emotionIndex == -1) 1f else 0.5f
+                    }, LinearLayout.LayoutParams(size, size))
                 }
             }, LinearLayout.LayoutParams(matchParent, wrapContent).apply {
-                topMargin = dp(8)
+                topMargin = dp(16)
             })
         }
     }
@@ -275,6 +336,7 @@ class ReviewDetailActivity : AppCompatActivity() {
                         .putExtra("editMode", true)
                         .putExtra("editReviewText", reviewText)
                         .putExtra("editSavedAt", savedAt)
+                        .putExtra("editEmotionIndex", emotionIndex)
                 )
             }
         }
