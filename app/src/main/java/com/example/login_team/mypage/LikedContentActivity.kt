@@ -34,20 +34,7 @@ class LikedContentActivity : AppCompatActivity() {
 
     private data class LikedItem(val posterRes: Int, val height: Int, val type: ContentType)
 
-    private val allItems = listOf(
-        LikedItem(R.drawable.archive_poster_01, 149, ContentType.TV),
-        LikedItem(R.drawable.archive_poster_02, 147, ContentType.TV),
-        LikedItem(R.drawable.archive_poster_03, 143, ContentType.MOVIE),
-        LikedItem(R.drawable.archive_poster_04, 146, ContentType.TV),
-        LikedItem(R.drawable.archive_poster_05, 146, ContentType.TV),
-        LikedItem(R.drawable.archive_poster_06, 147, ContentType.MOVIE),
-        LikedItem(R.drawable.archive_poster_07, 146, ContentType.TV),
-        LikedItem(R.drawable.archive_poster_08, 146, ContentType.MOVIE),
-        LikedItem(R.drawable.archive_poster_09, 147, ContentType.TV),
-        LikedItem(R.drawable.archive_poster_10, 143, ContentType.TV),
-        LikedItem(R.drawable.archive_poster_11, 145, ContentType.MOVIE),
-        LikedItem(R.drawable.archive_poster_12, 147, ContentType.TV)
-    )
+    private val allItems = emptyList<LikedItem>()
 
     private var selectedFilter: ContentType? = null
     private var dropdownOpen: Pair<View, View>? = null
@@ -91,22 +78,27 @@ class LikedContentActivity : AppCompatActivity() {
         root.removeAllViews()
         dropdownOpen = null
 
-        val scroll = ScrollView(this).apply {
-            clipToPadding = false
-            isVerticalScrollBarEnabled = false
-            setPadding(0, statusBarInset + sdp(124), 0, navigationBarInset + sdp(96))
-        }
-        gridContainer = FrameLayout(this).apply {
-            setPadding(sdp(15), 0, sdp(15), 0)
-            addView(grid(allItems), FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
-        }
-        scroll.addView(gridContainer, ViewGroup.LayoutParams(matchParent, wrapContent))
-        root.addView(scroll, FrameLayout.LayoutParams(matchParent, matchParent))
-
+        val isEmpty = allItems.isEmpty()
         val headerTop = statusBarInset + sdp(12)
         val headerHeight = sdp(56)
         val filterRowTop = headerTop + headerHeight
-        val topBarHeight = statusBarInset + sdp(124)
+        val topBarHeight = if (isEmpty) statusBarInset + sdp(68) else statusBarInset + sdp(124)
+
+        if (isEmpty) {
+            root.addView(emptyState(statusBarInset), FrameLayout.LayoutParams(matchParent, matchParent))
+        } else {
+            val scroll = ScrollView(this).apply {
+                clipToPadding = false
+                isVerticalScrollBarEnabled = false
+                setPadding(0, statusBarInset + sdp(124), 0, navigationBarInset + sdp(96))
+            }
+            gridContainer = FrameLayout(this).apply {
+                setPadding(sdp(15), 0, sdp(15), 0)
+                addView(grid(allItems), FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+            }
+            scroll.addView(gridContainer, ViewGroup.LayoutParams(matchParent, wrapContent))
+            root.addView(scroll, FrameLayout.LayoutParams(matchParent, matchParent))
+        }
 
         val topBarBlur = blurView(2f, Color.argb(204, 33, 33, 33))
         root.addView(topBarBlur, FrameLayout.LayoutParams(matchParent, topBarHeight))
@@ -115,13 +107,50 @@ class LikedContentActivity : AppCompatActivity() {
             addView(header(), FrameLayout.LayoutParams(matchParent, headerHeight).apply {
                 topMargin = headerTop
             })
-            addView(filterPillRow(), FrameLayout.LayoutParams(matchParent, wrapContent).apply {
-                topMargin = filterRowTop
-            })
+            if (!isEmpty) {
+                addView(filterPillRow(), FrameLayout.LayoutParams(matchParent, wrapContent).apply {
+                    topMargin = filterRowTop
+                })
+            }
         }
         root.addView(topBar, FrameLayout.LayoutParams(matchParent, topBarHeight))
 
         NavBarHelper.attach(root, 4, navigationBarInset)
+    }
+
+    private fun emptyState(contentTop: Int): FrameLayout {
+        return FrameLayout(this).apply {
+            addView(ImageView(this@LikedContentActivity).apply {
+                setImageResource(R.drawable.empty_state_illustration)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, FrameLayout.LayoutParams(sdp(239), sdp(243), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = contentTop + sdp(245)
+            })
+
+            addView(TextView(this@LikedContentActivity).apply {
+                text = "아직 좋아요한\n콘텐츠가 없어요"
+                setTextColor(Color.parseColor("#E7E7E7"))
+                textSize = ssp(14)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+                gravity = Gravity.CENTER
+                setLineSpacing(0f, 1f)
+            }, FrameLayout.LayoutParams(matchParent, wrapContent, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = contentTop + sdp(471)
+            })
+
+            // 마지막에 추가해 일러스트 위에 절대 가려지지 않도록 함
+            addView(TextView(this@LikedContentActivity).apply {
+                text = "텅"
+                setTextColor(Color.parseColor("#DAFF9E"))
+                textSize = ssp(32)
+                typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                includeFontPadding = true
+                gravity = Gravity.CENTER
+            }, FrameLayout.LayoutParams(matchParent, wrapContent, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = contentTop + sdp(226)
+            })
+        }
     }
 
     private fun header(): FrameLayout {

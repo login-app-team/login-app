@@ -28,6 +28,7 @@ import eightbitlab.com.blurview.BlurView
 import eightbitlab.com.blurview.RenderEffectBlur
 import eightbitlab.com.blurview.RenderScriptBlur
 import com.example.login_team.R
+import com.example.login_team.explore.ExploreActivity
 import com.example.login_team.home.HomeActivity
 import com.example.login_team.search.SearchActivity
 
@@ -232,6 +233,45 @@ abstract class ArchiveBaseView(
 
     protected open fun onSearchQuery(query: String) {}
 
+    protected fun emptyArchiveState(message: String, ctaLabel: String, onCtaClick: () -> Unit): View {
+        return FrameLayout(context).apply {
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.empty_state_illustration)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, LayoutParams(sdp(239), sdp(243), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = statusBarInset + sdp(245)
+            })
+
+            addView(text(message, 14, "#E7E7E7", false).apply {
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+            }, LayoutParams(match, wrap, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = statusBarInset + sdp(471)
+            })
+
+            addView(text(ctaLabel, 16, "#DAFF9E", false).apply {
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                setOnClickListener { onCtaClick() }
+            }, LayoutParams(match, wrap, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = statusBarInset + sdp(496)
+            })
+
+            addView(View(context).apply {
+                setBackgroundColor(color("#DAFF9E"))
+            }, LayoutParams(sdp(85), sdp(1), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = statusBarInset + sdp(517)
+            })
+
+            // 마지막에 추가해 일러스트 위에 절대 가려지지 않도록 함
+            addView(text("텅", 32, "#DAFF9E", true).apply {
+                gravity = Gravity.CENTER
+            }, LayoutParams(match, wrap, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = statusBarInset + sdp(226)
+            })
+        }
+    }
+
     private fun searchBar(): View {
         return FrameLayout(context).apply {
             background = android.graphics.drawable.GradientDrawable().apply {
@@ -335,7 +375,10 @@ abstract class ArchiveBaseView(
                                 2 -> context.startActivity(
                                     Intent(context, MainActivity::class.java).addFlags(flags)
                                 )
-                                // 3·4번 탭은 미구현이므로 클릭만 소비
+                                3 -> context.startActivity(
+                                    Intent(context, ExploreActivity::class.java).addFlags(flags)
+                                )
+                                // 4번 탭은 미구현이므로 클릭만 소비
                             }
                         }
                     }, LinearLayout.LayoutParams(0, match, 1f))

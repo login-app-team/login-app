@@ -11,6 +11,7 @@ import android.widget.ScrollView
 import com.example.login_team.common.ArchiveItem
 import com.example.login_team.common.ArchiveStatus
 import com.example.login_team.common.ContentType
+import com.example.login_team.home.HomeActivity
 import com.example.login_team.home.detail.DramaDetailActivity
 
 class ArchiveCompletedView(
@@ -41,6 +42,11 @@ class ArchiveCompletedView(
     }
 
     private fun contentView(): View {
+        if (visibleItems.isEmpty()) {
+            return emptyArchiveState("아직 기록이  없어요", "기록하러가기") {
+                context.startActivity(Intent(context, HomeActivity::class.java))
+            }
+        }
         return ScrollView(context).apply {
             clipToPadding = false
             setPadding(0, 0, 0, navigationBarInset + sdp(96))
@@ -53,6 +59,7 @@ class ArchiveCompletedView(
     }
 
     override fun onSearchQuery(query: String) {
+        if (!::gridContainer.isInitialized) return
         gridContainer.removeAllViews()
         val filtered = if (query.isBlank()) visibleItems
                        else visibleItems.filter { it.title.contains(query, ignoreCase = true) }

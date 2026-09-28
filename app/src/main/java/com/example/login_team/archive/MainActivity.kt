@@ -21,7 +21,8 @@ class MainActivity : AppCompatActivity() {
     private var selectedType = ContentType.TV
     private var selectedStatus = ArchiveStatus.COMPLETED
 
-    private val archiveItems: MutableList<ArchiveItem> = mutableListOf(
+    // TODO: 실제 API 연결 시 이 더미데이터 대신 API 응답으로 archiveItems를 채울 것
+    private val dummyArchiveItems: List<ArchiveItem> = listOf(
         ArchiveItem(
             "tv-1",
             ContentType.TV,
@@ -239,6 +240,8 @@ class MainActivity : AppCompatActivity() {
             R.drawable.archive_watching_02
         )
     )
+
+    private val archiveItems: MutableList<ArchiveItem> = mutableListOf()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

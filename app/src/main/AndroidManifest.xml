@@ -13,6 +13,9 @@
         android:theme="@style/Theme.LoginTeam">
         <activity
             android:name=".onboarding.OnboardingActivity"
+            android:exported="false"/>
+        <activity
+            android:name=".home.HomeActivity"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -20,8 +23,10 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".home.HomeActivity"
-            android:exported="false"/>
+            android:name=".home.ChatbotActivity"
+            android:exported="false"
+            android:theme="@style/Theme.LoginTeam.Transparent"
+            android:windowSoftInputMode="adjustResize"/>
         <activity
             android:name=".auth.SignUpActivity"
             android:exported="false"
@@ -75,6 +80,9 @@
             android:name=".search.SearchActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustPan"/>
+        <activity
+            android:name=".explore.ExploreActivity"
+            android:exported="false"/>
         <activity
             android:name=".mypage.MyPageActivity"
             android:exported="false"/>
