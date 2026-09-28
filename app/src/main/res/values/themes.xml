@@ -11,6 +11,14 @@
 
     <style name="Theme.LoginTeam" parent="Base.Theme.LoginTeam" />
 
+    <style name="Theme.LoginTeam.Transparent" parent="Theme.LoginTeam">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
+        <item name="android:windowIsFloating">false</item>
+    </style>
+
     <style name="ArchivePoster">
         <item name="android:layout_width">102dp</item>
         <item name="android:layout_height">153dp</item>

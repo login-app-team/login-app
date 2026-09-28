@@ -267,6 +267,29 @@ class HomeActivity : AppCompatActivity() {
         }
 
         NavBarHelper.attach(root, 0, navigationBarInset)
+
+        // 플로팅 추가 버튼: 네비게이션 바 오른쪽 바로 위
+        root.addView(addFab(), FrameLayout.LayoutParams(sdp(80), sdp(80), Gravity.BOTTOM or Gravity.END).apply {
+            rightMargin = sdp(16)
+            bottomMargin = navigationBarInset + sdp(104)
+        })
+    }
+
+    private fun addFab(): View {
+        return FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#58585D"))
+            }
+            isClickable = true
+            isFocusable = true
+            addView(ImageView(this@HomeActivity).apply {
+                setImageResource(R.drawable.ic_add)
+            }, FrameLayout.LayoutParams(sdp(32), sdp(32), Gravity.CENTER))
+            setOnClickListener {
+                startActivity(Intent(this@HomeActivity, ChatbotActivity::class.java))
+            }
+        }
     }
 
     // ─── 배경 그라디언트 blob ───

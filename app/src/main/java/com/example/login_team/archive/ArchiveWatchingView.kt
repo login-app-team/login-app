@@ -1,6 +1,7 @@
 package com.example.login_team.archive
 
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -14,6 +15,7 @@ import android.widget.TextView
 import com.example.login_team.common.ArchiveItem
 import com.example.login_team.common.ArchiveStatus
 import com.example.login_team.common.ContentType
+import com.example.login_team.home.HomeActivity
 import com.example.login_team.R
 
 class ArchiveWatchingView(
@@ -45,6 +47,11 @@ class ArchiveWatchingView(
     }
 
     private fun contentView(): View {
+        if (visibleItems.isEmpty()) {
+            return emptyArchiveState("아직 기록이  없어요", "기록하러가기") {
+                context.startActivity(Intent(context, HomeActivity::class.java))
+            }
+        }
         return ScrollView(context).apply {
             clipToPadding = false
             setPadding(0, 0, 0, navigationBarInset + sdp(96))
@@ -61,6 +68,7 @@ class ArchiveWatchingView(
     }
 
     override fun onSearchQuery(query: String) {
+        if (!::rowContainer.isInitialized) return
         rowContainer.removeAllViews()
         val filtered = if (query.isBlank()) visibleItems
                        else visibleItems.filter { it.title.contains(query, ignoreCase = true) }

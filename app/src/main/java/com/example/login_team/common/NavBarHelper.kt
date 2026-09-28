@@ -16,6 +16,7 @@ import android.widget.LinearLayout
 import androidx.core.view.doOnAttach
 import com.example.login_team.R
 import com.example.login_team.archive.MainActivity
+import com.example.login_team.explore.ExploreActivity
 import com.example.login_team.home.HomeActivity
 import com.example.login_team.mypage.MyPageActivity
 import com.example.login_team.search.SearchActivity
@@ -101,10 +102,12 @@ object NavBarHelper {
                                     2 -> context.startActivity(
                                         Intent(context, MainActivity::class.java).addFlags(flags)
                                     )
+                                    3 -> context.startActivity(
+                                        Intent(context, ExploreActivity::class.java).addFlags(flags)
+                                    )
                                     4 -> context.startActivity(
                                         Intent(context, MyPageActivity::class.java).addFlags(flags)
                                     )
-                                    // 3번 탭은 미구현이므로 클릭만 소비
                                 }
                             }
                         }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
