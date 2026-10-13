@@ -23,7 +23,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="시간 입력"
+                android:text="숫자 입력"
                 android:textColor="#E7E7E7"
                 android:textSize="16sp"
                 android:textStyle="bold"/>
@@ -45,15 +45,15 @@
             android:layout_marginTop="16dp"
             android:background="@drawable/shape_input_dark"
             android:padding="16dp"
-            android:hint="00:00"
+            android:hint="00"
             android:textColorHint="#80E7E7E7"
             android:textColor="#DAFF9E"
             android:textSize="20sp"
             android:textStyle="bold"
             android:gravity="center"
             android:letterSpacing="0.05"
-            android:inputType="text"
-            android:maxLength="8"
+            android:inputType="number"
+            android:maxLength="2"
             android:imeOptions="actionDone"
             android:singleLine="true"/>
 

@@ -8,5 +8,6 @@ data class ContentData(
     val description: String,
     val cast: List<String>,
     val posterRes: Int,
-    val type: ContentType
+    val type: ContentType,
+    val posterUrl: String? = null
 ) : Serializable

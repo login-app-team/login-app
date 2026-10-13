@@ -20,13 +20,16 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.NavBarHelper
 import com.example.login_team.R
 import com.example.login_team.common.RecordRepository
+import coil.load
 
 class ContentDetailActivity : AppCompatActivity() {
 
     private var contentTitle = ""
+    private var releaseDate = ""
     private var isFavorite = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -50,17 +53,29 @@ class ContentDetailActivity : AppCompatActivity() {
 
         contentTitle = intent.getStringExtra("title") ?: ""
         val title = contentTitle
-        val releaseDate = intent.getStringExtra("releaseDate") ?: ""
+        releaseDate = intent.getStringExtra("releaseDate") ?: ""
         val description = intent.getStringExtra("description") ?: ""
         val cast = intent.getStringArrayListExtra("cast") ?: emptyList<String>()
+        val posterRes = intent.getIntExtra("posterRes", 0)
+        val posterUrl = intent.getStringExtra("posterUrl")
+
+        if (posterUrl != null) {
+            findViewById<ImageView>(R.id.imgHero).load(posterUrl) { crossfade(true); allowHardware(false) }
+        } else if (posterRes != 0) {
+            findViewById<ImageView>(R.id.imgHero).setImageResource(posterRes)
+        }
 
         if (title.isNotEmpty()) {
             findViewById<TextView>(R.id.tvTitle).text = title
             findViewById<TextView>(R.id.tvDescription).text = description
             findViewById<TextView>(R.id.tvReleaseDate).text = releaseDate
-            if (cast.size >= 1) findViewById<TextView>(R.id.tvCast1).text = cast[0]
-            if (cast.size >= 2) findViewById<TextView>(R.id.tvCast2).text = cast[1]
-            if (cast.size >= 3) findViewById<TextView>(R.id.tvCast3).text = cast[2]
+            if (cast.isEmpty()) {
+                findViewById<View>(R.id.castSection).visibility = View.GONE
+            } else {
+                if (cast.size >= 1) findViewById<TextView>(R.id.tvCast1).text = cast[0]
+                if (cast.size >= 2) findViewById<TextView>(R.id.tvCast2).text = cast[1]
+                if (cast.size >= 3) findViewById<TextView>(R.id.tvCast3).text = cast[2]
+            }
             val videoTitle = "[$title] 공식 예고편"
             findViewById<TextView>(R.id.tvVideo1Title).text = videoTitle
             findViewById<TextView>(R.id.tvVideo2Title).text = videoTitle
@@ -91,6 +106,7 @@ class ContentDetailActivity : AppCompatActivity() {
             startActivity(
                 Intent(this, HighlightListActivity::class.java)
                     .putExtra("title", contentTitle)
+                    .putExtra("contentType", "movie")
             )
         }
         findViewById<View>(R.id.btnReviewMore).setOnClickListener {
@@ -115,17 +131,23 @@ class ContentDetailActivity : AppCompatActivity() {
 
         val reviews = RecordRepository.getReviews(this, contentTitle)
         val rCard1 = findViewById<View>(R.id.cardReview1)
-        val rCard2 = findViewById<View>(R.id.cardReview2)
         reviews.getOrNull(0)?.let { r ->
             rCard1.visibility = View.VISIBLE
             findViewById<TextView>(R.id.tvReview1Date).text = r.savedAt
             findViewById<TextView>(R.id.tvReview1Text).text = r.reviewText
+            findViewById<ImageView>(R.id.ivReviewMascot).setImageResource(EmotionIcons.resFor(r.emotionIndex))
+            rCard1.setOnClickListener {
+                startActivity(
+                    Intent(this, ReviewDetailActivity::class.java)
+                        .putExtra("contentTitle", contentTitle)
+                        .putExtra("reviewText", r.reviewText)
+                        .putExtra("savedAt", r.savedAt)
+                        .putExtra("releaseDate", releaseDate)
+                        .putExtra("contentType", "movie")
+                        .putExtra("emotionIndex", r.emotionIndex)
+                )
+            }
         } ?: run { rCard1.visibility = View.GONE }
-        reviews.getOrNull(1)?.let { r ->
-            rCard2.visibility = View.VISIBLE
-            findViewById<TextView>(R.id.tvReview2Date).text = r.savedAt
-            findViewById<TextView>(R.id.tvReview2Text).text = r.reviewText
-        } ?: run { rCard2.visibility = View.GONE }
     }
 
     private fun refreshHighlightCards() {
@@ -251,7 +273,12 @@ class ContentDetailActivity : AppCompatActivity() {
         }
         dialog.findViewById<View>(R.id.optionReview).setOnClickListener {
             dialog.dismiss()
-            startActivity(Intent(this, ReviewRecordActivity::class.java).putExtra("title", title))
+            startActivity(
+                Intent(this, ReviewRecordActivity::class.java)
+                    .putExtra("title", title)
+                    .putExtra("releaseDate", releaseDate)
+                    .putExtra("contentType", "movie")
+            )
         }
 
         dialog.show()

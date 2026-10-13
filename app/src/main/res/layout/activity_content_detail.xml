@@ -28,7 +28,6 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:background="#3B3B3E"
-                    android:src="@drawable/content_wanggwa_hero"
                     android:scaleType="centerCrop"
                     android:contentDescription="@null"/>
 
@@ -164,11 +163,10 @@
                     android:layout_marginTop="16dp"
                     android:text="&quot;나는 이제 어디로 갑니까…&quot; 계유정난이 조선을 뒤흔들고 어린 왕 이홍위는 왕위에서 쫓겨나 유배길에 오른다. 한편, 강원도 영월 산골 마을 광천골의 촌장 엄흥도는 먹고 살기 힘든 마을 사람들을 위해 노력한다."
                     android:textColor="#E7E7E7"
-                    android:textSize="12sp"
+                    android:textSize="14sp"
                     android:gravity="center"
                     android:ellipsize="end"
-                    android:maxLines="3"
-                    android:lineSpacingMultiplier="1.5"/>
+                    android:maxLines="3"/>
 
                 <TextView
                     android:id="@+id/tvMoreDescription"
@@ -177,7 +175,7 @@
                     android:layout_marginTop="8dp"
                     android:text="더보기"
                     android:textColor="#9F9FA1"
-                    android:textSize="12sp"/>
+                    android:textSize="14sp"/>
 
                 <TextView
                     android:id="@+id/tvCollapseDescription"
@@ -186,13 +184,14 @@
                     android:layout_marginTop="8dp"
                     android:text="접기"
                     android:textColor="#9F9FA1"
-                    android:textSize="12sp"
+                    android:textSize="14sp"
                     android:visibility="gone"/>
 
             </LinearLayout>
 
             <!-- 출연진 정보 -->
             <LinearLayout
+                android:id="@+id/castSection"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
@@ -217,7 +216,8 @@
                     <LinearLayout
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:orientation="horizontal">
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical">
 
                         <!-- Cast chip 1 -->
                         <LinearLayout
@@ -225,19 +225,16 @@
                             android:layout_height="wrap_content"
                             android:orientation="horizontal"
                             android:gravity="center_vertical"
-                            android:background="@drawable/shape_card"
                             android:paddingStart="8dp"
                             android:paddingEnd="8dp"
                             android:paddingTop="4dp"
-                            android:paddingBottom="4dp"
-                            android:layout_marginEnd="8dp">
+                            android:paddingBottom="4dp">
 
                             <ImageView
                                 android:id="@+id/ivCast1"
                                 android:layout_width="42dp"
                                 android:layout_height="42dp"
                                 android:background="@drawable/shape_profile_placeholder"
-                                android:src="@drawable/content_wanggwa_cast_01"
                                 android:scaleType="centerCrop"
                                 android:contentDescription="@null"/>
 
@@ -248,9 +245,14 @@
                                 android:layout_marginStart="8dp"
                                 android:text="박해일 (이홍위 역)"
                                 android:textColor="#E7E7E7"
-                                android:textSize="12sp"/>
+                                android:textSize="14sp"/>
 
                         </LinearLayout>
+
+                        <View
+                            android:layout_width="1dp"
+                            android:layout_height="24dp"
+                            android:background="#3B3B3E"/>
 
                         <!-- Cast chip 2 -->
                         <LinearLayout
@@ -258,19 +260,16 @@
                             android:layout_height="wrap_content"
                             android:orientation="horizontal"
                             android:gravity="center_vertical"
-                            android:background="@drawable/shape_card"
                             android:paddingStart="8dp"
                             android:paddingEnd="8dp"
                             android:paddingTop="4dp"
-                            android:paddingBottom="4dp"
-                            android:layout_marginEnd="8dp">
+                            android:paddingBottom="4dp">
 
                             <ImageView
                                 android:id="@+id/ivCast2"
                                 android:layout_width="42dp"
                                 android:layout_height="42dp"
                                 android:background="@drawable/shape_profile_placeholder"
-                                android:src="@drawable/content_wanggwa_cast_02"
                                 android:scaleType="centerCrop"
                                 android:contentDescription="@null"/>
 
@@ -281,9 +280,14 @@
                                 android:layout_marginStart="8dp"
                                 android:text="유해진 (엄흥도 역)"
                                 android:textColor="#E7E7E7"
-                                android:textSize="12sp"/>
+                                android:textSize="14sp"/>
 
                         </LinearLayout>
+
+                        <View
+                            android:layout_width="1dp"
+                            android:layout_height="24dp"
+                            android:background="#3B3B3E"/>
 
                         <!-- Cast chip 3 -->
                         <LinearLayout
@@ -291,7 +295,6 @@
                             android:layout_height="wrap_content"
                             android:orientation="horizontal"
                             android:gravity="center_vertical"
-                            android:background="@drawable/shape_card"
                             android:paddingStart="8dp"
                             android:paddingEnd="8dp"
                             android:paddingTop="4dp"
@@ -302,7 +305,6 @@
                                 android:layout_width="42dp"
                                 android:layout_height="42dp"
                                 android:background="@drawable/shape_profile_placeholder"
-                                android:src="@drawable/content_wanggwa_cast_03"
                                 android:scaleType="centerCrop"
                                 android:contentDescription="@null"/>
 
@@ -313,7 +315,7 @@
                                 android:layout_marginStart="8dp"
                                 android:text="고창석 (이명 역)"
                                 android:textColor="#E7E7E7"
-                                android:textSize="12sp"/>
+                                android:textSize="14sp"/>
 
                         </LinearLayout>
 
@@ -441,113 +443,66 @@
 
                 </LinearLayout>
 
-                <!-- Review card 1 -->
-                <LinearLayout
+                <!-- Review card (최신 총평 1건) -->
+                <FrameLayout
                     android:id="@+id/cardReview1"
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
+                    android:layout_height="174dp"
                     android:background="@drawable/shape_card"
-                    android:padding="16dp"
                     android:layout_marginTop="16dp"
                     android:visibility="gone">
+
+                    <ImageView
+                        android:id="@+id/ivReviewMascot"
+                        android:layout_width="90dp"
+                        android:layout_height="90dp"
+                        android:layout_gravity="center_vertical|start"
+                        android:layout_marginStart="210dp"
+                        android:src="@drawable/review_mascot_excited"
+                        android:scaleType="fitCenter"
+                        android:contentDescription="@null"/>
+
+                    <TextView
+                        android:id="@+id/tvReview1Text"
+                        android:layout_width="170dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="20dp"
+                        android:layout_marginTop="28dp"
+                        android:text=""
+                        android:textColor="#E7E7E7"
+                        android:textSize="16sp"
+                        android:textStyle="bold"
+                        android:maxLines="2"
+                        android:ellipsize="end"/>
 
                     <TextView
                         android:id="@+id/tvReview1Date"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
+                        android:layout_marginStart="20dp"
+                        android:layout_marginTop="73dp"
                         android:text="2026.04.07"
-                        android:textColor="#3B3B3E"
-                        android:textSize="12sp"
-                        android:textStyle="bold"
-                        android:background="@drawable/shape_date_badge"
-                        android:paddingStart="8dp"
-                        android:paddingEnd="8dp"
-                        android:paddingTop="2dp"
-                        android:paddingBottom="2dp"/>
+                        android:textColor="#E7E7E7"
+                        android:textSize="14sp"
+                        android:textStyle="bold"/>
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:layout_marginTop="10dp">
-
-                        <TextView
-                            android:id="@+id/tvReview1Text"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text=""
-                            android:textColor="#E7E7E7"
-                            android:textSize="12sp"
-                            android:maxLines="2"
-                            android:ellipsize="end"/>
+                    <FrameLayout
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:layout_marginStart="20dp"
+                        android:layout_marginTop="114dp"
+                        android:background="@drawable/shape_circle_white">
 
                         <ImageView
                             android:layout_width="20dp"
                             android:layout_height="20dp"
-                            android:layout_marginStart="8dp"
-                            android:src="@drawable/ic_chevron_right"
+                            android:layout_gravity="center"
+                            android:src="@drawable/ic_arrow_forward"
                             android:contentDescription="@null"/>
 
-                    </LinearLayout>
+                    </FrameLayout>
 
-                </LinearLayout>
-
-                <!-- Review card 2 -->
-                <LinearLayout
-                    android:id="@+id/cardReview2"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:background="@drawable/shape_card"
-                    android:padding="16dp"
-                    android:layout_marginTop="8dp"
-                    android:visibility="gone">
-
-                    <TextView
-                        android:id="@+id/tvReview2Date"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="2026.04.07"
-                        android:textColor="#3B3B3E"
-                        android:textSize="12sp"
-                        android:textStyle="bold"
-                        android:background="@drawable/shape_date_badge"
-                        android:paddingStart="8dp"
-                        android:paddingEnd="8dp"
-                        android:paddingTop="2dp"
-                        android:paddingBottom="2dp"/>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal"
-                        android:gravity="center_vertical"
-                        android:layout_marginTop="10dp">
-
-                        <TextView
-                            android:id="@+id/tvReview2Text"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:text=""
-                            android:textColor="#E7E7E7"
-                            android:textSize="12sp"
-                            android:maxLines="2"
-                            android:ellipsize="end"/>
-
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:layout_marginStart="8dp"
-                            android:src="@drawable/ic_chevron_right"
-                            android:contentDescription="@null"/>
-
-                    </LinearLayout>
-
-                </LinearLayout>
+                </FrameLayout>
 
             </LinearLayout>
 
@@ -598,7 +553,6 @@
                         android:layout_width="115dp"
                         android:layout_height="65dp"
                         android:background="@drawable/shape_thumbnail"
-                        android:src="@drawable/content_wanggwa_video_thumb"
                         android:scaleType="centerCrop"
                         android:contentDescription="@null"/>
 
@@ -645,7 +599,6 @@
                         android:layout_width="115dp"
                         android:layout_height="65dp"
                         android:background="@drawable/shape_thumbnail"
-                        android:src="@drawable/content_wanggwa_video_thumb"
                         android:scaleType="centerCrop"
                         android:contentDescription="@null"/>
 

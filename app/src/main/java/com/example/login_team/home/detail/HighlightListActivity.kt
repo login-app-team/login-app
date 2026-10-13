@@ -5,7 +5,9 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
-import android.text.TextUtils
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -20,16 +22,17 @@ import com.example.login_team.common.RecordRepository
 class HighlightListActivity : AppCompatActivity() {
 
     private lateinit var root: FrameLayout
-    private lateinit var timelineContainer: LinearLayout
+    private lateinit var listContainer: LinearLayout
     private var statusBarInset = 0
     private var contentTitle = ""
-    private var selectedIdx = -1
+    private var contentType = "movie"
     private var highlights = listOf<RecordRepository.HighlightRecord>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         contentTitle = intent.getStringExtra("title") ?: ""
+        contentType = intent.getStringExtra("contentType") ?: "movie"
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#212121")) }
         setContentView(root)
@@ -48,23 +51,22 @@ class HighlightListActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         highlights = RecordRepository.getHighlights(this, contentTitle)
-        if (::timelineContainer.isInitialized) rebuildTimeline()
+        if (::listContainer.isInitialized) rebuildList()
     }
 
     private fun buildUI() {
         root.removeAllViews()
         val headerH = statusBarInset + dp(64)
-        // header + sort pill (32dp) + gap (24dp)
         val scrollPadTop = headerH + dp(32) + dp(24)
 
         val scroll = ScrollView(this).apply {
             clipToPadding = false
             isVerticalScrollBarEnabled = false
-            setPadding(0, scrollPadTop, 0, dp(80))
+            setPadding(dp(16), scrollPadTop, dp(16), dp(80))
         }
-        timelineContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        rebuildTimeline()
-        scroll.addView(timelineContainer, ViewGroup.LayoutParams(matchParent, wrapContent))
+        listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        rebuildList()
+        scroll.addView(listContainer, ViewGroup.LayoutParams(matchParent, wrapContent))
         root.addView(scroll, FrameLayout.LayoutParams(matchParent, matchParent))
 
         root.addView(buildHeader(headerH), FrameLayout.LayoutParams(matchParent, headerH))
@@ -76,181 +78,126 @@ class HighlightListActivity : AppCompatActivity() {
         })
     }
 
-    private fun rebuildTimeline() {
-        timelineContainer.removeAllViews()
-        if (highlights.isEmpty()) {
-            timelineContainer.addView(
-                TextView(this).apply {
-                    text = "아직 기록된 명장면이 없습니다"
-                    setTextColor(Color.parseColor("#9F9FA1"))
-                    textSize = 14f
-                    gravity = Gravity.CENTER
-                },
-                LinearLayout.LayoutParams(matchParent, wrapContent).apply { topMargin = dp(40) }
-            )
-            return
-        }
-
+    private fun rebuildList() {
+        listContainer.removeAllViews()
         highlights.forEachIndexed { idx, record ->
-            val isSelected = idx == selectedIdx
-            timelineContainer.addView(
-                buildRow(record, idx, isSelected),
-                LinearLayout.LayoutParams(matchParent, wrapContent)
+            listContainer.addView(
+                buildCard(record),
+                LinearLayout.LayoutParams(matchParent, dp(88)).apply { if (idx > 0) topMargin = dp(12) }
             )
-            if (idx < highlights.lastIndex) {
-                timelineContainer.addView(buildConnector(), LinearLayout.LayoutParams(matchParent, dp(20)))
-            }
         }
+        listContainer.addView(
+            buildAddCard(),
+            LinearLayout.LayoutParams(matchParent, dp(88)).apply { if (highlights.isNotEmpty()) topMargin = dp(12) }
+        )
     }
 
-    private fun buildRow(record: RecordRepository.HighlightRecord, idx: Int, isSelected: Boolean): FrameLayout {
+    private fun buildCard(record: RecordRepository.HighlightRecord): FrameLayout {
         return FrameLayout(this).apply {
-            // Dot (active = outer ring + inner, normal = solid 12dp)
-            if (isSelected) {
-                addView(FrameLayout(this@HighlightListActivity).apply {
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(Color.argb(128, 218, 255, 158))
-                    }
-                    addView(View(this@HighlightListActivity).apply {
-                        background = GradientDrawable().apply {
-                            shape = GradientDrawable.OVAL
-                            setColor(Color.parseColor("#DAFF9E"))
-                        }
-                    }, FrameLayout.LayoutParams(dp(12), dp(12)).apply { gravity = Gravity.CENTER })
-                }, FrameLayout.LayoutParams(dp(20), dp(20)).apply { leftMargin = dp(16) })
-            } else {
-                addView(View(this@HighlightListActivity).apply {
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(Color.parseColor("#DAFF9E"))
-                    }
-                }, FrameLayout.LayoutParams(dp(12), dp(12)).apply { leftMargin = dp(20) })
-            }
-
-            // Vertical line from dot bottom to card bottom
-            addView(View(this@HighlightListActivity).apply {
-                setBackgroundColor(Color.parseColor("#DAFF9E"))
-                alpha = 0.3f
-            }, FrameLayout.LayoutParams(dp(1), matchParent).apply {
-                leftMargin = dp(25)
-                topMargin = if (isSelected) dp(28) else dp(20)
-            })
-
-            // Card
-            val card = buildCard(record, isSelected)
-            card.setOnClickListener {
-                selectedIdx = if (isSelected) -1 else idx
-                rebuildTimeline()
-            }
-            addView(card, FrameLayout.LayoutParams(matchParent, wrapContent).apply {
-                leftMargin = dp(52)
-                rightMargin = dp(16)
-            })
-        }
-    }
-
-    private fun buildConnector(): FrameLayout {
-        return FrameLayout(this).apply {
-            addView(View(this@HighlightListActivity).apply {
-                setBackgroundColor(Color.parseColor("#DAFF9E"))
-                alpha = 0.3f
-            }, FrameLayout.LayoutParams(dp(1), matchParent).apply { leftMargin = dp(25) })
-        }
-    }
-
-    private fun buildCard(record: RecordRepository.HighlightRecord, isSelected: Boolean): LinearLayout {
-        val bgColor = if (isSelected) Color.parseColor("#DAFF9E") else Color.parseColor("#3B3B3E")
-        val textColor = if (isSelected) Color.parseColor("#191919") else Color.parseColor("#E7E7E7")
-
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
-                setColor(bgColor)
+                setColor(Color.parseColor("#3B3B3E"))
                 cornerRadius = dp(12).toFloat()
             }
-            minimumHeight = dp(58)
-
-            if (!isSelected) {
-                setPadding(dp(20), dp(9), dp(20), dp(9))
-                gravity = Gravity.CENTER_VERTICAL
-
-                addView(timeText(record.timeRange, textColor), LinearLayout.LayoutParams(matchParent, wrapContent))
-                addView(sceneNameText(record.sceneName, textColor),
-                    LinearLayout.LayoutParams(matchParent, wrapContent).apply { topMargin = dp(4) })
-            } else {
-                setPadding(dp(20), dp(16), dp(20), dp(12))
-
-                addView(timeText(record.timeRange, textColor), LinearLayout.LayoutParams(matchParent, wrapContent))
-                addView(sceneNameText(record.sceneName, textColor),
-                    LinearLayout.LayoutParams(matchParent, wrapContent).apply { topMargin = dp(4) })
-
-                if (record.comment.isNotEmpty()) {
-                    addView(TextView(this@HighlightListActivity).apply {
-                        text = record.comment
-                        setTextColor(textColor)
-                        textSize = 12f
-                        includeFontPadding = false
-                        maxLines = 2
-                        ellipsize = TextUtils.TruncateAt.END
-                    }, LinearLayout.LayoutParams(matchParent, wrapContent).apply { topMargin = dp(8) })
-                }
-
-                // Date + edit button
-                addView(LinearLayout(this@HighlightListActivity).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-
-                    addView(TextView(this@HighlightListActivity).apply {
-                        text = record.savedAt
-                        setTextColor(textColor)
-                        textSize = 12f
-                        includeFontPadding = false
-                    }, LinearLayout.LayoutParams(0, wrapContent, 1f))
-
-                    addView(FrameLayout(this@HighlightListActivity).apply {
-                        background = GradientDrawable().apply {
-                            setColor(Color.parseColor("#E7E7E7"))
-                            cornerRadius = dp(8).toFloat()
-                        }
-                        isClickable = true
-                        isFocusable = true
-                        addView(ImageView(this@HighlightListActivity).apply {
-                            setImageResource(R.drawable.ic_edit)
-                        }, FrameLayout.LayoutParams(dp(16), dp(16)).apply { gravity = Gravity.CENTER })
-                        setOnClickListener {
-                            val contentType = if (record.episode.isNotEmpty()) "drama" else "movie"
-                            startActivity(
-                                Intent(this@HighlightListActivity, HighlightRecordActivity::class.java)
-                                    .putExtra("title", contentTitle)
-                                    .putExtra("contentType", contentType)
-                                    .putExtra("editMode", true)
-                                    .putExtra("editSceneName", record.sceneName)
-                                    .putExtra("editTimeRange", record.timeRange)
-                                    .putExtra("editComment", record.comment)
-                                    .putExtra("editEpisode", record.episode)
-                                    .putExtra("editSavedAt", record.savedAt)
-                            )
-                        }
-                    }, LinearLayout.LayoutParams(dp(24), dp(24)))
-                }, LinearLayout.LayoutParams(matchParent, wrapContent).apply { topMargin = dp(12) })
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                startActivity(
+                    Intent(this@HighlightListActivity, HighlightRecordActivity::class.java)
+                        .putExtra("title", contentTitle)
+                        .putExtra("contentType", contentType)
+                        .putExtra("editMode", true)
+                        .putExtra("editSceneName", record.sceneName)
+                        .putExtra("editTimeRange", record.timeRange)
+                        .putExtra("editComment", record.comment)
+                        .putExtra("editEpisode", record.episode)
+                        .putExtra("editSavedAt", record.savedAt)
+                        .putExtra("editPhotoUri", record.photoUri)
+                )
             }
+
+            addView(LinearLayout(this@HighlightListActivity).apply {
+                orientation = LinearLayout.VERTICAL
+
+                val displayName = if (record.episode.isNotEmpty()) "${record.episode}ㆍ${record.sceneName}" else record.sceneName
+                addView(TextView(this@HighlightListActivity).apply {
+                    text = displayName.ifEmpty { "명장면 이름이름" }
+                    setTextColor(Color.parseColor("#E7E7E7"))
+                    textSize = 18f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    includeFontPadding = false
+                    maxLines = 1
+                }, LinearLayout.LayoutParams(wrapContent, wrapContent))
+
+                addView(timeText(record.timeRange),
+                    LinearLayout.LayoutParams(wrapContent, wrapContent).apply { topMargin = dp(8) })
+            }, FrameLayout.LayoutParams(wrapContent, wrapContent).apply {
+                gravity = Gravity.TOP or Gravity.START
+                leftMargin = dp(20)
+                topMargin = dp(20)
+            })
+
+            addView(ImageView(this@HighlightListActivity).apply {
+                setImageResource(R.drawable.ic_drag_indicator)
+            }, FrameLayout.LayoutParams(dp(24), dp(24)).apply {
+                gravity = Gravity.CENTER_VERTICAL or Gravity.END
+                rightMargin = dp(12)
+            })
         }
     }
 
-    private fun timeText(time: String, color: Int) = TextView(this).apply {
-        text = time.ifEmpty { "00:00 - 00:00" }
-        setTextColor(color)
-        textSize = 16f
-        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-        includeFontPadding = false
+    private fun timeText(timeRange: String): TextView {
+        val text = timeRange.ifEmpty { "00:00 - 00:00" }
+        val startEnd = text.indexOf(" - ").let { if (it >= 0) it else text.length }
+        val spannable = SpannableString(text).apply {
+            setSpan(
+                ForegroundColorSpan(Color.parseColor("#DAFF9E")),
+                0, startEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+        return TextView(this).apply {
+            setText(spannable, TextView.BufferType.SPANNABLE)
+            setTextColor(Color.parseColor("#B7B7B8"))
+            textSize = 16f
+            includeFontPadding = false
+        }
     }
 
-    private fun sceneNameText(name: String, color: Int) = TextView(this).apply {
-        text = name.ifEmpty { "명장면 이름이름" }
-        setTextColor(color)
-        textSize = 12f
-        includeFontPadding = false
+    private fun buildAddCard(): FrameLayout {
+        return FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.parseColor("#878789"), dp(6).toFloat(), dp(4).toFloat())
+            }
+            setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                startActivity(
+                    Intent(this@HighlightListActivity, HighlightRecordActivity::class.java)
+                        .putExtra("title", contentTitle)
+                        .putExtra("contentType", contentType)
+                )
+            }
+
+            addView(LinearLayout(this@HighlightListActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+
+                addView(TextView(this@HighlightListActivity).apply {
+                    text = "명장면 기록 추가하기"
+                    setTextColor(Color.parseColor("#878789"))
+                    textSize = 16f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    includeFontPadding = false
+                }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { rightMargin = dp(8) })
+
+                addView(ImageView(this@HighlightListActivity).apply {
+                    setImageResource(R.drawable.ic_add)
+                    setColorFilter(Color.parseColor("#878789"))
+                }, LinearLayout.LayoutParams(dp(20), dp(20)))
+            }, FrameLayout.LayoutParams(wrapContent, wrapContent).apply { gravity = Gravity.CENTER })
+        }
     }
 
     private fun buildHeader(headerH: Int): FrameLayout {

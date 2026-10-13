@@ -4,20 +4,22 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.example.login_team.R
+import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.RecordRepository
 
 class ReviewRecordActivity : AppCompatActivity() {
@@ -36,16 +38,14 @@ class ReviewRecordActivity : AppCompatActivity() {
     private var originalReviewText = ""
     private var originalSavedAt = ""
     private var originalEmotionIndex = -1
+    private var originalEpisode = ""
 
-    private val emotionDrawables = listOf(
-        R.drawable.emotion_happy,
-        R.drawable.emotion_surprised,
-        R.drawable.emotion_angry,
-        R.drawable.emotion_sad,
-        R.drawable.emotion_crying
-    )
+    private val emotionDrawables = EmotionIcons.drawables
     private val emotionIcons = mutableListOf<ImageView>()
     private var selectedEmotionIndex = -1
+
+    private var selectedEpisode = 1
+    private lateinit var tvEpisodeChip: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,6 +60,10 @@ class ReviewRecordActivity : AppCompatActivity() {
             originalSavedAt    = intent.getStringExtra("editSavedAt") ?: ""
             originalEmotionIndex = intent.getIntExtra("editEmotionIndex", -1)
             selectedEmotionIndex = originalEmotionIndex
+            originalEpisode = intent.getStringExtra("editEpisode") ?: ""
+            if (originalEpisode.isNotEmpty()) {
+                selectedEpisode = originalEpisode.replace("화", "").toIntOrNull() ?: 1
+            }
         }
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#212121")) }
@@ -91,12 +95,11 @@ class ReviewRecordActivity : AppCompatActivity() {
 
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
         }
 
         // 포스터
-        content.addView(buildPosterSection(), LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
-            topMargin = dp(24)
+        content.addView(buildPosterSection(), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
+            topMargin = dp(16)
         })
 
         // 감정 기록
@@ -144,8 +147,9 @@ class ReviewRecordActivity : AppCompatActivity() {
 
     private fun buildPosterSection(): LinearLayout {
         return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), 0, dp(16), 0)
 
             val posterRes = posterResFor(contentTitle)
             val posterView: View = if (posterRes != null) {
@@ -155,70 +159,114 @@ class ReviewRecordActivity : AppCompatActivity() {
                     clipToOutline = true
                     outlineProvider = object : ViewOutlineProvider() {
                         override fun getOutline(v: View, outline: Outline) {
-                            outline.setRoundRect(0, 0, v.width, v.height, dp(12).toFloat())
+                            outline.setRoundRect(0, 0, v.width, v.height, dp(8).toFloat())
                         }
                     }
-                    elevation = dp(6).toFloat()
+                    elevation = dp(4).toFloat()
                 }
             } else {
                 FrameLayout(this@ReviewRecordActivity).apply {
                     background = GradientDrawable().apply {
                         setColor(Color.parseColor("#3B3B3E"))
-                        cornerRadius = dp(12).toFloat()
+                        cornerRadius = dp(8).toFloat()
                     }
-                    elevation = dp(6).toFloat()
                 }
             }
-            val glowWrapper = FrameLayout(this@ReviewRecordActivity).apply {
-                background = ContextCompat.getDrawable(this@ReviewRecordActivity, R.drawable.glow_poster)
-                setPadding(dp(8), dp(8), dp(8), dp(8))
-                addView(posterView, FrameLayout.LayoutParams(dp(116), dp(174)).apply {
-                    gravity = Gravity.CENTER
-                })
-            }
-            addView(glowWrapper, LinearLayout.LayoutParams(dp(116 + 16), dp(174 + 16)))
+            addView(posterView, LinearLayout.LayoutParams(dp(80), dp(120)))
 
-            // 콘텐츠 제목
-            addView(TextView(this@ReviewRecordActivity).apply {
-                text = contentTitle
-                setTextColor(Color.parseColor("#E7E7E7"))
-                textSize = 18f
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                gravity = Gravity.CENTER
-                includeFontPadding = false
-            }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
-                topMargin = dp(16)
-            })
+            // 제목 + 날짜
+            addView(LinearLayout(this@ReviewRecordActivity).apply {
+                orientation = LinearLayout.VERTICAL
 
-            // 종류·연도
-            val typeLabel = buildTypeLabel()
-            if (typeLabel.isNotEmpty()) {
                 addView(TextView(this@ReviewRecordActivity).apply {
-                    text = typeLabel
-                    setTextColor(Color.parseColor("#9F9FA1"))
-                    textSize = 14f
-                    gravity = Gravity.CENTER
+                    text = contentTitle
+                    setTextColor(Color.parseColor("#E7E7E7"))
+                    textSize = 24f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     includeFontPadding = false
-                }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
-                    topMargin = dp(4)
-                })
-            }
+                }, LinearLayout.LayoutParams(wrapContent, wrapContent))
+
+                if (contentType == "drama") {
+                    addView(buildEpisodeChip(), LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
+                        topMargin = dp(8)
+                    })
+                }
+
+                if (releaseDate.isNotEmpty()) {
+                    addView(TextView(this@ReviewRecordActivity).apply {
+                        text = releaseDate
+                        setTextColor(Color.parseColor("#9F9FA1"))
+                        textSize = 16f
+                        includeFontPadding = false
+                    }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
+                        topMargin = dp(8)
+                    })
+                }
+            }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
+                leftMargin = dp(20)
+            })
         }
     }
 
-    private fun buildTypeLabel(): String {
-        val type = when (contentType) {
-            "movie" -> "영화"
-            "drama" -> "드라마"
-            else -> ""
+    private fun buildEpisodeChip(): TextView {
+        tvEpisodeChip = TextView(this).apply {
+            text = "${selectedEpisode}화"
+            setTextColor(Color.parseColor("#E7E7E7"))
+            textSize = 12f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            includeFontPadding = false
+            setPadding(dp(12), dp(4), dp(6), dp(4))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#58585D"))
+                cornerRadius = dp(8).toFloat()
+            }
+            compoundDrawablePadding = dp(2)
+            setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ic_arrow_down, 0)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { showEpisodePopup(this) }
         }
-        val year = releaseDate.take(4)
-        return when {
-            type.isNotEmpty() && year.length == 4 -> "$type · $year"
-            type.isNotEmpty() -> type
-            year.length == 4 -> year
-            else -> ""
+        return tvEpisodeChip
+    }
+
+    private fun showEpisodePopup(anchor: View) {
+        val density = resources.displayMetrics.density
+        val popupWidthPx = (104 * density).toInt()
+        val hPad = (16 * density).toInt()
+        val vPad = (8 * density).toInt()
+
+        val popupView = LayoutInflater.from(this).inflate(R.layout.popup_episode_selector, null)
+        val container = popupView.findViewById<LinearLayout>(R.id.episodeContainer)
+
+        var popup: PopupWindow? = null
+
+        for (i in 1..16) {
+            val item = TextView(this).apply {
+                text = "${i}화"
+                textSize = 16f
+                setTextColor(Color.parseColor("#E7E7E7"))
+                setPadding(hPad, vPad, hPad, vPad)
+                setBackgroundColor(
+                    if (i == selectedEpisode) Color.parseColor("#58585D")
+                    else Color.parseColor("#3B3B3E")
+                )
+                setOnClickListener {
+                    selectedEpisode = i
+                    tvEpisodeChip.text = "${i}화"
+                    popup?.dismiss()
+                }
+            }
+            container.addView(item)
         }
+
+        popup = PopupWindow(
+            popupView, popupWidthPx, ViewGroup.LayoutParams.WRAP_CONTENT, true
+        ).apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            isOutsideTouchable = true
+            elevation = 8f * density
+        }
+        popup.showAsDropDown(anchor, 0, (4 * density).toInt())
     }
 
     private fun buildEmotionSection(): LinearLayout {
@@ -228,7 +276,7 @@ class ReviewRecordActivity : AppCompatActivity() {
             setPadding(dp(16), 0, dp(16), 0)
 
             addView(TextView(this@ReviewRecordActivity).apply {
-                text = "감정 기록"
+                text = "감정 이모지 선택"
                 setTextColor(Color.parseColor("#E7E7E7"))
                 textSize = 16f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -248,7 +296,7 @@ class ReviewRecordActivity : AppCompatActivity() {
                         setOnClickListener { selectEmotion(i) }
                     }
                     emotionIcons.add(icon)
-                    val size = dp(if (selected) 56 else 48)
+                    val size = dp(if (selected) 60 else 50)
                     addView(icon, LinearLayout.LayoutParams(size, size))
                 }
             }, LinearLayout.LayoutParams(matchParent, wrapContent).apply {
@@ -262,7 +310,7 @@ class ReviewRecordActivity : AppCompatActivity() {
         emotionIcons.forEachIndexed { i, icon ->
             val selected = i == index
             icon.alpha = if (selected) 1f else 0.5f
-            val size = dp(if (selected) 56 else 48)
+            val size = dp(if (selected) 60 else 50)
             icon.layoutParams = icon.layoutParams.apply {
                 width = size
                 height = size
@@ -272,6 +320,24 @@ class ReviewRecordActivity : AppCompatActivity() {
     }
 
     private fun buildReviewSection(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+
+            addView(TextView(this@ReviewRecordActivity).apply {
+                text = "총평 기록 작성"
+                setTextColor(Color.parseColor("#E7E7E7"))
+                textSize = 16f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+            }, LinearLayout.LayoutParams(wrapContent, wrapContent))
+
+            addView(buildReviewInputCard(), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
+                topMargin = dp(8)
+            })
+        }
+    }
+
+    private fun buildReviewInputCard(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
@@ -388,17 +454,18 @@ class ReviewRecordActivity : AppCompatActivity() {
             return
         }
         hideKeyboard()
+        val episode = if (contentType == "drama") "${selectedEpisode}화" else ""
         if (isEditMode) {
             RecordRepository.updateReview(
                 this,
-                RecordRepository.ReviewRecord(contentTitle, originalReviewText, originalSavedAt, originalEmotionIndex),
-                RecordRepository.ReviewRecord(contentTitle, reviewText, originalSavedAt, selectedEmotionIndex)
+                RecordRepository.ReviewRecord(contentTitle, originalReviewText, originalSavedAt, originalEmotionIndex, originalEpisode),
+                RecordRepository.ReviewRecord(contentTitle, reviewText, originalSavedAt, selectedEmotionIndex, episode)
             )
             finish()
         } else {
             RecordRepository.saveReview(
                 this,
-                RecordRepository.ReviewRecord(contentTitle, reviewText, RecordRepository.today(), selectedEmotionIndex)
+                RecordRepository.ReviewRecord(contentTitle, reviewText, RecordRepository.today(), selectedEmotionIndex, episode)
             )
             Toast.makeText(this, "총평이 저장됐어요!", Toast.LENGTH_SHORT).show()
             finish()
