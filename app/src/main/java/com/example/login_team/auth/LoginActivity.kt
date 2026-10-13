@@ -1,5 +1,6 @@
 package com.example.login_team.auth
 
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -20,6 +21,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.login_team.R
+import com.example.login_team.onboarding.OnboardingActivity
 
 class LoginActivity : AppCompatActivity() {
 
@@ -38,90 +40,87 @@ class LoginActivity : AppCompatActivity() {
         }
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
-        setContentView(R.layout.activity_main)
 
-        root = findViewById(R.id.main)
+        root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#212121")) }
+        setContentView(root)
+
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             if (statusBarInset != bars.top || navigationBarInset != bars.bottom) {
                 statusBarInset = bars.top
                 navigationBarInset = bars.bottom
-                buildLogin()
+                buildUI()
             }
             insets
         }
-        buildLogin()
+        buildUI()
     }
 
-    private fun buildLogin() {
+    private fun buildUI() {
         root.removeAllViews()
-        root.setBackgroundColor(Color.parseColor("#212121"))
 
         root.addView(
-            ImageView(this).apply { setImageResource(R.drawable.login_logo) },
-            FrameLayout.LayoutParams(sdp(162), sdp(91)).apply {
+            ImageView(this).apply { setImageResource(R.drawable.login_entry_logo) },
+            FrameLayout.LayoutParams(sdp(162), sdp(62)).apply {
                 leftMargin = sdp(90)
-                topMargin = sdp(101)
+                topMargin = sdp(71)
             }
         )
 
         root.addView(
-            ImageView(this).apply { setImageResource(R.drawable.login_mascot) },
+            ImageView(this).apply { setImageResource(R.drawable.login_entry_mascot) },
             FrameLayout.LayoutParams(sdp(276), sdp(243)).apply {
                 leftMargin = sdp(47)
-                topMargin = sdp(177)
+                topMargin = sdp(133)
             }
         )
 
         root.addView(
             loginForm(),
-            FrameLayout.LayoutParams(sdp(326), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                leftMargin = sdp(17)
-                topMargin = sdp(420)
+            FrameLayout.LayoutParams(sdp(328), wrapContent).apply {
+                leftMargin = sdp(16)
+                topMargin = sdp(392)
             }
         )
 
         root.addView(
-            orDivider(),
-            FrameLayout.LayoutParams(sdp(313), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                leftMargin = sdp(23)
-                topMargin = sdp(618)
+            linksRow(),
+            FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = sdp(601)
             }
         )
 
         root.addView(
-            ImageView(this).apply { setImageResource(R.drawable.login_social_icons) },
-            FrameLayout.LayoutParams(sdp(118), sdp(34), Gravity.TOP).apply {
-                leftMargin = sdp(121)
-                topMargin = sdp(659)
+            socialSection(),
+            FrameLayout.LayoutParams(sdp(328), wrapContent, Gravity.CENTER_HORIZONTAL).apply {
+                topMargin = sdp(646)
             }
         )
     }
 
+    // ─── 로그인 폼 ───
     private fun loginForm(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
 
+            addView(fieldBox(styledField("이메일을 입력해 주세요")), lp())
+            addView(
+                fieldBox(styledField("비밀번호를 입력해 주세요", isPassword = true)),
+                lp().apply { topMargin = sdp(8) }
+            )
+
             addView(TextView(this@LoginActivity).apply {
                 text = "로그인"
-                setTextColor(Color.parseColor("#FEFEFE"))
-                textSize = ssp(14)
-                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                includeFontPadding = false
-                setPadding(sdp(12), 0, sdp(12), 0)
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-            addView(fieldBox(styledField("ID")), lp().apply { topMargin = sdp(25) })
-            addView(fieldBox(styledField("PASSWORD", isPassword = true)), lp().apply { topMargin = sdp(7) })
-
-            addView(TextView(this@LoginActivity).apply {
-                text = "아이디 ㆍ 비밀번호 찾기"
-                setTextColor(Color.parseColor("#B7B7B8"))
-                textSize = ssp(12)
+                setTextColor(Color.parseColor("#3B3B3E"))
+                textSize = ssp(18)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 includeFontPadding = false
                 gravity = Gravity.CENTER
-            }, lp().apply { topMargin = sdp(20) })
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#DAFF9E"))
+                    cornerRadius = sdp(12).toFloat()
+                }
+            }, lp().apply { height = sdp(56); topMargin = sdp(16) })
         }
     }
 
@@ -151,7 +150,51 @@ class LoginActivity : AppCompatActivity() {
                 cornerRadius = sdp(12).toFloat()
             }
             setPadding(sdp(14), sdp(16), sdp(14), sdp(16))
-            addView(field, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            addView(field, FrameLayout.LayoutParams(matchParent, wrapContent))
+        }
+    }
+
+    // ─── 회원가입 | 비밀번호 찾기 ───
+    private fun linksRow(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+
+            addView(TextView(this@LoginActivity).apply {
+                text = "회원가입"
+                setTextColor(Color.parseColor("#B7B7B8"))
+                textSize = ssp(14)
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                includeFontPadding = false
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { goToOnboarding() }
+            }, LinearLayout.LayoutParams(wrapContent, wrapContent))
+
+            addView(View(this@LoginActivity).apply {
+                setBackgroundColor(Color.parseColor("#6F6F73"))
+            }, LinearLayout.LayoutParams(sdp(1), sdp(12)).apply {
+                leftMargin = sdp(12); rightMargin = sdp(12)
+            })
+
+            addView(TextView(this@LoginActivity).apply {
+                text = "비밀번호 찾기"
+                setTextColor(Color.parseColor("#B7B7B8"))
+                textSize = ssp(14)
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                includeFontPadding = false
+            }, LinearLayout.LayoutParams(wrapContent, wrapContent))
+        }
+    }
+
+    // ─── OR 구분선 + 소셜 로그인 ───
+    private fun socialSection(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+
+            addView(orDivider(), lp())
+            addView(socialIconsRow(), lp().apply { topMargin = sdp(20); width = wrapContent })
         }
     }
 
@@ -162,25 +205,55 @@ class LoginActivity : AppCompatActivity() {
 
             addView(View(this@LoginActivity).apply {
                 setBackgroundColor(Color.parseColor("#6F6F73"))
-            }, LinearLayout.LayoutParams(sdp(135), sdp(1)))
+            }, LinearLayout.LayoutParams(0, sdp(1), 1f))
 
             addView(TextView(this@LoginActivity).apply {
                 text = "OR"
                 setTextColor(Color.parseColor("#B7B7B8"))
-                textSize = ssp(11)
+                textSize = ssp(14)
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 includeFontPadding = false
-            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                leftMargin = sdp(14); rightMargin = sdp(14)
+                gravity = Gravity.CENTER
+            }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
+                leftMargin = sdp(16); rightMargin = sdp(16)
             })
 
             addView(View(this@LoginActivity).apply {
                 setBackgroundColor(Color.parseColor("#6F6F73"))
-            }, LinearLayout.LayoutParams(sdp(135), sdp(1)))
+            }, LinearLayout.LayoutParams(0, sdp(1), 1f))
         }
     }
 
-    private fun lp() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+    private fun socialIconsRow(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+
+            addView(socialCircle(Color.parseColor("#FEE500"), R.drawable.ic_kakao_logo, sdp(24)), LinearLayout.LayoutParams(sdp(48), sdp(48)))
+            addView(socialCircle(Color.parseColor("#03C75A"), R.drawable.ic_naver_logo, sdp(20)), LinearLayout.LayoutParams(sdp(48), sdp(48)).apply { leftMargin = sdp(24) })
+            addView(ImageView(this@LoginActivity).apply {
+                setImageResource(R.drawable.login_entry_google)
+            }, LinearLayout.LayoutParams(sdp(48), sdp(48)).apply { leftMargin = sdp(24) })
+        }
+    }
+
+    private fun socialCircle(bgColor: Int, iconRes: Int, iconSize: Int): FrameLayout {
+        return FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(bgColor)
+            }
+            addView(ImageView(this@LoginActivity).apply {
+                setImageResource(iconRes)
+            }, FrameLayout.LayoutParams(iconSize, iconSize, Gravity.CENTER))
+        }
+    }
+
+    private fun goToOnboarding() {
+        startActivity(Intent(this, OnboardingActivity::class.java))
+    }
+
+    private fun lp() = LinearLayout.LayoutParams(matchParent, wrapContent)
 
     private fun sdp(value: Int): Int {
         val dm = resources.displayMetrics
@@ -195,4 +268,7 @@ class LoginActivity : AppCompatActivity() {
         val scale = (widthDp / 360f).coerceIn(1f, 1.12f)
         return value * scale
     }
+
+    private val matchParent = ViewGroup.LayoutParams.MATCH_PARENT
+    private val wrapContent = ViewGroup.LayoutParams.WRAP_CONTENT
 }

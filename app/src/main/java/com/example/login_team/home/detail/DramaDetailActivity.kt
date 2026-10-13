@@ -256,7 +256,7 @@ class DramaDetailActivity : AppCompatActivity() {
         return buildRecordMascotCard(
             mainText = r.note,
             metaText = "${r.savedAt}ㆍ${r.episode}",
-            mascotRes = R.drawable.review_mascot_excited
+            mascotRes = EmotionIcons.resFor(r.emotionIndex)
         ) {
             startActivity(
                 Intent(this@DramaDetailActivity, EpisodeDetailActivity::class.java)
@@ -265,6 +265,7 @@ class DramaDetailActivity : AppCompatActivity() {
                     .putExtra("note", r.note)
                     .putExtra("savedAt", r.savedAt)
                     .putExtra("releaseDate", releaseDate)
+                    .putExtra("emotionIndex", r.emotionIndex)
             )
         }
     }
@@ -283,7 +284,6 @@ class DramaDetailActivity : AppCompatActivity() {
                     .putExtra("releaseDate", releaseDate)
                     .putExtra("contentType", "drama")
                     .putExtra("emotionIndex", r.emotionIndex)
-                    .putExtra("episode", r.episode)
             )
         }
     }

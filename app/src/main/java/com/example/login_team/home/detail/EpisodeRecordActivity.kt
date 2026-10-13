@@ -1,15 +1,19 @@
 package com.example.login_team.home.detail
 
+import android.app.Dialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.Typeface
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
-import android.view.LayoutInflater
+import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
+import android.view.Window
+import android.view.WindowManager
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
@@ -17,6 +21,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.example.login_team.R
+import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.RecordRepository
 
 class EpisodeRecordActivity : AppCompatActivity() {
@@ -36,6 +41,11 @@ class EpisodeRecordActivity : AppCompatActivity() {
     private var originalEpisode = ""
     private var originalNote = ""
     private var originalSavedAt = ""
+    private var originalEmotionIndex = -1
+
+    private val emotionDrawables = EmotionIcons.drawables
+    private val emotionIcons = mutableListOf<ImageView>()
+    private var selectedEmotionIndex = -1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -49,6 +59,8 @@ class EpisodeRecordActivity : AppCompatActivity() {
             originalEpisode = intent.getStringExtra("editEpisode") ?: ""
             originalNote    = intent.getStringExtra("editNote") ?: ""
             originalSavedAt = intent.getStringExtra("editSavedAt") ?: ""
+            originalEmotionIndex = intent.getIntExtra("editEmotionIndex", -1)
+            selectedEmotionIndex = originalEmotionIndex
             // "3화" → 3
             selectedEpisode = originalEpisode.replace("화", "").trim().toIntOrNull() ?: 1
         }
@@ -81,16 +93,10 @@ class EpisodeRecordActivity : AppCompatActivity() {
 
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
         }
 
-        // 포스터
-        content.addView(buildPosterSection(), LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
-            topMargin = dp(24)
-        })
-
-        // 에피소드 선택 pill
-        content.addView(buildEpisodePill(), LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
+        // 포스터 + 제목 + 회차 + 날짜
+        content.addView(buildPosterSection(), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
             topMargin = dp(16)
         })
 
@@ -120,51 +126,88 @@ class EpisodeRecordActivity : AppCompatActivity() {
         })
     }
 
+    private fun posterResFor(title: String): Int? = when (title) {
+        "웰컴투 삼달리" -> R.drawable.archive_watching_01
+        "구르미 그린 달빛" -> R.drawable.archive_poster_04
+        "뷰티 인사이드" -> R.drawable.archive_watching_03
+        "치즈인더트랩" -> R.drawable.archive_poster_06
+        "도깨비" -> R.drawable.archive_poster_02
+        "무빙" -> R.drawable.archive_poster_05
+        "이태원 클라쓰" -> R.drawable.archive_poster_11
+        "도도솔솔라라솔" -> R.drawable.archive_watching_04
+        "사랑의 불시착" -> R.drawable.archive_poster_10
+        "옷소매 붉은 끝동" -> R.drawable.archive_poster_08
+        else -> null
+    }
+
     private fun buildPosterSection(): LinearLayout {
         return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), 0, dp(16), 0)
 
-            addView(FrameLayout(this@EpisodeRecordActivity).apply {
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#3B3B3E"))
-                    cornerRadius = dp(12).toFloat()
+            val posterRes = posterResFor(contentTitle)
+            val posterView: View = if (posterRes != null) {
+                ImageView(this@EpisodeRecordActivity).apply {
+                    setImageResource(posterRes)
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    clipToOutline = true
+                    outlineProvider = object : ViewOutlineProvider() {
+                        override fun getOutline(v: View, outline: Outline) {
+                            outline.setRoundRect(0, 0, v.width, v.height, dp(8).toFloat())
+                        }
+                    }
+                    elevation = dp(4).toFloat()
                 }
-                elevation = dp(6).toFloat()
-            }, LinearLayout.LayoutParams(dp(116), dp(174)))
+            } else {
+                FrameLayout(this@EpisodeRecordActivity).apply {
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#3B3B3E"))
+                        cornerRadius = dp(8).toFloat()
+                    }
+                }
+            }
+            addView(posterView, LinearLayout.LayoutParams(dp(80), dp(120)))
 
-            addView(TextView(this@EpisodeRecordActivity).apply {
-                text = contentTitle
-                setTextColor(Color.parseColor("#E7E7E7"))
-                textSize = 18f
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                gravity = Gravity.CENTER
-                includeFontPadding = false
-            }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
-                topMargin = dp(16)
-            })
+            // 제목 + 회차 + 날짜
+            addView(LinearLayout(this@EpisodeRecordActivity).apply {
+                orientation = LinearLayout.VERTICAL
 
-            val year = releaseDate.take(4)
-            val typeLabel = "드라마" + if (year.length == 4) " · $year" else ""
-            addView(TextView(this@EpisodeRecordActivity).apply {
-                text = typeLabel
-                setTextColor(Color.parseColor("#9F9FA1"))
-                textSize = 14f
-                gravity = Gravity.CENTER
-                includeFontPadding = false
+                addView(TextView(this@EpisodeRecordActivity).apply {
+                    text = contentTitle
+                    setTextColor(Color.parseColor("#E7E7E7"))
+                    textSize = 24f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    includeFontPadding = false
+                }, LinearLayout.LayoutParams(wrapContent, wrapContent))
+
+                addView(buildEpisodeChip(), LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
+                    topMargin = dp(8)
+                })
+
+                if (releaseDate.isNotEmpty()) {
+                    addView(TextView(this@EpisodeRecordActivity).apply {
+                        text = releaseDate
+                        setTextColor(Color.parseColor("#9F9FA1"))
+                        textSize = 16f
+                        includeFontPadding = false
+                    }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
+                        topMargin = dp(8)
+                    })
+                }
             }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
-                topMargin = dp(4)
+                leftMargin = dp(20)
             })
         }
     }
 
-    private fun buildEpisodePill(): LinearLayout {
+    private fun buildEpisodeChip(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(4), dp(8), dp(4))
+            setPadding(dp(12), dp(4), dp(6), dp(4))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#3B3B3E"))
+                setColor(Color.parseColor("#58585D"))
                 cornerRadius = dp(8).toFloat()
             }
             isClickable = true
@@ -183,20 +226,21 @@ class EpisodeRecordActivity : AppCompatActivity() {
                 setImageResource(R.drawable.ic_arrow_down)
                 setColorFilter(Color.parseColor("#E7E7E7"))
             }, LinearLayout.LayoutParams(dp(20), dp(20)).apply {
-                leftMargin = dp(4)
+                leftMargin = dp(2)
             })
 
-            setOnClickListener { showEpisodePopup(it) }
+            setOnClickListener { showEpisodePopup(this) }
         }
     }
 
     private fun buildEmotionSection(): LinearLayout {
+        emotionIcons.clear()
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), 0, dp(16), 0)
 
             addView(TextView(this@EpisodeRecordActivity).apply {
-                text = "감정 기록"
+                text = "감정 이모지 선택"
                 setTextColor(Color.parseColor("#E7E7E7"))
                 textSize = 16f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -205,23 +249,58 @@ class EpisodeRecordActivity : AppCompatActivity() {
 
             addView(LinearLayout(this@EpisodeRecordActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                for (i in 0..4) {
+                gravity = Gravity.BOTTOM
+                emotionDrawables.forEachIndexed { i, drawableRes ->
                     if (i > 0) addView(Space(this@EpisodeRecordActivity), LinearLayout.LayoutParams(0, 1, 1f))
-                    addView(android.view.View(this@EpisodeRecordActivity).apply {
-                        background = GradientDrawable().apply {
-                            shape = GradientDrawable.OVAL
-                            setColor(Color.parseColor("#D9D9D9"))
-                        }
-                    }, LinearLayout.LayoutParams(dp(56), dp(56)))
+                    val selected = i == selectedEmotionIndex
+                    val icon = ImageView(this@EpisodeRecordActivity).apply {
+                        setImageResource(drawableRes)
+                        alpha = if (selected) 1f else 0.5f
+                        setOnClickListener { selectEmotion(i) }
+                    }
+                    emotionIcons.add(icon)
+                    val size = dp(if (selected) 60 else 50)
+                    addView(icon, LinearLayout.LayoutParams(size, size))
                 }
             }, LinearLayout.LayoutParams(matchParent, wrapContent).apply {
+                topMargin = dp(16)
+            })
+        }
+    }
+
+    private fun selectEmotion(index: Int) {
+        selectedEmotionIndex = index
+        emotionIcons.forEachIndexed { i, icon ->
+            val selected = i == index
+            icon.alpha = if (selected) 1f else 0.5f
+            val size = dp(if (selected) 60 else 50)
+            icon.layoutParams = icon.layoutParams.apply {
+                width = size
+                height = size
+            }
+            icon.requestLayout()
+        }
+    }
+
+    private fun buildNoteSection(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+
+            addView(TextView(this@EpisodeRecordActivity).apply {
+                text = "회차 기록 작성"
+                setTextColor(Color.parseColor("#E7E7E7"))
+                textSize = 16f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+            }, LinearLayout.LayoutParams(wrapContent, wrapContent))
+
+            addView(buildNoteInputCard(), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
                 topMargin = dp(8)
             })
         }
     }
 
-    private fun buildNoteSection(): LinearLayout {
+    private fun buildNoteInputCard(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
@@ -339,8 +418,8 @@ class EpisodeRecordActivity : AppCompatActivity() {
         if (isEditMode) {
             RecordRepository.updateEpisode(
                 this,
-                RecordRepository.EpisodeRecord(contentTitle, originalEpisode, originalNote, originalSavedAt),
-                RecordRepository.EpisodeRecord(contentTitle, "${selectedEpisode}화", note, originalSavedAt)
+                RecordRepository.EpisodeRecord(contentTitle, originalEpisode, originalNote, originalSavedAt, originalEmotionIndex),
+                RecordRepository.EpisodeRecord(contentTitle, "${selectedEpisode}화", note, originalSavedAt, selectedEmotionIndex)
             )
             startActivity(
                 Intent(this, EpisodeArchiveActivity::class.java)
@@ -350,27 +429,33 @@ class EpisodeRecordActivity : AppCompatActivity() {
         } else {
             RecordRepository.saveEpisode(
                 this,
-                RecordRepository.EpisodeRecord(contentTitle, "${selectedEpisode}화", note, RecordRepository.today())
+                RecordRepository.EpisodeRecord(contentTitle, "${selectedEpisode}화", note, RecordRepository.today(), selectedEmotionIndex)
             )
             Toast.makeText(this, "${selectedEpisode}화 기록이 저장됐어요!", Toast.LENGTH_SHORT).show()
             finish()
         }
     }
 
-    private fun showEpisodePopup(anchor: android.view.View) {
+    private fun showEpisodePopup(anchor: View) {
         val density = resources.displayMetrics.density
-        val popupWidthPx = (104 * density).toInt()
         val hPad = (16 * density).toInt()
         val vPad = (8 * density).toInt()
 
-        val popupView = LayoutInflater.from(this)
-            .inflate(R.layout.popup_episode_selector, null)
-        val container = popupView.findViewById<LinearLayout>(R.id.episodeContainer)
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.popup_episode_selector)
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            val lp = attributes
+            lp.dimAmount = 0.49f
+            attributes = lp
+        }
 
-        var popup: PopupWindow? = null
-
+        val container = dialog.findViewById<LinearLayout>(R.id.episodeContainer)
         for (i in 1..16) {
-            val item = TextView(this).apply {
+            container.addView(TextView(this).apply {
                 text = "${i}화"
                 textSize = 16f
                 setTextColor(Color.parseColor("#E7E7E7"))
@@ -382,20 +467,12 @@ class EpisodeRecordActivity : AppCompatActivity() {
                 setOnClickListener {
                     selectedEpisode = i
                     tvEpisode.text = "${i}화"
-                    popup?.dismiss()
+                    dialog.dismiss()
                 }
-            }
-            container.addView(item)
+            })
         }
 
-        popup = PopupWindow(
-            popupView, popupWidthPx, ViewGroup.LayoutParams.WRAP_CONTENT, true
-        ).apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            isOutsideTouchable = true
-            elevation = 8f * density
-        }
-        popup.showAsDropDown(anchor, 0, (4 * density).toInt())
+        dialog.show()
     }
 
     private fun hideKeyboard() {

@@ -4,11 +4,9 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Typeface
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
-import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
@@ -32,20 +30,15 @@ class ReviewRecordActivity : AppCompatActivity() {
 
     private var contentTitle = ""
     private var releaseDate = ""
-    private var contentType = ""
 
     private var isEditMode = false
     private var originalReviewText = ""
     private var originalSavedAt = ""
     private var originalEmotionIndex = -1
-    private var originalEpisode = ""
 
     private val emotionDrawables = EmotionIcons.drawables
     private val emotionIcons = mutableListOf<ImageView>()
     private var selectedEmotionIndex = -1
-
-    private var selectedEpisode = 1
-    private lateinit var tvEpisodeChip: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,17 +46,12 @@ class ReviewRecordActivity : AppCompatActivity() {
 
         contentTitle = intent.getStringExtra("title") ?: ""
         releaseDate  = intent.getStringExtra("releaseDate") ?: ""
-        contentType  = intent.getStringExtra("contentType") ?: ""
         isEditMode   = intent.getBooleanExtra("editMode", false)
         if (isEditMode) {
             originalReviewText = intent.getStringExtra("editReviewText") ?: ""
             originalSavedAt    = intent.getStringExtra("editSavedAt") ?: ""
             originalEmotionIndex = intent.getIntExtra("editEmotionIndex", -1)
             selectedEmotionIndex = originalEmotionIndex
-            originalEpisode = intent.getStringExtra("editEpisode") ?: ""
-            if (originalEpisode.isNotEmpty()) {
-                selectedEpisode = originalEpisode.replace("화", "").toIntOrNull() ?: 1
-            }
         }
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#212121")) }
@@ -186,12 +174,6 @@ class ReviewRecordActivity : AppCompatActivity() {
                     includeFontPadding = false
                 }, LinearLayout.LayoutParams(wrapContent, wrapContent))
 
-                if (contentType == "drama") {
-                    addView(buildEpisodeChip(), LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
-                        topMargin = dp(8)
-                    })
-                }
-
                 if (releaseDate.isNotEmpty()) {
                     addView(TextView(this@ReviewRecordActivity).apply {
                         text = releaseDate
@@ -206,67 +188,6 @@ class ReviewRecordActivity : AppCompatActivity() {
                 leftMargin = dp(20)
             })
         }
-    }
-
-    private fun buildEpisodeChip(): TextView {
-        tvEpisodeChip = TextView(this).apply {
-            text = "${selectedEpisode}화"
-            setTextColor(Color.parseColor("#E7E7E7"))
-            textSize = 12f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            includeFontPadding = false
-            setPadding(dp(12), dp(4), dp(6), dp(4))
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#58585D"))
-                cornerRadius = dp(8).toFloat()
-            }
-            compoundDrawablePadding = dp(2)
-            setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.ic_arrow_down, 0)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { showEpisodePopup(this) }
-        }
-        return tvEpisodeChip
-    }
-
-    private fun showEpisodePopup(anchor: View) {
-        val density = resources.displayMetrics.density
-        val popupWidthPx = (104 * density).toInt()
-        val hPad = (16 * density).toInt()
-        val vPad = (8 * density).toInt()
-
-        val popupView = LayoutInflater.from(this).inflate(R.layout.popup_episode_selector, null)
-        val container = popupView.findViewById<LinearLayout>(R.id.episodeContainer)
-
-        var popup: PopupWindow? = null
-
-        for (i in 1..16) {
-            val item = TextView(this).apply {
-                text = "${i}화"
-                textSize = 16f
-                setTextColor(Color.parseColor("#E7E7E7"))
-                setPadding(hPad, vPad, hPad, vPad)
-                setBackgroundColor(
-                    if (i == selectedEpisode) Color.parseColor("#58585D")
-                    else Color.parseColor("#3B3B3E")
-                )
-                setOnClickListener {
-                    selectedEpisode = i
-                    tvEpisodeChip.text = "${i}화"
-                    popup?.dismiss()
-                }
-            }
-            container.addView(item)
-        }
-
-        popup = PopupWindow(
-            popupView, popupWidthPx, ViewGroup.LayoutParams.WRAP_CONTENT, true
-        ).apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            isOutsideTouchable = true
-            elevation = 8f * density
-        }
-        popup.showAsDropDown(anchor, 0, (4 * density).toInt())
     }
 
     private fun buildEmotionSection(): LinearLayout {
@@ -454,18 +375,17 @@ class ReviewRecordActivity : AppCompatActivity() {
             return
         }
         hideKeyboard()
-        val episode = if (contentType == "drama") "${selectedEpisode}화" else ""
         if (isEditMode) {
             RecordRepository.updateReview(
                 this,
-                RecordRepository.ReviewRecord(contentTitle, originalReviewText, originalSavedAt, originalEmotionIndex, originalEpisode),
-                RecordRepository.ReviewRecord(contentTitle, reviewText, originalSavedAt, selectedEmotionIndex, episode)
+                RecordRepository.ReviewRecord(contentTitle, originalReviewText, originalSavedAt, originalEmotionIndex),
+                RecordRepository.ReviewRecord(contentTitle, reviewText, originalSavedAt, selectedEmotionIndex)
             )
             finish()
         } else {
             RecordRepository.saveReview(
                 this,
-                RecordRepository.ReviewRecord(contentTitle, reviewText, RecordRepository.today(), selectedEmotionIndex, episode)
+                RecordRepository.ReviewRecord(contentTitle, reviewText, RecordRepository.today(), selectedEmotionIndex)
             )
             Toast.makeText(this, "총평이 저장됐어요!", Toast.LENGTH_SHORT).show()
             finish()

@@ -31,7 +31,6 @@ class ReviewDetailActivity : AppCompatActivity() {
     private var releaseDate = ""
     private var contentType = ""
     private var emotionIndex = -1
-    private var episode = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -43,7 +42,6 @@ class ReviewDetailActivity : AppCompatActivity() {
         releaseDate  = intent.getStringExtra("releaseDate") ?: ""
         contentType  = intent.getStringExtra("contentType") ?: ""
         emotionIndex = intent.getIntExtra("emotionIndex", -1)
-        episode      = intent.getStringExtra("episode") ?: ""
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#212121")) }
         setContentView(root)
@@ -64,10 +62,9 @@ class ReviewDetailActivity : AppCompatActivity() {
         super.onResume()
         if (!::root.isInitialized) return
         val latest = RecordRepository.getReviews(this, contentTitle).find { it.savedAt == savedAt }
-        if (latest != null && (latest.reviewText != reviewText || latest.emotionIndex != emotionIndex || latest.episode != episode)) {
+        if (latest != null && (latest.reviewText != reviewText || latest.emotionIndex != emotionIndex)) {
             reviewText = latest.reviewText
             emotionIndex = latest.emotionIndex
-            episode = latest.episode
             buildUI()
         }
     }
@@ -169,23 +166,6 @@ class ReviewDetailActivity : AppCompatActivity() {
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     includeFontPadding = false
                 }, LinearLayout.LayoutParams(wrapContent, wrapContent))
-
-                if (episode.isNotEmpty()) {
-                    addView(TextView(this@ReviewDetailActivity).apply {
-                        text = episode
-                        setTextColor(Color.parseColor("#E7E7E7"))
-                        textSize = 12f
-                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                        includeFontPadding = false
-                        setPadding(dp(12), dp(4), dp(6), dp(4))
-                        background = GradientDrawable().apply {
-                            setColor(Color.parseColor("#58585D"))
-                            cornerRadius = dp(8).toFloat()
-                        }
-                    }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
-                        topMargin = dp(8)
-                    })
-                }
 
                 if (releaseDate.isNotEmpty()) {
                     addView(TextView(this@ReviewDetailActivity).apply {
@@ -314,7 +294,6 @@ class ReviewDetailActivity : AppCompatActivity() {
                         .putExtra("editReviewText", reviewText)
                         .putExtra("editSavedAt", savedAt)
                         .putExtra("editEmotionIndex", emotionIndex)
-                        .putExtra("editEpisode", episode)
                 )
             }
         }

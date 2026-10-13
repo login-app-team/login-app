@@ -34,15 +34,34 @@ class SignUpActivity : AppCompatActivity() {
     private var statusBarInset = 0
     private var navigationBarInset = 0
 
+    // 단계별 공개: 1=이름, 2=+이메일, 3=+인증번호, 4=+비밀번호, 5=+성별, 6=+태어난 연도
+    private var revealStep = 1
+
+    private var nameValue = ""
+    private var emailValue = ""
+    private var codeValue = ""
+    private var password1Value = ""
+    private var password2Value = ""
+    private var emailSent = false
+    private var emailVerified = false
+    private var selectedGender: String? = null
+    private var selectedYear: String? = null
+    private var activePicker: View? = null
+
+    private lateinit var contentCol: LinearLayout
+    private lateinit var emailSectionCol: LinearLayout
+
     private lateinit var nameInput: EditText
-    private lateinit var phoneInput: EditText
-    private lateinit var emailLocalInput: EditText
-    private lateinit var emailDomainText: TextView
+    private lateinit var emailInput: EditText
+    private lateinit var sendCodeButton: TextView
+    private lateinit var codeInput: EditText
+    private lateinit var verifyCodeButton: TextView
+    private lateinit var password1Input: EditText
+    private lateinit var password2Input: EditText
+    private lateinit var femalePill: LinearLayout
+    private lateinit var malePill: LinearLayout
     private lateinit var yearText: TextView
     private lateinit var nextButton: TextView
-    private lateinit var femalePill: LinearLayout
-    private var selectedGender: String? = null
-    private var activePicker: View? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -93,18 +112,21 @@ class SignUpActivity : AppCompatActivity() {
             isVerticalScrollBarEnabled = false
             setPadding(0, 0, 0, navigationBarInset + sdp(78))
         }
-        val contentCol = LinearLayout(this).apply {
+        contentCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(sdp(18), statusBarInset + sdp(16), sdp(16), 0)
         }
 
-        contentCol.addView(topBar(), lp(matchParent, wrapContent))
-        contentCol.addView(headline(), lp(wrapContent, wrapContent).apply { topMargin = sdp(101) })
+        contentCol.addView(topBar(), lp(wrapContent, wrapContent))
+        contentCol.addView(headline(), lp(wrapContent, wrapContent).apply { topMargin = sdp(20) })
         contentCol.addView(nameField(), lp(matchParent, wrapContent).apply { topMargin = sdp(65) })
-        contentCol.addView(phoneField(), lp(matchParent, wrapContent).apply { topMargin = sdp(24) })
-        contentCol.addView(emailField(), lp(matchParent, wrapContent).apply { topMargin = sdp(24) })
-        contentCol.addView(genderField(), lp(matchParent, wrapContent).apply { topMargin = sdp(24) })
-        contentCol.addView(yearField(), lp(matchParent, wrapContent).apply { topMargin = sdp(24) })
+
+        // 뒤로가기/회전 등으로 다시 그릴 때 현재까지 공개된 단계만큼 순서대로 복원
+        if (revealStep >= 2) appendEmailSection()
+        if (revealStep >= 3) appendCodeRow()
+        if (revealStep >= 4) appendPasswordSection()
+        if (revealStep >= 5) appendGenderSection()
+        if (revealStep >= 6) appendYearSection()
 
         scroll.addView(contentCol, ViewGroup.LayoutParams(matchParent, wrapContent))
         root.addView(scroll, FrameLayout.LayoutParams(matchParent, matchParent))
@@ -120,72 +142,13 @@ class SignUpActivity : AppCompatActivity() {
         refreshNextButtonState()
     }
 
-    // ─── 상단: 진행 표시 + 홈으로 가기 ───
-    private fun topBar(): FrameLayout {
-        return FrameLayout(this).apply {
-            addView(stepIndicator(), FrameLayout.LayoutParams(wrapContent, sdp(24), Gravity.CENTER_VERTICAL or Gravity.START))
-            addView(TextView(this@SignUpActivity).apply {
-                text = "홈으로 가기"
-                setTextColor(Color.parseColor("#E7E7E7"))
-                textSize = ssp(12)
-                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-                includeFontPadding = false
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { goToOnboarding() }
-            }, FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.CENTER_VERTICAL or Gravity.END).apply {
-                rightMargin = sdp(2)
-            })
-        }
-    }
-
-    private fun stepIndicator(): LinearLayout {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-
-            addView(TextView(this@SignUpActivity).apply {
-                text = "1"
-                setTextColor(Color.parseColor("#212121"))
-                textSize = ssp(13)
-                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                includeFontPadding = false
-                gravity = Gravity.CENTER
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.parseColor("#DAFF9E"))
-                }
-            }, LinearLayout.LayoutParams(sdp(24), sdp(24)))
-
-            addView(dotSeparator(), LinearLayout.LayoutParams(sdp(12), sdp(2)).apply { leftMargin = sdp(6); rightMargin = sdp(6) })
-            addView(stepCircle(), LinearLayout.LayoutParams(sdp(12), sdp(12)))
-            addView(dotSeparator(), LinearLayout.LayoutParams(sdp(12), sdp(2)).apply { leftMargin = sdp(6); rightMargin = sdp(6) })
-            addView(stepCircle(), LinearLayout.LayoutParams(sdp(12), sdp(12)))
-        }
-    }
-
-    private fun dotSeparator(): LinearLayout {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            repeat(3) { i ->
-                addView(View(this@SignUpActivity).apply {
-                    background = GradientDrawable().apply {
-                        shape = GradientDrawable.OVAL
-                        setColor(Color.parseColor("#58585D"))
-                    }
-                }, LinearLayout.LayoutParams(sdp(2), sdp(2)).apply { if (i > 0) leftMargin = sdp(3) })
-            }
-        }
-    }
-
-    private fun stepCircle(): View {
-        return View(this).apply {
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.TRANSPARENT)
-                setStroke(sdp(1), Color.parseColor("#58585D"))
-            }
+    // ─── 상단: 뒤로가기 ───
+    private fun topBar(): ImageView {
+        return ImageView(this).apply {
+            setImageResource(R.drawable.ic_back)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onBackPressedDispatcher.onBackPressed() }
         }
     }
 
@@ -216,7 +179,7 @@ class SignUpActivity : AppCompatActivity() {
         cornerRadius = sdp(12).toFloat()
     }
 
-    private fun styledEditText(hint: String, inputType: Int = InputType.TYPE_CLASS_TEXT): EditText {
+    private fun styledEditText(hint: String, initialText: String, inputType: Int = InputType.TYPE_CLASS_TEXT): EditText {
         return EditText(this).apply {
             this.hint = hint
             setHintTextColor(Color.parseColor("#CFCFD0"))
@@ -228,7 +191,39 @@ class SignUpActivity : AppCompatActivity() {
             this.inputType = inputType
             setPadding(0, 0, 0, 0)
             maxLines = 1
+            if (initialText.isNotEmpty()) {
+                setText(initialText)
+                setSelection(initialText.length)
+            }
         }
+    }
+
+    private fun inputBox(input: EditText): FrameLayout {
+        return FrameLayout(this).apply {
+            background = boxBackground()
+            setPadding(sdp(14), sdp(16), sdp(14), sdp(16))
+            addView(input, FrameLayout.LayoutParams(matchParent, wrapContent))
+        }
+    }
+
+    private fun inlineButton(initialText: String): TextView {
+        return TextView(this).apply {
+            text = initialText
+            textSize = ssp(13)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            includeFontPadding = false
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply { cornerRadius = sdp(12).toFloat() }
+            setPadding(sdp(12), 0, sdp(12), 0)
+        }
+    }
+
+    private fun styleButton(button: TextView, enabled: Boolean) {
+        (button.background as GradientDrawable).setColor(
+            Color.parseColor(if (enabled) "#DAFF9E" else "#58585D")
+        )
+        button.setTextColor(Color.parseColor(if (enabled) "#212121" else "#CFCFD0"))
+        button.isEnabled = enabled
     }
 
     // ─── 이름 ───
@@ -236,98 +231,149 @@ class SignUpActivity : AppCompatActivity() {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(fieldLabel("이름"), lp(matchParent, wrapContent))
-            nameInput = styledEditText("이름을 입력해주세요")
-            nameInput.addTextChangedListener(watcher())
-            addView(FrameLayout(this@SignUpActivity).apply {
-                background = boxBackground()
-                setPadding(sdp(14), sdp(16), sdp(14), sdp(16))
-                addView(nameInput, FrameLayout.LayoutParams(matchParent, wrapContent))
-            }, lp(matchParent, wrapContent).apply { topMargin = sdp(12) })
+            nameInput = styledEditText("이름을 입력해 주세요", nameValue)
+            nameInput.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    nameValue = s?.toString() ?: ""
+                    if (revealStep == 1 && nameValue.isNotBlank()) {
+                        revealStep = 2
+                        appendEmailSection()
+                    } else {
+                        refreshNextButtonState()
+                    }
+                }
+            })
+            addView(inputBox(nameInput), lp(matchParent, wrapContent).apply { topMargin = sdp(12) })
         }
     }
 
-    // ─── 전화번호 ───
-    private fun phoneField(): LinearLayout {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(fieldLabel("전화번호"), lp(matchParent, wrapContent))
-            phoneInput = styledEditText("ex) 01012341234", InputType.TYPE_CLASS_PHONE)
-            phoneInput.addTextChangedListener(watcher())
-            addView(FrameLayout(this@SignUpActivity).apply {
-                background = boxBackground()
-                setPadding(sdp(14), sdp(16), sdp(14), sdp(16))
-                addView(phoneInput, FrameLayout.LayoutParams(matchParent, wrapContent))
-            }, lp(matchParent, wrapContent).apply { topMargin = sdp(12) })
-        }
-    }
-
-    // ─── 이메일 ───
-    private val emailDomains = listOf("naver.com", "gmail.com", "daum.net", "kakao.com", "hanmail.net")
-
-    private fun emailField(): LinearLayout {
-        return LinearLayout(this).apply {
+    // ─── 이메일 (+ 인증) ───
+    private fun appendEmailSection() {
+        emailSectionCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(fieldLabel("이메일"), lp(matchParent, wrapContent))
 
-            val row = LinearLayout(this@SignUpActivity).apply {
+            val emailRow = LinearLayout(this@SignUpActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
+            emailInput = styledEditText("이메일", emailValue, InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS)
+            emailRow.addView(inputBox(emailInput), LinearLayout.LayoutParams(0, wrapContent, 1f))
 
-            emailLocalInput = styledEditText("이메일을 입력하세요")
-            emailLocalInput.addTextChangedListener(watcher())
-            row.addView(FrameLayout(this@SignUpActivity).apply {
-                background = boxBackground()
-                setPadding(sdp(14), sdp(16), sdp(14), sdp(16))
-                addView(emailLocalInput, FrameLayout.LayoutParams(matchParent, wrapContent))
-            }, LinearLayout.LayoutParams(0, wrapContent, 1f))
-
-            row.addView(TextView(this@SignUpActivity).apply {
-                text = "@"
-                setTextColor(Color.parseColor("#CFCFD0"))
-                textSize = ssp(14)
-                includeFontPadding = false
-                gravity = Gravity.CENTER
-            }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
-                leftMargin = sdp(8); rightMargin = sdp(8)
-            })
-
-            emailDomainText = TextView(this@SignUpActivity).apply {
-                text = emailDomains.first()
-                setTextColor(Color.parseColor("#CFCFD0"))
-                textSize = ssp(16)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                includeFontPadding = false
-                maxLines = 1
-            }
-            // 도메인 길이에 따라 세로로 줄바꿈되지 않고 가로로 넓어지도록 wrap_content 사용
-            row.addView(LinearLayout(this@SignUpActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                background = boxBackground()
-                setPadding(sdp(13), sdp(15), sdp(13), sdp(15))
-                minimumWidth = sdp(90)
+            sendCodeButton = inlineButton("인증번호 전송").apply {
                 isClickable = true
                 isFocusable = true
-                addView(emailDomainText, LinearLayout.LayoutParams(wrapContent, wrapContent))
-                addView(ImageView(this@SignUpActivity).apply {
-                    setImageResource(R.drawable.ic_arrow_down)
-                    setColorFilter(Color.parseColor("#CFCFD0"))
-                }, LinearLayout.LayoutParams(sdp(14), sdp(14)).apply { leftMargin = sdp(6) })
-                setOnClickListener { showDomainPicker() }
-            }, LinearLayout.LayoutParams(wrapContent, wrapContent))
+                setOnClickListener {
+                    if (isEnabled && !emailSent) {
+                        emailSent = true
+                        styleButton(this, enabled = false)
+                        revealStep = 3
+                        appendCodeRow()
+                    }
+                }
+            }
+            emailRow.addView(sendCodeButton, LinearLayout.LayoutParams(wrapContent, sdp(48)).apply { leftMargin = sdp(8) })
+            addView(emailRow, lp(matchParent, wrapContent).apply { topMargin = sdp(12) })
 
-            addView(row, lp(matchParent, wrapContent).apply { topMargin = sdp(12) })
+            emailInput.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    emailValue = s?.toString() ?: ""
+                    styleButton(sendCodeButton, enabled = !emailSent && emailValue.isNotBlank())
+                    refreshNextButtonState()
+                }
+            })
+            styleButton(sendCodeButton, enabled = !emailSent && emailValue.isNotBlank())
+        }
+        contentCol.addView(emailSectionCol, lp(matchParent, wrapContent).apply { topMargin = sdp(24) })
+    }
+
+    private fun appendCodeRow() {
+        val codeRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        codeInput = styledEditText("인증번호", codeValue, InputType.TYPE_CLASS_NUMBER)
+        codeRow.addView(inputBox(codeInput), LinearLayout.LayoutParams(0, wrapContent, 1f))
+
+        verifyCodeButton = inlineButton(if (emailVerified) "인증완료" else "인증하기").apply {
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                if (isEnabled && !emailVerified) {
+                    emailVerified = true
+                    text = "인증완료"
+                    styleButton(this, enabled = false)
+                    revealStep = 4
+                    appendPasswordSection()
+                }
+            }
+        }
+        codeRow.addView(verifyCodeButton, LinearLayout.LayoutParams(wrapContent, sdp(48)).apply { leftMargin = sdp(8) })
+        emailSectionCol.addView(codeRow, lp(matchParent, wrapContent).apply { topMargin = sdp(8) })
+
+        codeInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                codeValue = s?.toString() ?: ""
+                styleButton(verifyCodeButton, enabled = !emailVerified && codeValue.isNotBlank())
+                refreshNextButtonState()
+            }
+        })
+        styleButton(verifyCodeButton, enabled = !emailVerified && codeValue.isNotBlank())
+    }
+
+    // ─── 비밀번호 ───
+    private fun appendPasswordSection() {
+        val section = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(fieldLabel("비밀번호"), lp(matchParent, wrapContent))
+
+            password1Input = styledEditText(
+                "비밀번호를 입력해 주세요", password1Value,
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            )
+            password1Input.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    password1Value = s?.toString() ?: ""
+                    advanceFromPasswordIfReady()
+                }
+            })
+            addView(inputBox(password1Input), lp(matchParent, wrapContent).apply { topMargin = sdp(12) })
+
+            password2Input = styledEditText(
+                "비밀번호를 한번 더 입력해 주세요", password2Value,
+                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            )
+            password2Input.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                override fun afterTextChanged(s: Editable?) {
+                    password2Value = s?.toString() ?: ""
+                    advanceFromPasswordIfReady()
+                }
+            })
+            addView(inputBox(password2Input), lp(matchParent, wrapContent).apply { topMargin = sdp(8) })
+        }
+        contentCol.addView(section, lp(matchParent, wrapContent).apply { topMargin = sdp(24) })
+    }
+
+    private fun advanceFromPasswordIfReady() {
+        if (revealStep == 4 && password1Value.isNotBlank() && password2Value.isNotBlank()) {
+            revealStep = 5
+            appendGenderSection()
+        } else {
+            refreshNextButtonState()
         }
     }
 
-    private fun showDomainPicker() {
-        showListPicker(emailDomains) { emailDomainText.text = it; refreshNextButtonState() }
-    }
-
     // ─── 성별 ───
-    private lateinit var malePill: LinearLayout
-
     private fun genderPill(label: String, iconTint: String): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -352,8 +398,8 @@ class SignUpActivity : AppCompatActivity() {
         }
     }
 
-    private fun genderField(): LinearLayout {
-        return LinearLayout(this).apply {
+    private fun appendGenderSection() {
+        val section = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(fieldLabel("성별"), lp(matchParent, wrapContent))
 
@@ -366,10 +412,13 @@ class SignUpActivity : AppCompatActivity() {
             row.addView(femalePill, LinearLayout.LayoutParams(sdp(81), sdp(37)))
             row.addView(malePill, LinearLayout.LayoutParams(sdp(81), sdp(37)).apply { leftMargin = sdp(8) })
             addView(row, lp(wrapContent, wrapContent).apply { topMargin = sdp(12) })
+
+            updateGenderSelection(advance = false)
         }
+        contentCol.addView(section, lp(matchParent, wrapContent).apply { topMargin = sdp(24) })
     }
 
-    private fun updateGenderSelection() {
+    private fun updateGenderSelection(advance: Boolean = true) {
         fun style(pill: LinearLayout, selected: Boolean) {
             (pill.background as GradientDrawable).apply {
                 if (selected) setStroke(sdp(2), Color.parseColor("#DAFF9E")) else setStroke(0, Color.TRANSPARENT)
@@ -377,18 +426,23 @@ class SignUpActivity : AppCompatActivity() {
         }
         style(femalePill, selectedGender == "F")
         style(malePill, selectedGender == "M")
-        refreshNextButtonState()
+        if (advance && revealStep == 5 && selectedGender != null) {
+            revealStep = 6
+            appendYearSection()
+        } else {
+            refreshNextButtonState()
+        }
     }
 
     // ─── 태어난 연도 ───
-    private fun yearField(): LinearLayout {
-        return LinearLayout(this).apply {
+    private fun appendYearSection() {
+        val section = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(fieldLabel("태어난 연도"), lp(matchParent, wrapContent))
 
             yearText = TextView(this@SignUpActivity).apply {
-                text = "연도를 선택해주세요"
-                setTextColor(Color.parseColor("#CFCFD0"))
+                text = selectedYear ?: "태어난 연도를 선택해 주세요"
+                setTextColor(Color.parseColor(if (selectedYear != null) "#E7E7E7" else "#CFCFD0"))
                 textSize = ssp(14)
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 includeFontPadding = false
@@ -408,12 +462,18 @@ class SignUpActivity : AppCompatActivity() {
                 setOnClickListener { showYearPicker() }
             }, lp(matchParent, wrapContent).apply { topMargin = sdp(12) })
         }
+        contentCol.addView(section, lp(matchParent, wrapContent).apply { topMargin = sdp(24) })
     }
 
     private fun showYearPicker() {
         val currentYear = Calendar.getInstance().get(Calendar.YEAR)
         val years = (currentYear downTo currentYear - 100).map { it.toString() }
-        showListPicker(years) { yearText.text = it; yearText.setTextColor(Color.parseColor("#E7E7E7")); refreshNextButtonState() }
+        showListPicker(years) {
+            selectedYear = it
+            yearText.text = it
+            yearText.setTextColor(Color.parseColor("#E7E7E7"))
+            refreshNextButtonState()
+        }
     }
 
     // ─── 공용 리스트 선택 팝업 ───
@@ -452,7 +512,6 @@ class SignUpActivity : AppCompatActivity() {
             addView(listCol, ViewGroup.LayoutParams(matchParent, wrapContent))
         }
 
-        // 항목이 적으면(예: 이메일 도메인 5개) 스크롤 없이 딱 맞는 높이로, 많으면(연도) 최대 6줄까지만 보이고 스크롤
         val maxVisibleRows = 6
         val scrollerHeight = if (items.size <= maxVisibleRows) wrapContent else sdp(46) * maxVisibleRows
 
@@ -479,24 +538,21 @@ class SignUpActivity : AppCompatActivity() {
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             includeFontPadding = false
             gravity = Gravity.CENTER
-            cornerRadiusBg()
+            background = GradientDrawable().apply { cornerRadius = sdp(12).toFloat() }
             setOnClickListener {
-                if (isFormValid()) goToNickname()
+                // 다음 화면 연결은 추후 작업
             }
         }
         return nextButton
     }
 
-    private fun TextView.cornerRadiusBg() {
-        background = GradientDrawable().apply { cornerRadius = sdp(12).toFloat() }
-    }
-
     private fun isFormValid(): Boolean {
-        return nameInput.text.isNotBlank() &&
-            phoneInput.text.isNotBlank() &&
-            emailLocalInput.text.isNotBlank() &&
+        return nameValue.isNotBlank() &&
+            emailVerified &&
+            password1Value.isNotBlank() &&
+            password1Value == password2Value &&
             selectedGender != null &&
-            yearText.text != "연도를 선택해주세요"
+            selectedYear != null
     }
 
     private fun refreshNextButtonState() {
@@ -507,19 +563,9 @@ class SignUpActivity : AppCompatActivity() {
         nextButton.setTextColor(Color.parseColor(if (valid) "#212121" else "#CFCFD0"))
     }
 
-    private fun watcher() = object : TextWatcher {
-        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-        override fun afterTextChanged(s: Editable?) { refreshNextButtonState() }
-    }
-
     private fun goToOnboarding() {
         startActivity(Intent(this, OnboardingActivity::class.java))
         finish()
-    }
-
-    private fun goToNickname() {
-        startActivity(Intent(this, NicknameActivity::class.java))
     }
 
     private fun lp(w: Int, h: Int) = LinearLayout.LayoutParams(w, h)

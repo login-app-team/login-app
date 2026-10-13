@@ -2,17 +2,20 @@ package com.example.login_team.home.detail
 
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import com.example.login_team.common.EmotionIcons
 import com.example.login_team.R
 
 class EpisodeDetailActivity : AppCompatActivity() {
@@ -26,6 +29,9 @@ class EpisodeDetailActivity : AppCompatActivity() {
     private var note = ""
     private var savedAt = ""
     private var releaseDate = ""
+    private var emotionIndex = -1
+
+    private val emotionDrawables = EmotionIcons.drawables
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -36,6 +42,7 @@ class EpisodeDetailActivity : AppCompatActivity() {
         note         = intent.getStringExtra("note") ?: ""
         savedAt      = intent.getStringExtra("savedAt") ?: ""
         releaseDate  = intent.getStringExtra("releaseDate") ?: ""
+        emotionIndex = intent.getIntExtra("emotionIndex", -1)
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#212121")) }
         setContentView(root)
@@ -67,15 +74,11 @@ class EpisodeDetailActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_HORIZONTAL
         }
 
-        content.addView(buildPosterSection(), LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
-            topMargin = dp(24)
+        content.addView(buildPosterSection(), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
+            topMargin = dp(16)
         })
 
-        content.addView(buildEmotionSection(), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
-            topMargin = dp(32)
-        })
-
-        content.addView(buildNoteCard(), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
+        content.addView(buildNoteSection(), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
             topMargin = dp(32)
             leftMargin = dp(16)
             rightMargin = dp(16)
@@ -93,73 +96,115 @@ class EpisodeDetailActivity : AppCompatActivity() {
         })
     }
 
+    private fun posterResFor(title: String): Int? = when (title) {
+        "웰컴투 삼달리" -> R.drawable.archive_watching_01
+        "구르미 그린 달빛" -> R.drawable.archive_poster_04
+        "뷰티 인사이드" -> R.drawable.archive_watching_03
+        "치즈인더트랩" -> R.drawable.archive_poster_06
+        "도깨비" -> R.drawable.archive_poster_02
+        "무빙" -> R.drawable.archive_poster_05
+        "이태원 클라쓰" -> R.drawable.archive_poster_11
+        "도도솔솔라라솔" -> R.drawable.archive_watching_04
+        "사랑의 불시착" -> R.drawable.archive_poster_10
+        "옷소매 붉은 끝동" -> R.drawable.archive_poster_08
+        else -> null
+    }
+
     private fun buildPosterSection(): LinearLayout {
         return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), 0, dp(16), 0)
 
-            addView(FrameLayout(this@EpisodeDetailActivity).apply {
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#3B3B3E"))
-                    cornerRadius = dp(12).toFloat()
+            val posterRes = posterResFor(contentTitle)
+            val posterView: View = if (posterRes != null) {
+                ImageView(this@EpisodeDetailActivity).apply {
+                    setImageResource(posterRes)
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    clipToOutline = true
+                    outlineProvider = object : ViewOutlineProvider() {
+                        override fun getOutline(v: View, outline: Outline) {
+                            outline.setRoundRect(0, 0, v.width, v.height, dp(8).toFloat())
+                        }
+                    }
+                    elevation = dp(4).toFloat()
                 }
-                elevation = dp(6).toFloat()
-            }, LinearLayout.LayoutParams(dp(116), dp(174)))
+            } else {
+                FrameLayout(this@EpisodeDetailActivity).apply {
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#3B3B3E"))
+                        cornerRadius = dp(8).toFloat()
+                    }
+                }
+            }
+            addView(posterView, LinearLayout.LayoutParams(dp(80), dp(120)))
 
-            // 제목 · 화수
-            val titleText = if (episode.isNotEmpty()) "$contentTitle · $episode" else contentTitle
-            addView(TextView(this@EpisodeDetailActivity).apply {
-                text = titleText
-                setTextColor(Color.parseColor("#E7E7E7"))
-                textSize = 18f
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                gravity = Gravity.CENTER
-                includeFontPadding = false
-            }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
-                topMargin = dp(16)
+            // 제목 + 회차 + 날짜
+            addView(LinearLayout(this@EpisodeDetailActivity).apply {
+                orientation = LinearLayout.VERTICAL
+
+                addView(TextView(this@EpisodeDetailActivity).apply {
+                    text = contentTitle
+                    setTextColor(Color.parseColor("#E7E7E7"))
+                    textSize = 24f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    includeFontPadding = false
+                }, LinearLayout.LayoutParams(wrapContent, wrapContent))
+
+                if (episode.isNotEmpty()) {
+                    addView(TextView(this@EpisodeDetailActivity).apply {
+                        text = episode
+                        setTextColor(Color.parseColor("#E7E7E7"))
+                        textSize = 12f
+                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        includeFontPadding = false
+                        setPadding(dp(12), dp(4), dp(6), dp(4))
+                        background = GradientDrawable().apply {
+                            setColor(Color.parseColor("#58585D"))
+                            cornerRadius = dp(8).toFloat()
+                        }
+                    }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
+                        topMargin = dp(8)
+                    })
+                }
+
+                if (releaseDate.isNotEmpty()) {
+                    addView(TextView(this@EpisodeDetailActivity).apply {
+                        text = releaseDate
+                        setTextColor(Color.parseColor("#9F9FA1"))
+                        textSize = 16f
+                        includeFontPadding = false
+                    }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
+                        topMargin = dp(8)
+                    })
+                }
+            }, LinearLayout.LayoutParams(0, wrapContent, 1f).apply {
+                leftMargin = dp(20)
             })
 
-            // 종류 · 연도
-            val year = releaseDate.take(4)
-            val typeLabel = "드라마" + if (year.length == 4) " · $year" else ""
-            addView(TextView(this@EpisodeDetailActivity).apply {
-                text = typeLabel
-                setTextColor(Color.parseColor("#9F9FA1"))
-                textSize = 14f
-                gravity = Gravity.CENTER
-                includeFontPadding = false
-            }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
-                topMargin = dp(4)
-            })
+            // 선택된 감정 이모지 (1개만, 읽기 전용)
+            val emotionRes = emotionDrawables.getOrNull(emotionIndex)
+            if (emotionRes != null) {
+                addView(ImageView(this@EpisodeDetailActivity).apply {
+                    setImageResource(emotionRes)
+                }, LinearLayout.LayoutParams(dp(52), dp(52)))
+            }
         }
     }
 
-    private fun buildEmotionSection(): LinearLayout {
+    private fun buildNoteSection(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), 0, dp(16), 0)
 
             addView(TextView(this@EpisodeDetailActivity).apply {
-                text = "감정 기록"
+                text = "내가 남긴 회차 기록"
                 setTextColor(Color.parseColor("#E7E7E7"))
                 textSize = 16f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 includeFontPadding = false
             }, LinearLayout.LayoutParams(wrapContent, wrapContent))
 
-            addView(LinearLayout(this@EpisodeDetailActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                for (i in 0..4) {
-                    if (i > 0) addView(Space(this@EpisodeDetailActivity), LinearLayout.LayoutParams(0, 1, 1f))
-                    addView(View(this@EpisodeDetailActivity).apply {
-                        background = GradientDrawable().apply {
-                            shape = GradientDrawable.OVAL
-                            setColor(Color.parseColor("#D9D9D9"))
-                        }
-                    }, LinearLayout.LayoutParams(dp(48), dp(48)))
-                }
-            }, LinearLayout.LayoutParams(matchParent, wrapContent).apply {
+            addView(buildNoteCard(), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
                 topMargin = dp(8)
             })
         }
@@ -167,7 +212,7 @@ class EpisodeDetailActivity : AppCompatActivity() {
 
     private fun buildNoteCard(): LinearLayout {
         return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+            orientation = LinearLayout.HORIZONTAL
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#3B3B3E"))
                 cornerRadius = dp(12).toFloat()
@@ -177,7 +222,7 @@ class EpisodeDetailActivity : AppCompatActivity() {
             addView(TextView(this@EpisodeDetailActivity).apply {
                 text = note
                 setTextColor(Color.parseColor("#E7E7E7"))
-                textSize = 14f
+                textSize = 16f
                 includeFontPadding = false
                 setLineSpacing(0f, 1.5f)
             }, LinearLayout.LayoutParams(matchParent, wrapContent))
@@ -249,6 +294,7 @@ class EpisodeDetailActivity : AppCompatActivity() {
                         .putExtra("editEpisode", episode)
                         .putExtra("editNote", note)
                         .putExtra("editSavedAt", savedAt)
+                        .putExtra("editEmotionIndex", emotionIndex)
                 )
             }
         }

@@ -25,15 +25,15 @@ object RecordRepository {
         val contentTitle: String,
         val reviewText: String,
         val savedAt: String,
-        val emotionIndex: Int = -1,
-        val episode: String = ""
+        val emotionIndex: Int = -1
     )
 
     data class EpisodeRecord(
         val contentTitle: String,
         val episode: String,
         val note: String,
-        val savedAt: String
+        val savedAt: String,
+        val emotionIndex: Int = -1
     )
 
     fun today(): String = dateFmt.format(Date())
@@ -99,7 +99,6 @@ object RecordRepository {
             put("reviewText", r.reviewText)
             put("savedAt", r.savedAt)
             put("emotionIndex", r.emotionIndex)
-            put("episode", r.episode)
         })
         prefs(ctx).edit().putString(key, arr.toString()).apply()
     }
@@ -110,8 +109,7 @@ object RecordRepository {
                 getString("contentTitle"),
                 getString("reviewText"),
                 getString("savedAt"),
-                optInt("emotionIndex", -1),
-                optString("episode", "")
+                optInt("emotionIndex", -1)
             )
         }.reversed()
 
@@ -127,7 +125,6 @@ object RecordRepository {
                     put("reviewText", updated.reviewText)
                     put("savedAt", updated.savedAt)
                     put("emotionIndex", updated.emotionIndex)
-                    put("episode", updated.episode)
                 })
                 break
             }
@@ -144,6 +141,7 @@ object RecordRepository {
             put("episode", r.episode)
             put("note", r.note)
             put("savedAt", r.savedAt)
+            put("emotionIndex", r.emotionIndex)
         })
         prefs(ctx).edit().putString(key, arr.toString()).apply()
     }
@@ -154,7 +152,8 @@ object RecordRepository {
                 getString("contentTitle"),
                 getString("episode"),
                 getString("note"),
-                getString("savedAt")
+                getString("savedAt"),
+                optInt("emotionIndex", -1)
             )
         }.reversed()
 
@@ -170,6 +169,7 @@ object RecordRepository {
                     put("episode", updated.episode)
                     put("note", updated.note)
                     put("savedAt", updated.savedAt)
+                    put("emotionIndex", updated.emotionIndex)
                 })
                 break
             }
