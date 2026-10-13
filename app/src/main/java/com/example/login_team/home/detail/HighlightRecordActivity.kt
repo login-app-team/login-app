@@ -1,32 +1,49 @@
 package com.example.login_team.home.detail
 
 import android.app.Dialog
+import android.content.Intent
 import android.graphics.Color
+import android.graphics.Outline
+import android.graphics.Paint
 import android.graphics.drawable.ColorDrawable
+import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.Window
 import android.view.WindowManager
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import coil.load
 import com.example.login_team.R
 import com.example.login_team.common.RecordRepository
+import java.io.File
 
 class HighlightRecordActivity : AppCompatActivity() {
 
     private var selectedEpisode = 1
     private lateinit var tvEpisode: TextView
-    private lateinit var tvStartTime: TextView
-    private lateinit var tvEndTime: TextView
+    private lateinit var tvStartMin: TextView
+    private lateinit var tvStartSec: TextView
+    private lateinit var tvEndMin: TextView
+    private lateinit var tvEndSec: TextView
+    private lateinit var ivScenePhoto: ImageView
     private var contentTitle = ""
+    private var scenePhotoUri: Uri? = null
+    private var pendingCameraUri: Uri? = null
 
     // 편집 모드 원본 데이터
     private var isEditMode = false
@@ -35,6 +52,15 @@ class HighlightRecordActivity : AppCompatActivity() {
     private var originalComment = ""
     private var originalEpisode = ""
     private var originalSavedAt = ""
+    private var originalPhotoUri = ""
+
+    private val cameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        if (success) pendingCameraUri?.let { onPhotoPicked(it) }
+    }
+
+    private val galleryLauncher = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) onPhotoPicked(uri)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,8 +73,18 @@ class HighlightRecordActivity : AppCompatActivity() {
         }
 
         tvEpisode = findViewById(R.id.tvEpisode)
-        tvStartTime = findViewById(R.id.tvStartTime)
-        tvEndTime = findViewById(R.id.tvEndTime)
+        tvStartMin = findViewById(R.id.tvStartMin)
+        tvStartSec = findViewById(R.id.tvStartSec)
+        tvEndMin = findViewById(R.id.tvEndMin)
+        tvEndSec = findViewById(R.id.tvEndSec)
+        ivScenePhoto = findViewById<ImageView>(R.id.ivScenePhoto).apply {
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(12).toFloat())
+                }
+            }
+        }
 
         contentTitle = intent.getStringExtra("title") ?: ""
         if (contentTitle.isNotEmpty()) {
@@ -67,6 +103,10 @@ class HighlightRecordActivity : AppCompatActivity() {
             originalComment   = intent.getStringExtra("editComment") ?: ""
             originalEpisode   = intent.getStringExtra("editEpisode") ?: ""
             originalSavedAt   = intent.getStringExtra("editSavedAt") ?: ""
+            originalPhotoUri  = intent.getStringExtra("editPhotoUri") ?: ""
+            if (originalPhotoUri.isNotEmpty()) {
+                onPhotoPicked(Uri.parse(originalPhotoUri))
+            }
 
             findViewById<EditText>(R.id.etSceneName).setText(originalSceneName)
             findViewById<EditText>(R.id.etComment).setText(originalComment)
@@ -74,8 +114,8 @@ class HighlightRecordActivity : AppCompatActivity() {
             // 시간 파싱: "00:00 ~ 00:00" 또는 "00:00 - 00:00" 형식 모두 처리
             val parts = originalTimeRange.split(Regex(" [~\\-] "))
             if (parts.size == 2) {
-                tvStartTime.text = parts[0]
-                tvEndTime.text   = parts[1]
+                parts[0].split(":").let { if (it.size == 2) { tvStartMin.text = it[0]; tvStartSec.text = it[1] } }
+                parts[1].split(":").let { if (it.size == 2) { tvEndMin.text = it[0]; tvEndSec.text = it[1] } }
             }
 
             // 화수 복원
@@ -88,14 +128,44 @@ class HighlightRecordActivity : AppCompatActivity() {
             findViewById<TextView>(R.id.btnSave).text = "수정"
         }
 
-        tvStartTime.setOnClickListener { showTimeInputDialog(tvStartTime) }
-        tvEndTime.setOnClickListener { showTimeInputDialog(tvEndTime) }
+        tvStartMin.setOnClickListener { showTimeInputDialog(tvStartMin) }
+        tvStartSec.setOnClickListener { showTimeInputDialog(tvStartSec) }
+        tvEndMin.setOnClickListener { showTimeInputDialog(tvEndMin) }
+        tvEndSec.setOnClickListener { showTimeInputDialog(tvEndSec) }
 
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
         findViewById<View>(R.id.btnCancel).setOnClickListener { finish() }
         findViewById<View>(R.id.btnSave).setOnClickListener { saveAndFinish() }
         findViewById<View>(R.id.photoArea).setOnClickListener { showPhotoSourceDialog() }
+        ivScenePhoto.setOnClickListener { showPhotoSourceDialog() }
         findViewById<View>(R.id.episodeChip).setOnClickListener { showEpisodePopup(it) }
+    }
+
+    private fun onPhotoPicked(uri: Uri) {
+        scenePhotoUri = uri
+        ivScenePhoto.visibility = View.VISIBLE
+        ivScenePhoto.load(uri) {
+            crossfade(true)
+            allowHardware(false)
+        }
+    }
+
+    private fun launchCamera() {
+        if (Intent(MediaStore.ACTION_IMAGE_CAPTURE).resolveActivity(packageManager) == null) {
+            Toast.makeText(this, "이 기기에서는 카메라를 사용할 수 없어요.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val imagesDir = File(cacheDir, "scene_images").apply { mkdirs() }
+        val file = File.createTempFile("scene_", ".jpg", imagesDir)
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        pendingCameraUri = uri
+        cameraLauncher.launch(uri)
+    }
+
+    private fun launchGallery() {
+        galleryLauncher.launch(
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+        )
     }
 
     private fun saveAndFinish() {
@@ -110,10 +180,11 @@ class HighlightRecordActivity : AppCompatActivity() {
         val updatedRecord = RecordRepository.HighlightRecord(
             contentTitle = contentTitle,
             sceneName = sceneName,
-            timeRange = "${tvStartTime.text} ~ ${tvEndTime.text}",
+            timeRange = "${tvStartMin.text}:${tvStartSec.text} ~ ${tvEndMin.text}:${tvEndSec.text}",
             comment = comment,
             episode = episode,
-            savedAt = if (isEditMode) originalSavedAt else RecordRepository.today()
+            savedAt = if (isEditMode) originalSavedAt else RecordRepository.today(),
+            photoUri = scenePhotoUri?.toString() ?: ""
         )
 
         if (isEditMode) {
@@ -125,7 +196,8 @@ class HighlightRecordActivity : AppCompatActivity() {
                     timeRange = originalTimeRange,
                     comment = originalComment,
                     episode = originalEpisode,
-                    savedAt = originalSavedAt
+                    savedAt = originalSavedAt,
+                    photoUri = originalPhotoUri
                 ),
                 updatedRecord
             )
@@ -158,11 +230,22 @@ class HighlightRecordActivity : AppCompatActivity() {
         dialog.findViewById<View>(R.id.btnCloseTimeDialog).setOnClickListener { dialog.dismiss() }
         dialog.findViewById<View>(R.id.btnTimeCancel).setOnClickListener { dialog.dismiss() }
         dialog.findViewById<View>(R.id.btnTimeConfirm).setOnClickListener {
-            target.text = etTime.text
+            val value = etTime.text.toString().toIntOrNull()?.coerceIn(0, 59) ?: 0
+            target.text = value.toString().padStart(2, '0')
+            setActiveTimeField(target)
             dialog.dismiss()
         }
 
         dialog.show()
+    }
+
+    private fun setActiveTimeField(target: TextView) {
+        listOf(tvStartMin, tvStartSec, tvEndMin, tvEndSec).forEach {
+            it.setTextColor(Color.parseColor("#E7E7E7"))
+            it.paintFlags = it.paintFlags and Paint.UNDERLINE_TEXT_FLAG.inv()
+        }
+        target.setTextColor(Color.parseColor("#DAFF9E"))
+        target.paintFlags = target.paintFlags or Paint.UNDERLINE_TEXT_FLAG
     }
 
     private fun showEpisodePopup(anchor: View) {
@@ -213,11 +296,23 @@ class HighlightRecordActivity : AppCompatActivity() {
         dialog.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
             setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-            setDimAmount(0f)
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            val lp = attributes
+            lp.dimAmount = 0.49f
+            attributes = lp
         }
         dialog.setCanceledOnTouchOutside(true)
-        dialog.findViewById<View>(R.id.btnCamera).setOnClickListener { dialog.dismiss() }
-        dialog.findViewById<View>(R.id.btnGallery).setOnClickListener { dialog.dismiss() }
+        dialog.findViewById<View>(R.id.btnCamera).setOnClickListener {
+            dialog.dismiss()
+            launchCamera()
+        }
+        dialog.findViewById<View>(R.id.btnGallery).setOnClickListener {
+            dialog.dismiss()
+            launchGallery()
+        }
+        dialog.findViewById<View>(R.id.btnCancelPhoto).setOnClickListener { dialog.dismiss() }
         dialog.show()
     }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 }

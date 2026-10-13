@@ -12,6 +12,7 @@ import com.example.login_team.common.ArchiveItem
 import com.example.login_team.common.ArchiveStatus
 import com.example.login_team.common.ContentType
 import com.example.login_team.home.HomeActivity
+import com.example.login_team.home.detail.ContentDetailActivity
 import com.example.login_team.home.detail.DramaDetailActivity
 
 class ArchiveCompletedView(
@@ -79,9 +80,14 @@ class ArchiveCompletedView(
                     background = rounded("#303033", 12f)
                     clipToOutline = true
                     setOnClickListener {
+                        val target = if (item.type == ContentType.MOVIE) ContentDetailActivity::class.java
+                                     else DramaDetailActivity::class.java
                         context.startActivity(
-                            Intent(context, DramaDetailActivity::class.java)
-                                .putExtra("contentId", item.id)
+                            Intent(context, target).apply {
+                                putExtra("title", item.title)
+                                putExtra("releaseDate", item.year)
+                                putExtra("posterRes", item.posterRes)
+                            }
                         )
                     }
                 }, GridLayout.LayoutParams().apply {

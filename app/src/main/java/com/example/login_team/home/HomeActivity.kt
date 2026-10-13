@@ -12,6 +12,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.text.TextUtils
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -29,18 +30,23 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.doOnAttach
+import androidx.lifecycle.lifecycleScope
 import com.example.login_team.common.ContentData
+import com.example.login_team.network.ApiClient
 import com.example.login_team.home.detail.ContentDetailActivity
 import com.example.login_team.common.ContentType
 import com.example.login_team.home.detail.DramaDetailActivity
 import com.example.login_team.home.detail.ReviewDetailActivity
 import com.example.login_team.common.NavBarHelper
 import com.example.login_team.common.RecordRepository
+import com.example.login_team.network.toContentData
 import com.example.login_team.R
+import coil.load
 import eightbitlab.com.blurview.BlurAlgorithm
 import eightbitlab.com.blurview.BlurView
 import eightbitlab.com.blurview.RenderEffectBlur
 import eightbitlab.com.blurview.RenderScriptBlur
+import kotlinx.coroutines.launch
 
 class HomeActivity : AppCompatActivity() {
 
@@ -58,7 +64,7 @@ class HomeActivity : AppCompatActivity() {
     private val lastRecordReleaseDate = "2026.03.04"
     private val lastRecordContentType = "movie"
 
-    private val recommendRows: List<List<ContentData>> = listOf(
+    private val fallbackRecommendRows: List<List<ContentData>> = listOf(
         listOf(
             ContentData(
                 "웰컴투 삼달리", "2023.12.02",
@@ -157,6 +163,8 @@ class HomeActivity : AppCompatActivity() {
         )
     )
 
+    private var recommendRows: List<List<ContentData>> = fallbackRecommendRows
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -182,6 +190,26 @@ class HomeActivity : AppCompatActivity() {
             insets
         }
         buildHome()
+        loadRecommendedContents()
+    }
+
+    private fun loadRecommendedContents() {
+        lifecycleScope.launch {
+            try {
+                val response = ApiClient.service.getContents(sort = "latest", size = 15)
+                if (response.isSuccessful) {
+                    val items = response.body()?.contents.orEmpty().map { it.toContentData() }
+                    if (items.isNotEmpty()) {
+                        recommendRows = items.chunked(5)
+                        if (::root.isInitialized) buildHome()
+                    }
+                } else {
+                    Log.e("HomeActivity", "contents API failed (${response.code()})")
+                }
+            } catch (e: Exception) {
+                Log.e("HomeActivity", "contents API error: ${e.message}", e)
+            }
+        }
     }
 
     override fun onResume() {
@@ -511,7 +539,11 @@ class HomeActivity : AppCompatActivity() {
             }
             items.forEachIndexed { idx, content ->
                 row.addView(ImageView(this@HomeActivity).apply {
-                    setImageResource(content.posterRes)
+                    if (content.posterUrl != null) {
+                        load(content.posterUrl) { crossfade(true); allowHardware(false) }
+                    } else {
+                        setImageResource(content.posterRes)
+                    }
                     scaleType = ImageView.ScaleType.CENTER_CROP
                     background = GradientDrawable().apply {
                         setColor(Color.parseColor("#303033"))
@@ -536,6 +568,8 @@ class HomeActivity : AppCompatActivity() {
                                     putExtra("releaseDate", content.releaseDate)
                                     putExtra("description", content.description)
                                     putStringArrayListExtra("cast", ArrayList(content.cast))
+                                    putExtra("posterRes", content.posterRes)
+                                    putExtra("posterUrl", content.posterUrl)
                                 }
                             )
                         }

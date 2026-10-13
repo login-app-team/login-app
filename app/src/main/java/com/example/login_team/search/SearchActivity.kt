@@ -1,12 +1,17 @@
 package com.example.login_team.search
 
 import android.content.Intent
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Outline
+import android.graphics.Paint
+import android.graphics.RadialGradient
+import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.text.Editable
 import android.text.TextUtils
 import android.text.TextWatcher
@@ -33,10 +38,20 @@ import com.example.login_team.common.ContentType
 import com.example.login_team.common.NavBarHelper
 import com.example.login_team.home.detail.ContentDetailActivity
 import com.example.login_team.home.detail.DramaDetailActivity
+import com.example.login_team.network.ApiClient
+import com.example.login_team.network.ContentSummary
+import com.example.login_team.network.toContentType
+import com.example.login_team.network.toFormattedReleaseDate
+import com.example.login_team.network.toPrimaryGenre
+import coil.load
 import eightbitlab.com.blurview.BlurAlgorithm
 import eightbitlab.com.blurview.BlurView
 import eightbitlab.com.blurview.RenderEffectBlur
 import eightbitlab.com.blurview.RenderScriptBlur
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class SearchActivity : AppCompatActivity() {
 
@@ -45,51 +60,9 @@ class SearchActivity : AppCompatActivity() {
     private var statusBarInset = 0
     private var navigationBarInset = 0
     private var currentQuery = ""
-
-    private val contents = listOf(
-        SearchItem(
-            "웰컴투 삼달리", ContentType.TV, "2023", "로맨스", R.drawable.archive_watching_01,
-            releaseDate = "2023.12.02",
-            description = "서울에서 성공한 사진작가 조삼달이 예상치 못한 사건으로 고향 제주 삼달리로 내려오며, 20년 전 자신을 위해 제주에 남은 첫사랑 엄용필과 다시 마주하게 되는 이야기",
-            cast = listOf("신혜선 (조삼달 역)", "지창욱 (엄용필 역)", "이봉련 (조영주 역)")
-        ),
-        SearchItem(
-            "무빙", ContentType.TV, "2023", "액션", R.drawable.archive_poster_05,
-            releaseDate = "2023.08.09",
-            description = "자신의 능력을 숨기고 살아온 초능력자 부모 밑에서 태어난 아이들의 성장과 사랑, 그 배경에 숨겨진 비밀",
-            cast = listOf("조인성 (장주원 역)", "한효주 (이미현 역)", "류승룡 (Frank 역)")
-        ),
-        SearchItem(
-            "뷰티 인사이드", ContentType.TV, "2018", "로맨스", R.drawable.archive_watching_03,
-            releaseDate = "2018.10.01",
-            description = "매일 아침 자고 일어나면 나이·성별·국적이 모두 다른 사람으로 바뀌는 한세계가, 언제나 같은 얼굴로 자신을 알아봐 주는 노주한을 사랑하게 되는 이야기",
-            cast = listOf("이민기 (한세계 역)", "서현진 (노주한 역)", "이다희 (강사라 역)")
-        ),
-        SearchItem(
-            "도도솔솔라라솔", ContentType.TV, "2020", "로맨스", R.drawable.archive_watching_04,
-            releaseDate = "2020.09.28",
-            description = "재능 있는 피아니스트와 낙천적인 청년의 웃고 울게 만드는 사랑 이야기",
-            cast = listOf("고아라 (구라라 역)", "이재욱 (선우준 역)", "김주헌 (최재필 역)")
-        ),
-        SearchItem(
-            "사랑의 불시착", ContentType.TV, "2019", "로맨스", R.drawable.archive_poster_10,
-            releaseDate = "2019.12.14",
-            description = "패러글라이딩 사고로 북한에 불시착한 재벌 상속녀와 그녀를 지키려다 사랑하게 된 북한 장교의 사랑이야기",
-            cast = listOf("현빈 (리정혁 역)", "손예진 (윤세리 역)", "서지혜 (서단 역)")
-        ),
-        SearchItem(
-            "이태원 클라쓰", ContentType.TV, "2020", "드라마", R.drawable.archive_poster_11,
-            releaseDate = "2020.01.31",
-            description = "전과자 신분으로 이태원에 포차를 열고 복수와 성공을 향해 달려가는 청년의 뜨거운 반란 이야기",
-            cast = listOf("박서준 (박새로이 역)", "김다미 (조이서 역)", "유재명 (장가 역)")
-        ),
-        SearchItem(
-            "왕과사는남자", ContentType.MOVIE, "2026", "사극", R.drawable.poster_wanggwa_sanun_namja,
-            releaseDate = "2026.03.04",
-            description = "\"나는 이제 어디로 갑니까…\" 계유정난이 조선을 뒤흔들고 어린 왕 이홍위는 왕위에서 쫓겨나 유배길에 오른다. 한편, 강원도 영월 산골 마을 광천골의 촌장 엄흥도는 마을 사람들을 위해 노력하지만, 부푼 꿈으로 맞이한 이는 왕위에서 쫓겨난 이홍위였다.",
-            cast = listOf("박지훈 (이홍위 역)", "유해진 (엄흥도 역)", "유지태 (한명회 역)")
-        ),
-    )
+    private var recommendedItems: List<SearchItem> = emptyList()
+    private var searchResults: List<SearchItem> = emptyList()
+    private var searchJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -116,11 +89,70 @@ class SearchActivity : AppCompatActivity() {
             insets
         }
         buildSearch()
+        loadRecommended()
     }
+
+    private fun loadRecommended() {
+        lifecycleScope.launch {
+            try {
+                val response = ApiClient.service.getContents(sort = "latest", size = 20)
+                if (response.isSuccessful) {
+                    recommendedItems = response.body()?.contents.orEmpty().map { it.toSearchItem() }
+                    if (currentQuery.isBlank() && ::listContainer.isInitialized) renderList(currentQuery)
+                } else {
+                    Log.e("SearchActivity", "contents API failed (${response.code()})")
+                }
+            } catch (e: Exception) {
+                Log.e("SearchActivity", "contents API error: ${e.message}", e)
+            }
+        }
+    }
+
+    private fun onQueryChanged(query: String) {
+        currentQuery = query
+        searchJob?.cancel()
+        if (query.isBlank()) {
+            renderList(query)
+            return
+        }
+        searchJob = lifecycleScope.launch {
+            delay(300)
+            try {
+                val response = ApiClient.service.getContents(query = query, size = 30)
+                searchResults = if (response.isSuccessful) {
+                    response.body()?.contents.orEmpty().map { it.toSearchItem() }
+                } else {
+                    emptyList()
+                }
+            } catch (e: Exception) {
+                Log.e("SearchActivity", "search error: ${e.message}", e)
+                searchResults = emptyList()
+            }
+            if (currentQuery == query) renderList(query)
+        }
+    }
+
+    private fun ContentSummary.toSearchItem(): SearchItem = SearchItem(
+        title = title,
+        type = toContentType(),
+        year = releaseYear?.toString() ?: "",
+        genre = toPrimaryGenre(),
+        posterRes = 0,
+        releaseDate = toFormattedReleaseDate(),
+        description = overview ?: "",
+        cast = emptyList(),
+        posterUrl = posterUrl
+    )
 
     private fun buildSearch() {
         root.removeAllViews()
         root.setBackgroundColor(Color.parseColor("#212121"))
+
+        root.addView(gradientBlob(), FrameLayout.LayoutParams(sdp(594), sdp(546)).apply {
+            topMargin = -sdp(107)
+            gravity = Gravity.TOP
+            leftMargin = -sdp(141)
+        })
 
         val searchBarTop = statusBarInset + sdp(16)
         val searchBarHeight = sdp(14) + sdp(20) + sdp(14)
@@ -143,12 +175,20 @@ class SearchActivity : AppCompatActivity() {
         scroll.addView(contentCol, ViewGroup.LayoutParams(matchParent, wrapContent))
         root.addView(scroll, FrameLayout.LayoutParams(matchParent, matchParent))
 
-        // 블러 오버레이 — 상태바 + 서치바 영역 커버, 항상 표시
+        // 블러 오버레이 — 상태바 + 서치바 영역 커버, 기본은 숨김 → 스크롤 시에만 등장 (홈과 동일)
         val blurHeight = searchBarTop + searchBarHeight + sdp(8)
+        val blurOverlay = buildBlurOverlay()
+        blurOverlay.visibility = View.INVISIBLE
         root.addView(
-            buildBlurOverlay(),
+            blurOverlay,
             FrameLayout.LayoutParams(matchParent, blurHeight).apply { gravity = Gravity.TOP }
         )
+
+        val scrollThreshold = sdp(8)
+        scroll.viewTreeObserver.addOnScrollChangedListener {
+            blurOverlay.visibility =
+                if (scroll.scrollY > scrollThreshold) View.VISIBLE else View.INVISIBLE
+        }
 
         // 서치바 — 블러 위 고정
         root.addView(
@@ -171,7 +211,7 @@ class SearchActivity : AppCompatActivity() {
             // 기본 상태: 섹션 레이블 + 포스터+제목+칩 리스트
             listContainer.addView(sectionLabel("추천 콘텐츠"), lpVertical(matchParent, wrapContent))
             val itemsLayout = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            contents.forEachIndexed { idx, item ->
+            recommendedItems.forEachIndexed { idx, item ->
                 itemsLayout.addView(
                     contentRow(item),
                     lpVertical(matchParent, wrapContent).apply { if (idx > 0) topMargin = sdp(12) }
@@ -179,10 +219,9 @@ class SearchActivity : AppCompatActivity() {
             }
             listContainer.addView(itemsLayout, lpVertical(matchParent, wrapContent).apply { topMargin = sdp(12) })
         } else {
-            // 검색 중: 매칭된 포스터만 3열 그리드
-            val filtered = contents.filter { it.title.contains(query, ignoreCase = true) }
-            if (filtered.isNotEmpty()) {
-                listContainer.addView(posterGrid(filtered), lpVertical(matchParent, wrapContent))
+            // 검색 중: API 검색 결과 포스터만 3열 그리드
+            if (searchResults.isNotEmpty()) {
+                listContainer.addView(posterGrid(searchResults), lpVertical(matchParent, wrapContent))
             }
         }
     }
@@ -216,7 +255,11 @@ class SearchActivity : AppCompatActivity() {
 
     private fun posterCard(item: SearchItem): ImageView {
         return ImageView(this).apply {
-            setImageResource(item.posterRes)
+            if (item.posterUrl != null) {
+                load(item.posterUrl) { crossfade(true); allowHardware(false) }
+            } else {
+                setImageResource(item.posterRes)
+            }
             scaleType = ImageView.ScaleType.CENTER_CROP
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#303033"))
@@ -236,6 +279,8 @@ class SearchActivity : AppCompatActivity() {
                     putExtra("releaseDate", item.releaseDate)
                     putExtra("description", item.description)
                     putStringArrayListExtra("cast", ArrayList(item.cast))
+                    putExtra("posterRes", item.posterRes)
+                    putExtra("posterUrl", item.posterUrl)
                 })
             }
         }
@@ -303,6 +348,35 @@ class SearchActivity : AppCompatActivity() {
         }
     }
 
+    private fun gradientBlob(): View {
+        return object : View(this@SearchActivity) {
+            private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+            private val colorCenter = Color.argb(32, 0xDA, 0xFF, 0x9E)
+            private val colorMid    = Color.argb(16, 0xDA, 0xFF, 0x9E)
+            private val colorEdge   = Color.argb(0, 0x22, 0x22, 0x22)
+
+            override fun onDraw(canvas: Canvas) {
+                val s = width / 594f
+
+                paint.shader = RadialGradient(
+                    208.5f * s, 208.5f * s, 208.5f * s,
+                    intArrayOf(colorCenter, colorMid, colorEdge),
+                    floatArrayOf(0f, 0.5913f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                canvas.drawCircle(208.5f * s, 208.5f * s, 208.5f * s, paint)
+
+                paint.shader = RadialGradient(
+                    396.5f * s, 348.5f * s, 197.5f * s,
+                    intArrayOf(colorCenter, colorMid, colorEdge),
+                    floatArrayOf(0f, 0.5913f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+                canvas.drawCircle(396.5f * s, 348.5f * s, 197.5f * s, paint)
+            }
+        }.apply { setWillNotDraw(false) }
+    }
+
     private fun buildBlurOverlay(): BlurView {
         val algorithm: BlurAlgorithm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             RenderEffectBlur()
@@ -351,8 +425,7 @@ class SearchActivity : AppCompatActivity() {
                     override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
                     override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                     override fun afterTextChanged(s: Editable?) {
-                        currentQuery = s?.toString() ?: ""
-                        renderList(currentQuery)
+                        onQueryChanged(s?.toString() ?: "")
                     }
                 })
             }, LinearLayout.LayoutParams(0, wrapContent, 1f))
@@ -386,6 +459,7 @@ class SearchActivity : AppCompatActivity() {
         val posterRes: Int,
         val releaseDate: String = "",
         val description: String = "",
-        val cast: List<String> = emptyList()
+        val cast: List<String> = emptyList(),
+        val posterUrl: String? = null
     )
 }

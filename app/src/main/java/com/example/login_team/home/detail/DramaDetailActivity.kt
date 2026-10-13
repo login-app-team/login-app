@@ -17,9 +17,11 @@ import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.NavBarHelper
 import com.example.login_team.R
 import com.example.login_team.common.RecordRepository
+import coil.load
 
 class DramaDetailActivity : AppCompatActivity() {
 
@@ -45,15 +47,27 @@ class DramaDetailActivity : AppCompatActivity() {
         releaseDate  = intent.getStringExtra("releaseDate") ?: ""
         val description = intent.getStringExtra("description") ?: ""
         val cast = intent.getStringArrayListExtra("cast") ?: emptyList<String>()
+        val posterRes = intent.getIntExtra("posterRes", 0)
+        val posterUrl = intent.getStringExtra("posterUrl")
+
+        if (posterUrl != null) {
+            findViewById<ImageView>(R.id.imgHero).load(posterUrl) { crossfade(true); allowHardware(false) }
+        } else if (posterRes != 0) {
+            findViewById<ImageView>(R.id.imgHero).setImageResource(posterRes)
+        }
 
         val title = contentTitle
         if (title.isNotEmpty()) {
             findViewById<TextView>(R.id.tvTitle).text = title
             findViewById<TextView>(R.id.tvDescription).text = description
             findViewById<TextView>(R.id.tvReleaseDate).text = releaseDate
-            if (cast.size >= 1) findViewById<TextView>(R.id.tvCast1).text = cast[0]
-            if (cast.size >= 2) findViewById<TextView>(R.id.tvCast2).text = cast[1]
-            if (cast.size >= 3) findViewById<TextView>(R.id.tvCast3).text = cast[2]
+            if (cast.isEmpty()) {
+                findViewById<View>(R.id.castSection).visibility = View.GONE
+            } else {
+                if (cast.size >= 1) findViewById<TextView>(R.id.tvCast1).text = cast[0]
+                if (cast.size >= 2) findViewById<TextView>(R.id.tvCast2).text = cast[1]
+                if (cast.size >= 3) findViewById<TextView>(R.id.tvCast3).text = cast[2]
+            }
             val videoTitle = "[$title] 공식 예고편"
             findViewById<TextView>(R.id.tvVideo1Title).text = videoTitle
             findViewById<TextView>(R.id.tvVideo2Title).text = videoTitle
@@ -93,6 +107,7 @@ class DramaDetailActivity : AppCompatActivity() {
             startActivity(
                 Intent(this, HighlightListActivity::class.java)
                     .putExtra("title", displayTitle)
+                    .putExtra("contentType", "drama")
             )
         }
 
@@ -221,126 +236,59 @@ class DramaDetailActivity : AppCompatActivity() {
         }
     }
 
-    // ── 회차별/총평 카드 (탭에 따라 다르게) ──
+    // ── 회차별/총평 카드 (탭에 따라 다르게, 최신 1건만 표시 — 기록이 없으면 카드 자체를 숨김) ──
     private fun refreshRecordCards() {
         val container = findViewById<LinearLayout>(R.id.recordCardContainer)
         container.removeAllViews()
 
         if (selectedTab == "episode") {
-            val episodes = RecordRepository.getEpisodes(this, contentTitle)
-            episodes.take(2).forEachIndexed { idx, r ->
-                if (idx > 0) container.addView(space(dp(8)))
+            RecordRepository.getEpisodes(this, contentTitle).getOrNull(0)?.let { r ->
                 container.addView(buildEpisodeCard(r))
             }
-            // 기록이 없을 때만 + 카드 표시
-            if (episodes.isEmpty()) {
-                container.addView(space(dp(8)))
-                container.addView(buildRecordAddCard(isEpisode = true))
-            }
         } else {
-            val reviews = RecordRepository.getReviews(this, contentTitle)
-            reviews.take(2).forEachIndexed { idx, r ->
-                if (idx > 0) container.addView(space(dp(8)))
+            RecordRepository.getReviews(this, contentTitle).getOrNull(0)?.let { r ->
                 container.addView(buildReviewCard(r))
             }
-            // + 카드
-            container.addView(space(dp(8)))
-            container.addView(buildRecordAddCard(isEpisode = false))
         }
     }
 
-    private fun buildEpisodeCard(r: RecordRepository.EpisodeRecord): LinearLayout {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#3B3B3E"))
-                cornerRadius = dp(12).toFloat()
-            }
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-            isClickable = true
-            isFocusable = true
-            setOnClickListener {
-                startActivity(
-                    Intent(this@DramaDetailActivity, EpisodeDetailActivity::class.java)
-                        .putExtra("contentTitle", contentTitle)
-                        .putExtra("episode", r.episode)
-                        .putExtra("note", r.note)
-                        .putExtra("savedAt", r.savedAt)
-                        .putExtra("releaseDate", releaseDate)
-                )
-            }
-
-            addView(buildDateBadge("${r.savedAt}ㆍ${r.episode}"),
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-            addView(LinearLayout(this@DramaDetailActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                addView(TextView(this@DramaDetailActivity).apply {
-                    text = r.note
-                    setTextColor(Color.parseColor("#E7E7E7"))
-                    textSize = 12f
-                    maxLines = 2
-                    ellipsize = TextUtils.TruncateAt.END
-                    includeFontPadding = false
-                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                addView(ImageView(this@DramaDetailActivity).apply {
-                    setImageResource(R.drawable.ic_chevron_right)
-                    setColorFilter(Color.parseColor("#9F9FA1"))
-                }, LinearLayout.LayoutParams(dp(20), dp(20)).apply { leftMargin = dp(8) })
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(10)
-            })
+    private fun buildEpisodeCard(r: RecordRepository.EpisodeRecord): FrameLayout {
+        return buildRecordMascotCard(
+            mainText = r.note,
+            metaText = "${r.savedAt}ㆍ${r.episode}",
+            mascotRes = R.drawable.review_mascot_excited
+        ) {
+            startActivity(
+                Intent(this@DramaDetailActivity, EpisodeDetailActivity::class.java)
+                    .putExtra("contentTitle", contentTitle)
+                    .putExtra("episode", r.episode)
+                    .putExtra("note", r.note)
+                    .putExtra("savedAt", r.savedAt)
+                    .putExtra("releaseDate", releaseDate)
+            )
         }
     }
 
-    private fun buildReviewCard(r: RecordRepository.ReviewRecord): LinearLayout {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#3B3B3E"))
-                cornerRadius = dp(12).toFloat()
-            }
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-            isClickable = true
-            isFocusable = true
-            setOnClickListener {
-                startActivity(
-                    Intent(this@DramaDetailActivity, ReviewDetailActivity::class.java)
-                        .putExtra("contentTitle", contentTitle)
-                        .putExtra("reviewText", r.reviewText)
-                        .putExtra("savedAt", r.savedAt)
-                        .putExtra("releaseDate", releaseDate)
-                        .putExtra("contentType", "drama")
-                        .putExtra("emotionIndex", r.emotionIndex)
-                )
-            }
-
-            addView(buildDateBadge(r.savedAt),
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-
-            addView(LinearLayout(this@DramaDetailActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                addView(TextView(this@DramaDetailActivity).apply {
-                    text = r.reviewText
-                    setTextColor(Color.parseColor("#E7E7E7"))
-                    textSize = 12f
-                    maxLines = 2
-                    ellipsize = TextUtils.TruncateAt.END
-                    includeFontPadding = false
-                }, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                addView(ImageView(this@DramaDetailActivity).apply {
-                    setImageResource(R.drawable.ic_chevron_right)
-                    setColorFilter(Color.parseColor("#9F9FA1"))
-                }, LinearLayout.LayoutParams(dp(20), dp(20)).apply { leftMargin = dp(8) })
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
-                topMargin = dp(10)
-            })
+    private fun buildReviewCard(r: RecordRepository.ReviewRecord): FrameLayout {
+        return buildRecordMascotCard(
+            mainText = r.reviewText,
+            metaText = r.savedAt,
+            mascotRes = EmotionIcons.resFor(r.emotionIndex)
+        ) {
+            startActivity(
+                Intent(this@DramaDetailActivity, ReviewDetailActivity::class.java)
+                    .putExtra("contentTitle", contentTitle)
+                    .putExtra("reviewText", r.reviewText)
+                    .putExtra("savedAt", r.savedAt)
+                    .putExtra("releaseDate", releaseDate)
+                    .putExtra("contentType", "drama")
+                    .putExtra("emotionIndex", r.emotionIndex)
+                    .putExtra("episode", r.episode)
+            )
         }
     }
 
-    private fun buildRecordAddCard(isEpisode: Boolean): FrameLayout {
+    private fun buildRecordMascotCard(mainText: String, metaText: String, mascotRes: Int, onClick: () -> Unit): FrameLayout {
         return FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#3B3B3E"))
@@ -348,41 +296,53 @@ class DramaDetailActivity : AppCompatActivity() {
             }
             isClickable = true
             isFocusable = true
-            minimumHeight = dp(56)
-            addView(ImageView(this@DramaDetailActivity).apply {
-                setImageResource(R.drawable.ic_add)
-            }, FrameLayout.LayoutParams(dp(24), dp(24)).apply {
-                gravity = Gravity.CENTER
-            })
-            setOnClickListener {
-                val displayTitle = contentTitle.ifEmpty { "사랑의 불시착" }
-                if (isEpisode) {
-                    startActivity(Intent(this@DramaDetailActivity, EpisodeRecordActivity::class.java).putExtra("title", displayTitle))
-                } else {
-                    startActivity(
-                        Intent(this@DramaDetailActivity, ReviewRecordActivity::class.java)
-                            .putExtra("title", displayTitle)
-                            .putExtra("releaseDate", releaseDate)
-                            .putExtra("contentType", "drama")
-                    )
-                }
-            }
-        }
-    }
+            setOnClickListener { onClick() }
 
-    private fun buildDateBadge(text: String): TextView {
-        return TextView(this).apply {
-            this.text = text
-            setTextColor(Color.parseColor("#3B3B3E"))
-            textSize = 12f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setLineSpacing(0f, 1.5f)
-            includeFontPadding = false
-            setPadding(dp(8), dp(2), dp(8), dp(2))
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#DAFF9E"))
-                cornerRadius = dp(999).toFloat()
-            }
+            addView(ImageView(this@DramaDetailActivity).apply {
+                setImageResource(mascotRes)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, FrameLayout.LayoutParams(dp(90), dp(90), Gravity.CENTER_VERTICAL).apply {
+                leftMargin = dp(210)
+            })
+
+            addView(TextView(this@DramaDetailActivity).apply {
+                text = mainText
+                setTextColor(Color.parseColor("#E7E7E7"))
+                textSize = 16f
+                typeface = Typeface.create(typeface, android.graphics.Typeface.BOLD)
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                includeFontPadding = false
+            }, FrameLayout.LayoutParams(dp(170), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                leftMargin = dp(20)
+                topMargin = dp(28)
+            })
+
+            addView(TextView(this@DramaDetailActivity).apply {
+                text = metaText
+                setTextColor(Color.parseColor("#E7E7E7"))
+                textSize = 14f
+                typeface = Typeface.create(typeface, android.graphics.Typeface.BOLD)
+                includeFontPadding = false
+            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                leftMargin = dp(20)
+                topMargin = dp(73)
+            })
+
+            addView(FrameLayout(this@DramaDetailActivity).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor("#FEFEFE"))
+                }
+                addView(ImageView(this@DramaDetailActivity).apply {
+                    setImageResource(R.drawable.ic_arrow_forward)
+                }, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+            }, FrameLayout.LayoutParams(dp(32), dp(32)).apply {
+                leftMargin = dp(20)
+                topMargin = dp(114)
+            })
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(174))
         }
     }
 
@@ -399,12 +359,6 @@ class DramaDetailActivity : AppCompatActivity() {
                 setColor(Color.parseColor("#3B3B3E"))
                 cornerRadius = dp(999).toFloat()
             }
-        }
-    }
-
-    private fun space(height: Int): View {
-        return View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, height)
         }
     }
 

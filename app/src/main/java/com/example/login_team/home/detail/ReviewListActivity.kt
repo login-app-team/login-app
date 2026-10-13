@@ -14,6 +14,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.example.login_team.R
+import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.RecordRepository
 
 class ReviewListActivity : AppCompatActivity() {
@@ -25,6 +26,8 @@ class ReviewListActivity : AppCompatActivity() {
     private var releaseDate = ""
     private var contentType = ""
     private var reviews = listOf<RecordRepository.ReviewRecord>()
+
+    private val emotionDrawables = EmotionIcons.drawables
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,21 +98,19 @@ class ReviewListActivity : AppCompatActivity() {
         reviews.forEachIndexed { idx, record ->
             listContainer.addView(
                 buildCard(record),
-                LinearLayout.LayoutParams(matchParent, wrapContent).apply {
-                    if (idx > 0) topMargin = dp(20)
+                LinearLayout.LayoutParams(matchParent, dp(174)).apply {
+                    if (idx > 0) topMargin = dp(12)
                 }
             )
         }
     }
 
-    private fun buildCard(record: RecordRepository.ReviewRecord): LinearLayout {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+    private fun buildCard(record: RecordRepository.ReviewRecord): FrameLayout {
+        return FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#3B3B3E"))
                 cornerRadius = dp(12).toFloat()
             }
-            setPadding(dp(16), dp(16), dp(16), dp(16))
             isClickable = true
             isFocusable = true
             setOnClickListener {
@@ -121,51 +122,54 @@ class ReviewListActivity : AppCompatActivity() {
                         .putExtra("releaseDate", releaseDate)
                         .putExtra("contentType", contentType)
                         .putExtra("emotionIndex", record.emotionIndex)
+                        .putExtra("episode", record.episode)
                 )
             }
 
-            // 날짜 뱃지
-            addView(buildDateBadge(record.savedAt),
-                LinearLayout.LayoutParams(wrapContent, wrapContent))
-
-            // 총평 텍스트 + 화살표
-            addView(LinearLayout(this@ReviewListActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-
-                addView(TextView(this@ReviewListActivity).apply {
-                    text = record.reviewText
-                    setTextColor(Color.parseColor("#E7E7E7"))
-                    textSize = 12f
-                    includeFontPadding = false
-                    maxLines = 2
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                }, LinearLayout.LayoutParams(0, wrapContent, 1f))
-
-                addView(ImageView(this@ReviewListActivity).apply {
-                    setImageResource(R.drawable.ic_chevron_right)
-                    setColorFilter(Color.parseColor("#9F9FA1"))
-                }, LinearLayout.LayoutParams(dp(20), dp(20)).apply {
-                    leftMargin = dp(12)
-                })
-            }, LinearLayout.LayoutParams(matchParent, wrapContent).apply {
-                topMargin = dp(10)
+            addView(TextView(this@ReviewListActivity).apply {
+                text = record.reviewText
+                setTextColor(Color.parseColor("#E7E7E7"))
+                textSize = 16f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+                maxLines = 2
+                ellipsize = android.text.TextUtils.TruncateAt.END
+            }, FrameLayout.LayoutParams(dp(170), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                leftMargin = dp(20)
+                topMargin = dp(28)
             })
-        }
-    }
 
-    private fun buildDateBadge(date: String): View {
-        return TextView(this).apply {
-            text = date
-            setTextColor(Color.parseColor("#3B3B3E"))
-            textSize = 12f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setLineSpacing(0f, 1.5f)
-            includeFontPadding = false
-            setPadding(dp(8), dp(2), dp(8), dp(2))
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#DAFF9E"))
-                cornerRadius = dp(999).toFloat()
+            addView(TextView(this@ReviewListActivity).apply {
+                text = record.savedAt
+                setTextColor(Color.parseColor("#E7E7E7"))
+                textSize = 14f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                leftMargin = dp(20)
+                topMargin = dp(73)
+            })
+
+            addView(FrameLayout(this@ReviewListActivity).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor("#FEFEFE"))
+                }
+                addView(ImageView(this@ReviewListActivity).apply {
+                    setImageResource(R.drawable.ic_arrow_forward)
+                }, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+            }, FrameLayout.LayoutParams(dp(32), dp(32)).apply {
+                leftMargin = dp(20)
+                topMargin = dp(114)
+            })
+
+            val emotionRes = emotionDrawables.getOrNull(record.emotionIndex)
+            if (emotionRes != null) {
+                addView(ImageView(this@ReviewListActivity).apply {
+                    setImageResource(emotionRes)
+                }, FrameLayout.LayoutParams(dp(90), dp(90), Gravity.CENTER_VERTICAL).apply {
+                    leftMargin = dp(210)
+                })
             }
         }
     }

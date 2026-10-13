@@ -92,90 +92,270 @@
 
             </LinearLayout>
 
-            <!-- ── 사진 + 시간 영역 ── -->
+            <!-- ── 시간 범위 입력 ── -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp"
-                android:paddingTop="16dp">
+                android:paddingTop="24dp">
 
-                <!-- 사진 플레이스홀더 -->
-                <FrameLayout
-                    android:id="@+id/photoArea"
-                    android:layout_width="match_parent"
-                    android:layout_height="190dp"
-                    android:background="@drawable/shape_photo_area"
-                    android:clickable="true"
-                    android:focusable="true">
-
-                    <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:layout_gravity="center"
-                        android:src="@drawable/ic_camera"
-                        android:contentDescription="사진 추가"/>
-
-                </FrameLayout>
-
-                <!-- 시간 범위 입력 -->
+                <!-- 시작 / 끝 라벨 -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
-                    android:gravity="center"
-                    android:layout_marginTop="16dp">
-
-                    <FrameLayout
-                        android:layout_width="88dp"
-                        android:layout_height="36dp"
-                        android:background="@drawable/shape_time_box">
-
-                        <TextView
-                            android:id="@+id/tvStartTime"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_gravity="center"
-                            android:text="00 : 00"
-                            android:textColor="#E7E7E7"
-                            android:textSize="16sp"
-                            android:textStyle="bold"
-                            android:letterSpacing="-0.02"/>
-
-                    </FrameLayout>
+                    android:gravity="center_vertical">
 
                     <TextView
-                        android:layout_width="wrap_content"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="16dp"
-                        android:layout_marginEnd="16dp"
-                        android:text="~"
-                        android:textColor="#E7E7E7"
-                        android:textSize="16sp"
-                        android:textStyle="bold"/>
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:text="시작"
+                        android:textColor="#9F9FA1"
+                        android:textSize="14sp"/>
 
-                    <FrameLayout
-                        android:layout_width="88dp"
-                        android:layout_height="36dp"
-                        android:background="@drawable/shape_time_box">
+                    <View
+                        android:layout_width="24dp"
+                        android:layout_height="1dp"/>
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:gravity="center"
+                        android:text="끝"
+                        android:textColor="#9F9FA1"
+                        android:textSize="14sp"/>
+
+                </LinearLayout>
+
+                <!-- 분:초 숫자 입력 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="horizontal"
+                        android:gravity="center">
 
                         <TextView
-                            android:id="@+id/tvEndTime"
+                            android:id="@+id/tvStartMin"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_gravity="center"
-                            android:text="00 : 00"
+                            android:text="00"
                             android:textColor="#E7E7E7"
-                            android:textSize="16sp"
+                            android:textSize="32sp"
                             android:textStyle="bold"
-                            android:letterSpacing="-0.02"/>
+                            android:letterSpacing="-0.02"
+                            android:clickable="true"
+                            android:focusable="true"/>
 
-                    </FrameLayout>
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_marginEnd="4dp"
+                            android:src="@drawable/ic_goto_line"
+                            android:contentDescription="@null"/>
+
+                        <TextView
+                            android:id="@+id/tvStartSec"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="00"
+                            android:textColor="#E7E7E7"
+                            android:textSize="32sp"
+                            android:textStyle="bold"
+                            android:letterSpacing="-0.02"
+                            android:clickable="true"
+                            android:focusable="true"/>
+
+                    </LinearLayout>
+
+                    <TextView
+                        android:layout_width="24dp"
+                        android:layout_height="wrap_content"
+                        android:gravity="center"
+                        android:text="~"
+                        android:textColor="#9F9FA1"
+                        android:textSize="24sp"/>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="horizontal"
+                        android:gravity="center">
+
+                        <TextView
+                            android:id="@+id/tvEndMin"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="00"
+                            android:textColor="#E7E7E7"
+                            android:textSize="32sp"
+                            android:textStyle="bold"
+                            android:letterSpacing="-0.02"
+                            android:clickable="true"
+                            android:focusable="true"/>
+
+                        <ImageView
+                            android:layout_width="24dp"
+                            android:layout_height="24dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_marginEnd="4dp"
+                            android:src="@drawable/ic_goto_line"
+                            android:contentDescription="@null"/>
+
+                        <TextView
+                            android:id="@+id/tvEndSec"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="00"
+                            android:textColor="#E7E7E7"
+                            android:textSize="32sp"
+                            android:textStyle="bold"
+                            android:letterSpacing="-0.02"
+                            android:clickable="true"
+                            android:focusable="true"/>
+
+                    </LinearLayout>
+
+                </LinearLayout>
+
+                <!-- 분 / 초 캡션 -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:text="분"
+                            android:textColor="#9F9FA1"
+                            android:textSize="12sp"/>
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:text="초"
+                            android:textColor="#9F9FA1"
+                            android:textSize="12sp"/>
+
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="24dp"
+                        android:layout_height="1dp"/>
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:text="분"
+                            android:textColor="#9F9FA1"
+                            android:textSize="12sp"/>
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:text="초"
+                            android:textColor="#9F9FA1"
+                            android:textSize="12sp"/>
+
+                    </LinearLayout>
 
                 </LinearLayout>
 
             </LinearLayout>
+
+            <!-- ── 타임라인 업로드 버튼 ── -->
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:layout_marginTop="24dp">
+
+                <LinearLayout
+                    android:id="@+id/photoArea"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:background="@drawable/shape_upload_pill"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:paddingTop="8dp"
+                    android:paddingBottom="8dp"
+                    android:clickable="true"
+                    android:focusable="true">
+
+                    <ImageView
+                        android:layout_width="20dp"
+                        android:layout_height="20dp"
+                        android:src="@drawable/ic_camera"
+                        android:tint="#DAFF9E"
+                        android:contentDescription="사진 추가"/>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:text="타임라인 업로드하기"
+                        android:textColor="#DAFF9E"
+                        android:textSize="14sp"
+                        android:textStyle="bold"/>
+
+                </LinearLayout>
+
+            </FrameLayout>
+
+            <!-- ── 선택된 사진 미리보기 ── -->
+            <ImageView
+                android:id="@+id/ivScenePhoto"
+                android:layout_width="102dp"
+                android:layout_height="149dp"
+                android:layout_marginTop="12dp"
+                android:layout_gravity="center_horizontal"
+                android:background="@drawable/shape_card"
+                android:scaleType="centerCrop"
+                android:visibility="gone"
+                android:clickable="true"
+                android:focusable="true"
+                android:contentDescription="선택된 사진"/>
 
             <!-- ── 장면 이름 ── -->
             <LinearLayout
