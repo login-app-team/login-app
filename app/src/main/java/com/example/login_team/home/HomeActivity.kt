@@ -33,6 +33,7 @@ import androidx.core.view.doOnAttach
 import androidx.lifecycle.lifecycleScope
 import com.example.login_team.common.ContentData
 import com.example.login_team.network.ApiClient
+import com.example.login_team.network.ContentSummary
 import com.example.login_team.home.detail.ContentDetailActivity
 import com.example.login_team.common.ContentType
 import com.example.login_team.home.detail.DramaDetailActivity
@@ -196,15 +197,21 @@ class HomeActivity : AppCompatActivity() {
     private fun loadRecommendedContents() {
         lifecycleScope.launch {
             try {
-                val response = ApiClient.service.getContents(sort = "latest", size = 15)
-                if (response.isSuccessful) {
-                    val items = response.body()?.contents.orEmpty().map { it.toContentData() }
-                    if (items.isNotEmpty()) {
-                        recommendRows = items.chunked(5)
-                        if (::root.isInitialized) buildHome()
-                    }
-                } else {
-                    Log.e("HomeActivity", "contents API failed (${response.code()})")
+                val movieResponse = ApiClient.service.getContents(contentType = "MOVIE", sort = "latest", size = 8)
+                val dramaResponse = ApiClient.service.getContents(contentType = "DRAMA", sort = "latest", size = 8)
+                val movies = if (movieResponse.isSuccessful) movieResponse.body()?.contents.orEmpty() else emptyList()
+                val dramas = if (dramaResponse.isSuccessful) dramaResponse.body()?.contents.orEmpty() else emptyList()
+
+                val merged = mutableListOf<ContentSummary>()
+                val maxLen = maxOf(movies.size, dramas.size)
+                for (i in 0 until maxLen) {
+                    movies.getOrNull(i)?.let { merged.add(it) }
+                    dramas.getOrNull(i)?.let { merged.add(it) }
+                }
+                val items = merged.map { it.toContentData() }
+                if (items.isNotEmpty()) {
+                    recommendRows = items.chunked(5)
+                    if (::root.isInitialized) buildHome()
                 }
             } catch (e: Exception) {
                 Log.e("HomeActivity", "contents API error: ${e.message}", e)

@@ -5,20 +5,16 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Paint
-import android.graphics.drawable.ColorDrawable
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.Window
 import android.view.WindowManager
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.PopupWindow
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.PickVisualMediaRequest
@@ -250,18 +246,24 @@ class HighlightRecordActivity : AppCompatActivity() {
 
     private fun showEpisodePopup(anchor: View) {
         val density = resources.displayMetrics.density
-        val popupWidthPx = (104 * density).toInt()
         val hPad = (16 * density).toInt()
         val vPad = (8 * density).toInt()
 
-        val popupView = LayoutInflater.from(this)
-            .inflate(R.layout.popup_episode_selector, null)
-        val container = popupView.findViewById<LinearLayout>(R.id.episodeContainer)
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.popup_episode_selector)
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            val lp = attributes
+            lp.dimAmount = 0.49f
+            attributes = lp
+        }
 
-        var popup: PopupWindow? = null
-
+        val container = dialog.findViewById<LinearLayout>(R.id.episodeContainer)
         for (i in 1..16) {
-            val item = TextView(this).apply {
+            container.addView(TextView(this).apply {
                 text = "${i}화"
                 textSize = 16f
                 setTextColor(Color.parseColor("#E7E7E7"))
@@ -273,20 +275,12 @@ class HighlightRecordActivity : AppCompatActivity() {
                 setOnClickListener {
                     selectedEpisode = i
                     tvEpisode.text = "${i}화"
-                    popup?.dismiss()
+                    dialog.dismiss()
                 }
-            }
-            container.addView(item)
+            })
         }
 
-        popup = PopupWindow(
-            popupView, popupWidthPx, ViewGroup.LayoutParams.WRAP_CONTENT, true
-        ).apply {
-            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            isOutsideTouchable = true
-            elevation = 8f * density
-        }
-        popup.showAsDropDown(anchor, anchor.width, (4 * density).toInt())
+        dialog.show()
     }
 
     private fun showPhotoSourceDialog() {
