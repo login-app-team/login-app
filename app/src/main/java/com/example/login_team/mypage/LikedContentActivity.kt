@@ -40,6 +40,9 @@ class LikedContentActivity : AppCompatActivity() {
     private var dropdownOpen: Pair<View, View>? = null
 
     private val screenTitle: String by lazy { intent.getStringExtra("title") ?: "좋아요한 콘텐츠" }
+    private val emptyMessage: String by lazy {
+        if (screenTitle.contains("최근 본")) "아직 최근 본\n콘텐츠가 없어요" else "아직 좋아요한\n콘텐츠가 없어요"
+    }
 
     private lateinit var root: FrameLayout
     private lateinit var gridContainer: FrameLayout
@@ -128,7 +131,7 @@ class LikedContentActivity : AppCompatActivity() {
             })
 
             addView(TextView(this@LikedContentActivity).apply {
-                text = "아직 좋아요한\n콘텐츠가 없어요"
+                text = emptyMessage
                 setTextColor(Color.parseColor("#E7E7E7"))
                 textSize = ssp(14)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)

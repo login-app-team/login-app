@@ -82,7 +82,7 @@ class InterestedTitlesActivity : AppCompatActivity() {
         val scroll = ScrollView(this).apply {
             clipToPadding = false
             isVerticalScrollBarEnabled = false
-            setPadding(0, 0, 0, navigationBarInset + sdp(78))
+            setPadding(0, 0, 0, navigationBarInset + sdp(100))
         }
         val contentCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -92,7 +92,7 @@ class InterestedTitlesActivity : AppCompatActivity() {
         contentCol.addView(headerRow(), lp(matchParent, sdp(24)))
         contentCol.addView(headline(), lp(matchParent, wrapContent).apply { topMargin = sdp(20) })
         contentCol.addView(subcopy(), lp(matchParent, wrapContent).apply { topMargin = sdp(16) })
-        contentCol.addView(posterGrid(), lp(wrapContent, wrapContent).apply { topMargin = sdp(50) })
+        contentCol.addView(posterGrid(), lp(wrapContent, wrapContent).apply { topMargin = sdp(20) })
 
         refreshCellStyles()
 

@@ -41,8 +41,9 @@ import com.example.login_team.home.detail.DramaDetailActivity
 import com.example.login_team.network.ApiClient
 import com.example.login_team.network.ContentSummary
 import com.example.login_team.network.toContentType
+import com.example.login_team.network.toDisplayGenre
 import com.example.login_team.network.toFormattedReleaseDate
-import com.example.login_team.network.toPrimaryGenre
+import com.example.login_team.network.toTypeLabel
 import coil.load
 import eightbitlab.com.blurview.BlurAlgorithm
 import eightbitlab.com.blurview.BlurView
@@ -135,8 +136,9 @@ class SearchActivity : AppCompatActivity() {
     private fun ContentSummary.toSearchItem(): SearchItem = SearchItem(
         title = title,
         type = toContentType(),
+        typeLabel = toTypeLabel(),
         year = releaseYear?.toString() ?: "",
-        genre = toPrimaryGenre(),
+        genre = toDisplayGenre() ?: "",
         posterRes = 0,
         releaseDate = toFormattedReleaseDate(),
         description = overview ?: "",
@@ -317,9 +319,13 @@ class SearchActivity : AppCompatActivity() {
     private fun chipRow(item: SearchItem): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(chip(item.type.label, "#DAFF9E"), LinearLayout.LayoutParams(sdp(40), sdp(16)).apply { rightMargin = sdp(4) })
-            addView(chip(item.year, "#FFEF9E"), LinearLayout.LayoutParams(sdp(40), sdp(16)).apply { rightMargin = sdp(4) })
-            addView(chip(item.genre, "#C9E6FF"), LinearLayout.LayoutParams(sdp(40), sdp(16)))
+            addView(chip(item.typeLabel, "#DAFF9E"), LinearLayout.LayoutParams(sdp(40), sdp(16)).apply { rightMargin = sdp(4) })
+            if (item.year.isNotBlank()) {
+                addView(chip(item.year, "#FFEF9E"), LinearLayout.LayoutParams(sdp(40), sdp(16)).apply { rightMargin = sdp(4) })
+            }
+            if (item.genre.isNotBlank()) {
+                addView(chip(item.genre, "#C9E6FF"), LinearLayout.LayoutParams(sdp(40), sdp(16)))
+            }
         }
     }
 
@@ -454,6 +460,7 @@ class SearchActivity : AppCompatActivity() {
     data class SearchItem(
         val title: String,
         val type: ContentType,
+        val typeLabel: String,
         val year: String,
         val genre: String,
         val posterRes: Int,

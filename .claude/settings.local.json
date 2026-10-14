@@ -21,7 +21,28 @@
       "Bash(./gradlew.bat assembleDebug)",
       "Bash(./gradlew.bat clean *)",
       "Bash(./gradlew.bat assembleDebug --info)",
-      "Bash(./gradlew.bat compileDebugKotlin)"
+      "Bash(./gradlew.bat compileDebugKotlin)",
+      "mcp__plugin_figma_figma__get_design_context",
+      "mcp__plugin_figma_figma__download_assets",
+      "Bash(curl *)",
+      "Bash(./gradlew.bat :app:compileDebugKotlin --console=plain)",
+      "mcp__plugin_figma_figma__get_screenshot",
+      "mcp__plugin_figma_figma__use_figma",
+      "Bash(./gradlew.bat :app:assembleDebug --console=plain)",
+      "Bash(/c/Users/wjddb/AppData/Local/Android/Sdk/platform-tools/adb.exe devices *)",
+      "Bash(/c/Users/wjddb/AppData/Local/Android/Sdk/emulator/emulator.exe *)",
+      "Bash(\"/c/Users/wjddb/AppData/Local/Android/Sdk/emulator/emulator.exe\" -avd Pixel_3 -no-snapshot-load)",
+      "Bash(echo \"started with pid $!\")",
+      "Bash(/c/Users/wjddb/AppData/Local/Android/Sdk/platform-tools/adb.exe wait-for-device *)",
+      "Bash(/c/Users/wjddb/AppData/Local/Android/Sdk/platform-tools/adb.exe shell *)",
+      "Bash(\"/c/Users/wjddb/AppData/Local/Android/Sdk/platform-tools/adb.exe\" emu *)",
+      "Bash(taskkill //F //IM qemu-system-x86_64.exe)",
+      "Bash(taskkill //F //IM emulator.exe)",
+      "Bash(rm *)",
+      "Bash(git checkout *)",
+      "Bash(git add *)",
+      "Bash(git commit -m ' *)",
+      "Bash(git push *)"
     ]
   }
 }

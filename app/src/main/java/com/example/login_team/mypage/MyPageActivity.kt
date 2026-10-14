@@ -25,6 +25,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.example.login_team.R
 import com.example.login_team.common.AvatarHelper
 import com.example.login_team.common.NavBarHelper
+import com.example.login_team.common.UserPreferencesStore
 
 class MyPageActivity : AppCompatActivity() {
 
@@ -58,6 +59,12 @@ class MyPageActivity : AppCompatActivity() {
         buildMyPage()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // 정보 수정 화면에서 돌아왔을 때 변경된 닉네임/성별/연도 등을 바로 반영
+        buildMyPage()
+    }
+
     private fun buildMyPage() {
         root.removeAllViews()
         root.setBackgroundColor(Color.parseColor("#212121"))
@@ -75,6 +82,7 @@ class MyPageActivity : AppCompatActivity() {
         contentCol.addView(profileBlock(), lp(matchParent, wrapContent))
         contentCol.addView(statRow(), lp(matchParent, sdp(73)).apply { topMargin = sdp(32) })
         contentCol.addView(infoList(), lp(matchParent, wrapContent).apply { topMargin = sdp(32) })
+        contentCol.addView(preferenceList(), lp(matchParent, wrapContent).apply { topMargin = sdp(16) })
         contentCol.addView(logoutText(), lp(wrapContent, wrapContent).apply {
             topMargin = sdp(32)
             gravity = Gravity.CENTER_HORIZONTAL
@@ -94,7 +102,7 @@ class MyPageActivity : AppCompatActivity() {
             addView(AvatarHelper.build(this@MyPageActivity, sdp(140), sdp(5)), LinearLayout.LayoutParams(sdp(116), sdp(116)))
 
             addView(TextView(this@MyPageActivity).apply {
-                text = "릿컷릿컷"
+                text = UserPreferencesStore.getName(this@MyPageActivity, "릿컷릿컷")
                 setTextColor(Color.parseColor("#FEFEFE"))
                 textSize = ssp(24)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -167,8 +175,8 @@ class MyPageActivity : AppCompatActivity() {
     private fun infoList(): LinearLayout {
         val rows = listOf(
             Triple(R.drawable.ic_mypage_mail, "이메일", "yeogido123@gmail.com"),
-            Triple(R.drawable.figma_nav_person, "성별", "여"),
-            Triple(R.drawable.ic_mypage_cake, "태어난 연도", "2000")
+            Triple(R.drawable.figma_nav_person, "성별", UserPreferencesStore.getGender(this, "여")),
+            Triple(R.drawable.ic_mypage_cake, "태어난 연도", UserPreferencesStore.getBirthYear(this, "2000"))
         )
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -217,6 +225,34 @@ class MyPageActivity : AppCompatActivity() {
                     includeFontPadding = false
                 }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { topMargin = sdp(2) })
             }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { leftMargin = sdp(12) })
+        }
+    }
+
+    // 회원가입 설문(장르/분위기/OTT)에서 선택한 항목을 불러와서 보여준다
+    private fun preferenceList(): LinearLayout {
+        fun format(values: List<String>, emptyText: String) =
+            if (values.isEmpty()) emptyText else values.joinToString(", ")
+
+        val rows = listOf(
+            Triple(R.drawable.ic_mypage_theater, "선호 장르", format(UserPreferencesStore.getGenres(this), "아직 선택한 장르가 없어요")),
+            Triple(R.drawable.ic_mypage_flare, "선호 분위기", format(UserPreferencesStore.getTastes(this), "아직 선택한 분위기가 없어요")),
+            Triple(R.drawable.ic_mypage_movie, "이용 중인 OTT", format(UserPreferencesStore.getOtt(this), "아직 선택한 OTT가 없어요"))
+        )
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#3B3B3E"))
+                cornerRadius = sdp(12).toFloat()
+            }
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, sdp(12).toFloat())
+                }
+            }
+            rows.forEach { (iconRes, label, value) ->
+                addView(infoRow(iconRes, label, value), LinearLayout.LayoutParams(matchParent, wrapContent))
+            }
         }
     }
 

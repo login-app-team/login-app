@@ -21,12 +21,21 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.login_team.R
 import com.example.login_team.common.AvatarHelper
+import com.example.login_team.common.UserPreferencesStore
+import java.util.Calendar
 
 class EditProfileActivity : AppCompatActivity() {
 
     private lateinit var root: FrameLayout
     private var statusBarInset = 0
     private var navigationBarInset = 0
+
+    private lateinit var nameEditText: EditText
+    private lateinit var genderValueText: TextView
+    private lateinit var yearValueText: TextView
+    private var selectedGender = "여"
+    private var selectedYear = "2000"
+    private var activePicker: View? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -39,6 +48,9 @@ class EditProfileActivity : AppCompatActivity() {
         }
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
+
+        selectedGender = UserPreferencesStore.getGender(this, selectedGender)
+        selectedYear = UserPreferencesStore.getBirthYear(this, selectedYear)
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#212121")) }
         setContentView(root)
@@ -80,6 +92,16 @@ class EditProfileActivity : AppCompatActivity() {
         })
     }
 
+    private fun saveAndFinish() {
+        val name = nameEditText.text.toString().trim()
+        if (name.isNotEmpty()) {
+            UserPreferencesStore.saveName(this, name)
+        }
+        UserPreferencesStore.saveGender(this, selectedGender)
+        UserPreferencesStore.saveBirthYear(this, selectedYear)
+        finish()
+    }
+
     private fun header(): FrameLayout {
         return FrameLayout(this).apply {
             addView(TextView(this@EditProfileActivity).apply {
@@ -107,7 +129,7 @@ class EditProfileActivity : AppCompatActivity() {
                 includeFontPadding = false
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { finish() }
+                setOnClickListener { saveAndFinish() }
             }, FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.CENTER_VERTICAL or Gravity.END).apply { rightMargin = sdp(16) })
         }
     }
@@ -135,10 +157,17 @@ class EditProfileActivity : AppCompatActivity() {
     private fun formFields(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(textBoxField("이름", "릿컷릿컷", editable = true), lp().apply { topMargin = 0 })
+            addView(
+                textBoxField(
+                    "이름",
+                    UserPreferencesStore.getName(this@EditProfileActivity, "릿컷릿컷"),
+                    editable = true
+                ) { nameEditText = it },
+                lp().apply { topMargin = 0 }
+            )
             addView(textBoxField("이메일", "litcutlitcut@gmail.com", editable = false), lp().apply { topMargin = sdp(24) })
-            addView(dropdownField("성별", "여"), lp().apply { topMargin = sdp(24) })
-            addView(dropdownField("태어난 연도", "태어난 연도를 입력해 주세요"), lp().apply { topMargin = sdp(24) })
+            addView(genderDropdownField(), lp().apply { topMargin = sdp(24) })
+            addView(yearDropdownField(), lp().apply { topMargin = sdp(24) })
         }
     }
 
@@ -152,7 +181,12 @@ class EditProfileActivity : AppCompatActivity() {
         }
     }
 
-    private fun textBoxField(label: String, value: String, editable: Boolean): LinearLayout {
+    private fun textBoxField(
+        label: String,
+        value: String,
+        editable: Boolean,
+        onEditTextCreated: ((EditText) -> Unit)? = null
+    ): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(fieldLabel(label), lp())
@@ -167,6 +201,7 @@ class EditProfileActivity : AppCompatActivity() {
                     background = null
                     setPadding(0, 0, 0, 0)
                     setSelection(value.length)
+                    onEditTextCreated?.invoke(this)
                 }
             } else {
                 TextView(this@EditProfileActivity).apply {
@@ -188,11 +223,18 @@ class EditProfileActivity : AppCompatActivity() {
         }
     }
 
-    private fun dropdownField(label: String, value: String): LinearLayout {
+    private fun genderDropdownField(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(fieldLabel(label), lp())
+            addView(fieldLabel("성별"), lp())
 
+            genderValueText = TextView(this@EditProfileActivity).apply {
+                text = selectedGender
+                setTextColor(Color.parseColor("#B7B7B8"))
+                textSize = ssp(12)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+            }
             addView(LinearLayout(this@EditProfileActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -203,19 +245,114 @@ class EditProfileActivity : AppCompatActivity() {
                 setPadding(sdp(14), sdp(14), sdp(14), sdp(14))
                 isClickable = true
                 isFocusable = true
-                addView(TextView(this@EditProfileActivity).apply {
-                    text = value
-                    setTextColor(Color.parseColor("#B7B7B8"))
-                    textSize = ssp(12)
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                    includeFontPadding = false
-                }, LinearLayout.LayoutParams(0, wrapContent, 1f))
+                addView(genderValueText, LinearLayout.LayoutParams(0, wrapContent, 1f))
                 addView(ImageView(this@EditProfileActivity).apply {
                     setImageResource(R.drawable.ic_chevron_right_small)
                     setColorFilter(Color.parseColor("#B7B7B8"))
                 }, LinearLayout.LayoutParams(sdp(18), sdp(18)))
+                setOnClickListener {
+                    showListPicker(listOf("여", "남")) { picked ->
+                        selectedGender = picked
+                        genderValueText.text = picked
+                    }
+                }
             }, lp().apply { topMargin = sdp(12) })
         }
+    }
+
+    private fun yearDropdownField(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(fieldLabel("태어난 연도"), lp())
+
+            yearValueText = TextView(this@EditProfileActivity).apply {
+                text = selectedYear
+                setTextColor(Color.parseColor("#B7B7B8"))
+                textSize = ssp(12)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+            }
+            addView(LinearLayout(this@EditProfileActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#3B3B3E"))
+                    cornerRadius = sdp(12).toFloat()
+                }
+                setPadding(sdp(14), sdp(14), sdp(14), sdp(14))
+                isClickable = true
+                isFocusable = true
+                addView(yearValueText, LinearLayout.LayoutParams(0, wrapContent, 1f))
+                addView(ImageView(this@EditProfileActivity).apply {
+                    setImageResource(R.drawable.ic_chevron_right_small)
+                    setColorFilter(Color.parseColor("#B7B7B8"))
+                }, LinearLayout.LayoutParams(sdp(18), sdp(18)))
+                setOnClickListener {
+                    val currentYear = Calendar.getInstance().get(Calendar.YEAR)
+                    val years = (currentYear downTo currentYear - 100).map { it.toString() }
+                    showListPicker(years) { picked ->
+                        selectedYear = picked
+                        yearValueText.text = picked
+                    }
+                }
+            }, lp().apply { topMargin = sdp(12) })
+        }
+    }
+
+    // ─── 공용 리스트 선택 팝업 ───
+    private fun showListPicker(items: List<String>, onPick: (String) -> Unit) {
+        activePicker?.let { root.removeView(it) }
+
+        val scrim = FrameLayout(this).apply {
+            setBackgroundColor(Color.argb(150, 0, 0, 0))
+            isClickable = true
+            setOnClickListener {
+                root.removeView(this)
+                activePicker = null
+            }
+        }
+
+        val listCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        items.forEach { item ->
+            listCol.addView(TextView(this@EditProfileActivity).apply {
+                text = item
+                setTextColor(Color.parseColor("#E7E7E7"))
+                textSize = ssp(15)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+                gravity = Gravity.CENTER
+                setPadding(0, sdp(14), 0, sdp(14))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    onPick(item)
+                    root.removeView(scrim)
+                    activePicker = null
+                }
+            }, LinearLayout.LayoutParams(matchParent, wrapContent))
+        }
+
+        val scroller = ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            addView(listCol, ViewGroup.LayoutParams(matchParent, wrapContent))
+        }
+
+        val maxVisibleRows = 6
+        val scrollerHeight = if (items.size <= maxVisibleRows) wrapContent else sdp(46) * maxVisibleRows
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#3B3B3E"))
+                cornerRadius = sdp(16).toFloat()
+            }
+            setPadding(sdp(8), sdp(8), sdp(8), sdp(8))
+            addView(scroller, LinearLayout.LayoutParams(matchParent, scrollerHeight))
+        }
+
+        scrim.addView(card, FrameLayout.LayoutParams(sdp(280), wrapContent, Gravity.CENTER))
+        root.addView(scrim, FrameLayout.LayoutParams(matchParent, matchParent))
+        activePicker = scrim
     }
 
     private fun deleteAccountButton(): TextView {
