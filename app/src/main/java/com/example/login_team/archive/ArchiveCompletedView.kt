@@ -8,6 +8,7 @@ import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.ScrollView
+import coil.load
 import com.example.login_team.common.ArchiveItem
 import com.example.login_team.common.ArchiveStatus
 import com.example.login_team.common.ContentType
@@ -75,7 +76,11 @@ class ArchiveCompletedView(
             columnCount = 3
             items.forEach { item ->
                 addView(ImageView(context).apply {
-                    setImageResource(item.posterRes)
+                    if (item.posterUrl != null) {
+                        load(item.posterUrl) { crossfade(true); allowHardware(false) }
+                    } else {
+                        setImageResource(item.posterRes)
+                    }
                     scaleType = ImageView.ScaleType.CENTER_CROP
                     background = rounded("#303033", 12f)
                     clipToOutline = true
@@ -87,6 +92,8 @@ class ArchiveCompletedView(
                                 putExtra("title", item.title)
                                 putExtra("releaseDate", item.year)
                                 putExtra("posterRes", item.posterRes)
+                                putExtra("posterUrl", item.posterUrl)
+                                putExtra("contentId", item.contentId)
                             }
                         )
                     }
