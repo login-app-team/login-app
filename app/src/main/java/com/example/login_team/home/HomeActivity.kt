@@ -406,8 +406,9 @@ class HomeActivity : AppCompatActivity() {
     }
 
     // ─── 지난 기록 카드 ───
-    private fun latestReview(): RecordRepository.ReviewRecord? =
-        RecordRepository.getReviews(this, lastRecordContentTitle).firstOrNull()
+    // 이 카드는 실제 콘텐츠(contentId)에 연결돼 있지 않은 더미 샘플이라 서버 조회 대상이 없다.
+    // 항상 fallback 문구(lastRecordFallbackReview 등)를 보여준다.
+    private fun latestReview(): RecordRepository.ReviewRecord? = null
 
     private fun lastRecordCard(): FrameLayout {
         val (posterRes, title, fallbackDate) = lastRecord
@@ -577,6 +578,7 @@ class HomeActivity : AppCompatActivity() {
                                     putStringArrayListExtra("cast", ArrayList(content.cast))
                                     putExtra("posterRes", content.posterRes)
                                     putExtra("posterUrl", content.posterUrl)
+                                    putExtra("contentId", content.contentId)
                                 }
                             )
                         }

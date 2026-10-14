@@ -95,5 +95,6 @@ fun ContentSummary.toContentData(): ContentData = ContentData(
     cast = emptyList(),
     posterRes = 0,
     type = toContentType(),
-    posterUrl = posterUrl
+    posterUrl = posterUrl,
+    contentId = contentId
 )

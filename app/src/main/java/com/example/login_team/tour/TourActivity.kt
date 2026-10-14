@@ -32,6 +32,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.doOnLayout
 import com.example.login_team.R
+import com.example.login_team.common.UserPreferencesStore
 import com.example.login_team.home.HomeActivity
 import kotlin.math.abs
 
@@ -47,6 +48,14 @@ class TourActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // 투어는 앱 최초 실행 때만 보여주고, 이미 본 적이 있으면 바로 홈으로 보낸다
+        if (page == 0 && UserPreferencesStore.hasCompletedTour(this)) {
+            startActivity(Intent(this, HomeActivity::class.java))
+            finish()
+            return
+        }
+
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -534,6 +543,7 @@ class TourActivity : AppCompatActivity() {
     }
 
     private fun goHome() {
+        UserPreferencesStore.setTourCompleted(this)
         startActivity(Intent(this, HomeActivity::class.java))
         finish()
     }

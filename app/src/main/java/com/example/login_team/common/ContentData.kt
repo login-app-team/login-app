@@ -9,5 +9,6 @@ data class ContentData(
     val cast: List<String>,
     val posterRes: Int,
     val type: ContentType,
-    val posterUrl: String? = null
+    val posterUrl: String? = null,
+    val contentId: Int = 0
 ) : Serializable

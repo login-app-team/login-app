@@ -23,6 +23,9 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.login_team.R
+import com.example.login_team.auth.GenreSelectionActivity
+import com.example.login_team.auth.OttSelectionActivity
+import com.example.login_team.auth.TastePreferenceActivity
 import com.example.login_team.common.AvatarHelper
 import com.example.login_team.common.NavBarHelper
 import com.example.login_team.common.UserPreferencesStore
@@ -196,11 +199,16 @@ class MyPageActivity : AppCompatActivity() {
         }
     }
 
-    private fun infoRow(iconRes: Int, label: String, value: String): LinearLayout {
+    private fun infoRow(iconRes: Int, label: String, value: String, onClick: (() -> Unit)? = null): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(sdp(20), sdp(16), sdp(20), sdp(16))
+            if (onClick != null) {
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { onClick() }
+            }
             addView(FrameLayout(this@MyPageActivity).apply {
                 background = GradientDrawable().apply {
                     setColor(Color.parseColor("#6F6F73"))
@@ -228,16 +236,12 @@ class MyPageActivity : AppCompatActivity() {
         }
     }
 
-    // 회원가입 설문(장르/분위기/OTT)에서 선택한 항목을 불러와서 보여준다
+    // 회원가입 설문(장르/분위기/OTT)에서 선택한 항목을 불러와서 보여준다. 각 항목을 누르면 해당 선택 화면이
+    // 수정 모드로 열리고, 저장 후 돌아오면 onResume()에서 buildMyPage()가 다시 그려 변경 내용을 반영한다.
     private fun preferenceList(): LinearLayout {
         fun format(values: List<String>, emptyText: String) =
             if (values.isEmpty()) emptyText else values.joinToString(", ")
 
-        val rows = listOf(
-            Triple(R.drawable.ic_mypage_theater, "선호 장르", format(UserPreferencesStore.getGenres(this), "아직 선택한 장르가 없어요")),
-            Triple(R.drawable.ic_mypage_flare, "선호 분위기", format(UserPreferencesStore.getTastes(this), "아직 선택한 분위기가 없어요")),
-            Triple(R.drawable.ic_mypage_movie, "이용 중인 OTT", format(UserPreferencesStore.getOtt(this), "아직 선택한 OTT가 없어요"))
-        )
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply {
@@ -250,9 +254,27 @@ class MyPageActivity : AppCompatActivity() {
                     outline.setRoundRect(0, 0, view.width, view.height, sdp(12).toFloat())
                 }
             }
-            rows.forEach { (iconRes, label, value) ->
-                addView(infoRow(iconRes, label, value), LinearLayout.LayoutParams(matchParent, wrapContent))
-            }
+            addView(infoRow(
+                R.drawable.ic_mypage_theater, "선호 장르",
+                format(UserPreferencesStore.getGenres(this@MyPageActivity), "아직 선택한 장르가 없어요")
+            ) {
+                startActivity(Intent(this@MyPageActivity, GenreSelectionActivity::class.java)
+                    .putExtra(GenreSelectionActivity.EXTRA_EDIT_MODE, true))
+            }, LinearLayout.LayoutParams(matchParent, wrapContent))
+            addView(infoRow(
+                R.drawable.ic_mypage_flare, "선호 분위기",
+                format(UserPreferencesStore.getTastes(this@MyPageActivity), "아직 선택한 분위기가 없어요")
+            ) {
+                startActivity(Intent(this@MyPageActivity, TastePreferenceActivity::class.java)
+                    .putExtra(TastePreferenceActivity.EXTRA_EDIT_MODE, true))
+            }, LinearLayout.LayoutParams(matchParent, wrapContent))
+            addView(infoRow(
+                R.drawable.ic_mypage_movie, "이용 중인 OTT",
+                format(UserPreferencesStore.getOtt(this@MyPageActivity), "아직 선택한 OTT가 없어요")
+            ) {
+                startActivity(Intent(this@MyPageActivity, OttSelectionActivity::class.java)
+                    .putExtra(OttSelectionActivity.EXTRA_EDIT_MODE, true))
+            }, LinearLayout.LayoutParams(matchParent, wrapContent))
         }
     }
 

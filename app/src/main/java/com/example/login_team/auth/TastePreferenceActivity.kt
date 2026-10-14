@@ -42,9 +42,11 @@ class TastePreferenceActivity : AppCompatActivity() {
     private val chipViews = mutableMapOf<String, Pair<LinearLayout, TextView>>()
 
     private lateinit var nextButton: TextView
+    private val isEditMode: Boolean by lazy { intent.getBooleanExtra(EXTRA_EDIT_MODE, false) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (isEditMode) selectedTastes.addAll(UserPreferencesStore.getTastes(this))
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -211,7 +213,7 @@ class TastePreferenceActivity : AppCompatActivity() {
     // ─── 다음 버튼 ───
     private fun nextButtonView(): TextView {
         nextButton = TextView(this).apply {
-            text = "다음"
+            text = if (isEditMode) "저장" else "다음"
             textSize = ssp(18)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             includeFontPadding = false
@@ -221,7 +223,11 @@ class TastePreferenceActivity : AppCompatActivity() {
             setOnClickListener {
                 if (selectedTastes.isNotEmpty()) {
                     UserPreferencesStore.saveTastes(this@TastePreferenceActivity, selectedTastes)
-                    startActivity(Intent(this@TastePreferenceActivity, OttSelectionActivity::class.java))
+                    if (isEditMode) {
+                        finish()
+                    } else {
+                        startActivity(Intent(this@TastePreferenceActivity, OttSelectionActivity::class.java))
+                    }
                 }
             }
         }
@@ -254,4 +260,8 @@ class TastePreferenceActivity : AppCompatActivity() {
 
     private val matchParent = ViewGroup.LayoutParams.MATCH_PARENT
     private val wrapContent = ViewGroup.LayoutParams.WRAP_CONTENT
+
+    companion object {
+        const val EXTRA_EDIT_MODE = "edit_mode"
+    }
 }
