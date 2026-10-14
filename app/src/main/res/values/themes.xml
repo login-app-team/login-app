@@ -7,6 +7,8 @@
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
         <item name="android:colorAccent">#DAFF9E</item>
+        <!-- 앱이 항상 다크 디자인이라 시작 윈도우(콜드 스타트 스플래시)도 다크로 고정해 화이트 플래시 방지 -->
+        <item name="android:windowBackground">@color/app_background</item>
     </style>
 
     <style name="Theme.LoginTeam" parent="Base.Theme.LoginTeam" />

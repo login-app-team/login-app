@@ -24,24 +24,38 @@
         <activity
             android:name=".home.ChatbotActivity"
             android:exported="false"
-            android:theme="@style/Theme.LoginTeam.Transparent"
             android:windowSoftInputMode="adjustResize"/>
         <activity
             android:name=".auth.SignUpActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize"/>
         <activity
+            android:name=".auth.ContentPreferenceActivity"
+            android:exported="false"/>
+        <activity
+            android:name=".auth.GenreSelectionActivity"
+            android:exported="false"/>
+        <activity
+            android:name=".auth.InterestedTitlesActivity"
+            android:exported="false"/>
+        <activity
+            android:name=".auth.TastePreferenceActivity"
+            android:exported="false"/>
+        <activity
+            android:name=".auth.OttSelectionActivity"
+            android:exported="false"/>
+        <activity
             android:name=".auth.LoginActivity"
-            android:exported="true"
-            android:windowSoftInputMode="adjustResize">
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize"/>
+        <activity
+            android:name=".tour.TourActivity"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity
-            android:name=".tour.TourActivity"
-            android:exported="false"/>
         <activity
             android:name=".archive.MainActivity"
             android:exported="false"

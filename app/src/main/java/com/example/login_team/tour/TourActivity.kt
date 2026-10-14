@@ -4,6 +4,8 @@ import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
+import android.graphics.Matrix
+import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -12,9 +14,12 @@ import android.os.Bundle
 import android.text.Spannable
 import android.text.SpannableStringBuilder
 import android.text.style.ForegroundColorSpan
+import android.view.GestureDetector
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.Window
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -25,8 +30,10 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.doOnLayout
 import com.example.login_team.R
 import com.example.login_team.home.HomeActivity
+import kotlin.math.abs
 
 class TourActivity : AppCompatActivity() {
 
@@ -34,9 +41,9 @@ class TourActivity : AppCompatActivity() {
     private var statusBarInset = 0
     private var navigationBarInset = 0
 
-    // 피그마 점 인디케이터가 총 5개라 5페이지로 기획된 것으로 보임. 현재 1~2페이지만 구현됨.
-    private val totalPages = 5
+    private val totalPages = 6
     private val page: Int by lazy { intent.getIntExtra(EXTRA_PAGE, 0) }
+    private lateinit var gestureDetector: GestureDetector
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,6 +69,31 @@ class TourActivity : AppCompatActivity() {
             insets
         }
         buildTour()
+
+        // 스와이프로 이전/다음 온보딩 페이지 이동 (왼쪽으로 스와이프 → 이전, 오른쪽으로 스와이프 → 다음)
+        gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
+                if (e1 == null) return false
+                val dx = e2.x - e1.x
+                val dy = e2.y - e1.y
+                if (abs(dx) > abs(dy) && abs(dx) > 80 && abs(velocityX) > 200) {
+                    if (dx < 0) {
+                        // 왼쪽으로 스와이프 → 다음 페이지
+                        if (page < totalPages - 1) goToPage(page + 1)
+                    } else {
+                        // 오른쪽으로 스와이프 → 이전 페이지
+                        if (page > 0) goToPage(page - 1)
+                    }
+                    return true
+                }
+                return false
+            }
+        })
+    }
+
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        gestureDetector.onTouchEvent(ev)
+        return super.dispatchTouchEvent(ev)
     }
 
     private fun buildTour() {
@@ -73,7 +105,8 @@ class TourActivity : AppCompatActivity() {
             1 -> buildPage2()
             2 -> buildPage3()
             3 -> buildPage4()
-            else -> buildPage5()
+            4 -> buildPage5()
+            else -> buildPage6()
         }
 
         root.addView(
@@ -352,6 +385,69 @@ class TourActivity : AppCompatActivity() {
         root.addView(headlineText(headline), FrameLayout.LayoutParams(matchParent, wrapContent).apply {
             topMargin = sdp(151)
         })
+    }
+
+    // ─── 6페이지: 추천 챗봇 (마지막) ───
+    private fun buildPage6() {
+        // 원본 스크린샷(360x800)에서 상태바/뒤로가기 쪽은 잘라내고 인사말~입력창까지가
+        // 보이도록 위로 당겨 크롭한다 (CENTER_CROP을 쓰면 아래쪽이 과하게 잘려 "시작하기"
+        // 버튼과 입력창이 겹쳐 보이는 문제가 있었음)
+        val mockupImage = ImageView(this).apply {
+            setImageResource(R.drawable.tour6_chatbot_mockup)
+            scaleType = ImageView.ScaleType.MATRIX
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, sdp(24).toFloat())
+                }
+            }
+        }
+        mockupImage.doOnLayout { view ->
+            val scale = view.width / 360f
+            val renderedHeight = 800f * scale
+            val offsetY = -0.2517f * renderedHeight
+            (view as ImageView).imageMatrix = Matrix().apply {
+                setScale(scale, scale)
+                postTranslate(0f, offsetY)
+            }
+        }
+        root.addView(
+            mockupImage,
+            FrameLayout.LayoutParams(sdp(267), sdp(427)).apply {
+                leftMargin = sdp(46)
+                topMargin = sdp(288)
+            }
+        )
+        root.addView(
+            mascotBadge(),
+            FrameLayout.LayoutParams(sdp(98), sdp(98)).apply {
+                leftMargin = sdp(130)
+                topMargin = sdp(227)
+            }
+        )
+
+        val headline = spannable(
+            "하단의" to false,
+            " 추천 챗봇" to true,
+            "을 통해 \n" to false,
+            "경험하실 수 있습니다" to false
+        )
+        root.addView(headlineText(headline), FrameLayout.LayoutParams(matchParent, wrapContent).apply {
+            topMargin = sdp(151)
+        })
+    }
+
+    private fun mascotBadge(): View {
+        return FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#58585D"))
+                setStroke(sdp(1), Color.parseColor("#DAFF9E"))
+            }
+            addView(ImageView(this@TourActivity).apply {
+                setImageResource(R.drawable.home_fab_mascot)
+            }, FrameLayout.LayoutParams(sdp(80), sdp(81), Gravity.CENTER))
+        }
     }
 
     private fun spannable(vararg parts: Pair<String, Boolean>): CharSequence {
