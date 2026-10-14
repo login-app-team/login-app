@@ -22,6 +22,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.login_team.R
+import com.example.login_team.common.UserPreferencesStore
 import com.example.login_team.home.HomeActivity
 
 // 회원가입 마지막 단계: "어떤 OTT를 이용하시나요?" 다중 선택 후 가입 완료
@@ -31,17 +32,16 @@ class OttSelectionActivity : AppCompatActivity() {
     private var statusBarInset = 0
     private var navigationBarInset = 0
 
-    // 실제 브랜드 로고 대신 이니셜 플레이스홀더 사용 (라이선스 확보 전까지)
     private val services = listOf(
-        "넷" to "넷플릭스",
-        "티" to "티빙",
-        "쿠" to "쿠팡플레이",
-        "디" to "디즈니+",
-        "왓" to "왓챠",
-        "웨" to "웨이브",
-        "라" to "라프텔",
-        "애" to "Apple TV",
-        "아" to "아마존 프라임"
+        R.drawable.ott_netflix to "넷플릭스",
+        R.drawable.ott_tving to "티빙",
+        R.drawable.ott_coupangplay to "쿠팡플레이",
+        R.drawable.ott_disneyplus to "디즈니+",
+        R.drawable.ott_watcha to "왓챠",
+        R.drawable.ott_wavve to "웨이브",
+        R.drawable.ott_laftel to "라프텔",
+        R.drawable.ott_appletv to "Apple TV",
+        R.drawable.ott_amazonprime to "아마존 프라임"
     )
 
     private val selectedIndices = mutableSetOf<Int>()
@@ -167,9 +167,9 @@ class OttSelectionActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             services.chunked(3).forEachIndexed { rowIndex, rowItems ->
                 val row = LinearLayout(this@OttSelectionActivity).apply { orientation = LinearLayout.HORIZONTAL }
-                rowItems.forEachIndexed { colIndex, (initial, label) ->
+                rowItems.forEachIndexed { colIndex, (logoRes, label) ->
                     val index = rowIndex * 3 + colIndex
-                    val cell = serviceCell(initial, label)
+                    val cell = serviceCell(logoRes, label)
                     cellViews[index] = cell
                     row.addView(cell, LinearLayout.LayoutParams(sdp(102), sdp(102)).apply {
                         if (colIndex > 0) leftMargin = sdp(11)
@@ -182,7 +182,7 @@ class OttSelectionActivity : AppCompatActivity() {
         }
     }
 
-    private fun serviceCell(initial: String, label: String): FrameLayout {
+    private fun serviceCell(logoRes: Int, label: String): FrameLayout {
         val index = services.indexOfFirst { it.second == label }
         return FrameLayout(this).apply {
             outlineProvider = object : ViewOutlineProvider() {
@@ -198,16 +198,14 @@ class OttSelectionActivity : AppCompatActivity() {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
             }
-            col.addView(TextView(this@OttSelectionActivity).apply {
-                text = initial
-                setTextColor(Color.parseColor("#E7E7E7"))
-                textSize = ssp(16)
-                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
-                includeFontPadding = false
-                gravity = Gravity.CENTER
-                background = GradientDrawable().apply {
-                    cornerRadius = sdp(8).toFloat()
-                    setColor(Color.parseColor("#6F6F73"))
+            col.addView(ImageView(this@OttSelectionActivity).apply {
+                setImageResource(logoRes)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                clipToOutline = true
+                outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: Outline) {
+                        outline.setRoundRect(0, 0, view.width, view.height, sdp(8).toFloat())
+                    }
                 }
             }, LinearLayout.LayoutParams(sdp(40), sdp(40)).apply { topMargin = sdp(16) })
             col.addView(TextView(this@OttSelectionActivity).apply {
@@ -261,6 +259,7 @@ class OttSelectionActivity : AppCompatActivity() {
 
     // 회원가입 완료: 로그인 화면을 거치지 않고 바로 로그인된 상태로 홈 진입, 가입 플로우 백스택은 모두 정리
     private fun completeSignUp() {
+        UserPreferencesStore.saveOtt(this, selectedIndices.map { services[it].second })
         val intent = Intent(this, HomeActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }

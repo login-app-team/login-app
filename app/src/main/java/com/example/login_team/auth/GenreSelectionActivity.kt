@@ -20,6 +20,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.login_team.R
+import com.example.login_team.common.UserPreferencesStore
 
 // "콘텐츠 선택" 다음 단계: "어떤 장르를 좋아하시나요?" 여러 개 선택 가능한 장르 칩 화면
 class GenreSelectionActivity : AppCompatActivity() {
@@ -224,6 +225,7 @@ class GenreSelectionActivity : AppCompatActivity() {
             background = GradientDrawable().apply { cornerRadius = sdp(12).toFloat() }
             setOnClickListener {
                 if (selectedGenres.isNotEmpty()) {
+                    UserPreferencesStore.saveGenres(this@GenreSelectionActivity, selectedGenres)
                     startActivity(Intent(this@GenreSelectionActivity, InterestedTitlesActivity::class.java))
                 }
             }

@@ -7,11 +7,13 @@ import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Typeface
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -30,14 +32,21 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.doOnAttach
+import androidx.lifecycle.lifecycleScope
+import coil.imageLoader
+import coil.load
+import coil.request.ImageRequest
+import coil.request.SuccessResult
 import com.example.login_team.R
 import com.example.login_team.common.NavBarHelper
 import com.example.login_team.home.ChatbotActivity
+import com.example.login_team.network.ApiClient
 import eightbitlab.com.blurview.BlurAlgorithm
 import eightbitlab.com.blurview.BlurView
 import eightbitlab.com.blurview.RenderEffectBlur
 import eightbitlab.com.blurview.RenderScriptBlur
 import kotlin.math.abs
+import kotlinx.coroutines.launch
 
 // 한 번에 한 칸씩만 넘어가는 스냅 캐러셀 (기본 HorizontalScrollView의 관성 스크롤을 끄고
 // 터치를 뗄 때 드래그 방향으로 정확히 한 아이템만 이동시킨다)
@@ -88,22 +97,23 @@ private class SnapHorizontalScrollView(context: Context) : HorizontalScrollView(
 
 class ExploreActivity : AppCompatActivity() {
 
-    private data class PosterItem(val posterRes: Int, val width: Int, val height: Int)
+    private data class PosterItem(val posterRes: Int, val width: Int, val height: Int, val posterUrl: String? = null)
 
-    private val heroPosterRes = R.drawable.archive_poster_05
-
-    private val heroRow = listOf(
+    // API 응답이 없거나 실패할 때 쓰는 더미 데이터
+    private val heroRowFallback = listOf(
         PosterItem(R.drawable.archive_poster_04, 232, 332),
-        PosterItem(heroPosterRes, 264, 378),
+        PosterItem(R.drawable.archive_poster_05, 264, 378),
         PosterItem(R.drawable.archive_poster_06, 232, 332)
     )
-
-    private val subRow = listOf(
-        R.drawable.archive_watching_01,
-        R.drawable.archive_watching_02,
-        R.drawable.archive_watching_03,
-        R.drawable.archive_watching_04
+    private val subRowFallback = listOf(
+        PosterItem(R.drawable.archive_watching_01, 102, 153),
+        PosterItem(R.drawable.archive_watching_02, 102, 153),
+        PosterItem(R.drawable.archive_watching_03, 102, 153),
+        PosterItem(R.drawable.archive_watching_04, 102, 153)
     )
+
+    private var heroRow: List<PosterItem> = heroRowFallback
+    private var subRow: List<PosterItem> = subRowFallback
 
     private lateinit var root: FrameLayout
     private lateinit var heroImageView: ImageView
@@ -113,7 +123,7 @@ class ExploreActivity : AppCompatActivity() {
     private var recommendMode = "나를 위한 추천"
     private var menuOverlay: Pair<View, View>? = null
     private val heroUpdateHandler = Handler(Looper.getMainLooper())
-    private var pendingHeroRes: Int? = null
+    private var pendingHeroItem: PosterItem? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -140,6 +150,40 @@ class ExploreActivity : AppCompatActivity() {
             insets
         }
         buildUI()
+        loadRecommendedContents()
+    }
+
+    private fun loadRecommendedContents() {
+        lifecycleScope.launch {
+            try {
+                // "색감 예쁜 드라마" / "서브병 유발"은 실제 필터가 없는 분위기성 제목이라
+                // 인기순 드라마 / 평점순 전체 콘텐츠로 임시 매핑했습니다.
+                val heroResponse = ApiClient.service.getContents(contentType = "DRAMA", sort = "popularity", size = 3)
+                val subResponse = ApiClient.service.getContents(sort = "rating", size = 4)
+                val heroContents = if (heroResponse.isSuccessful) heroResponse.body()?.contents.orEmpty() else emptyList()
+                val subContents = if (subResponse.isSuccessful) subResponse.body()?.contents.orEmpty() else emptyList()
+
+                if (heroContents.isNotEmpty()) {
+                    heroRow = heroContents.mapIndexed { idx, c ->
+                        val featured = idx == 1 || (heroContents.size == 1 && idx == 0)
+                        PosterItem(
+                            posterRes = 0,
+                            width = if (featured) 264 else 232,
+                            height = if (featured) 378 else 332,
+                            posterUrl = c.posterUrl
+                        )
+                    }
+                }
+                if (subContents.isNotEmpty()) {
+                    subRow = subContents.map { PosterItem(posterRes = 0, width = 102, height = 153, posterUrl = it.posterUrl) }
+                }
+                if ((heroContents.isNotEmpty() || subContents.isNotEmpty()) && ::root.isInitialized) {
+                    buildUI()
+                }
+            } catch (e: Exception) {
+                Log.e("ExploreActivity", "contents API error: ${e.message}", e)
+            }
+        }
     }
 
     private fun buildUI() {
@@ -148,6 +192,7 @@ class ExploreActivity : AppCompatActivity() {
 
         // 상단 블러 히어로 배경 (고정, 포커스된 포스터에 맞춰 교체됨)
         root.addView(heroBackground(), FrameLayout.LayoutParams(matchParent, sdp(515), Gravity.TOP))
+        updateHeroPoster(heroRow.getOrElse(1) { heroRow.first() })
 
         // 스크롤 콘텐츠
         val scroll = ScrollView(this).apply {
@@ -166,7 +211,7 @@ class ExploreActivity : AppCompatActivity() {
             ),
             lpVertical(matchParent, wrapContent)
         )
-        contentCol.addView(section("서브병 유발", 16, subRow.map { PosterItem(it, 102, 153) }), lpVertical(matchParent, wrapContent).apply {
+        contentCol.addView(section("서브병 유발", 16, subRow), lpVertical(matchParent, wrapContent).apply {
             topMargin = sdp(31)
         })
         scroll.addView(contentCol, ViewGroup.LayoutParams(matchParent, wrapContent))
@@ -234,17 +279,40 @@ class ExploreActivity : AppCompatActivity() {
     // 리소스별로 미리 블러 처리한 비트맵 캐시 — 실시간 블러 합성 중 원본이 잠깐 선명하게
     // 비치는 프레임이 생기지 않도록, 애초에 흐린 비트맵만 ImageView에 올린다.
     private val blurredBitmapCache = mutableMapOf<Int, Bitmap>()
+    private val blurredUrlCache = mutableMapOf<String, Bitmap>()
 
     private fun blurredBitmap(res: Int): Bitmap {
         blurredBitmapCache[res]?.let { return it }
         val src = BitmapFactory.decodeResource(resources, res)
+        // 로컬 리소스에서 직접 디코드한 비트맵이라 우리가 전적으로 소유함 -> 다운스케일 후 즉시 회수 가능
+        val blurred = downscaleAndBlur(src, recycleSrc = true)
+        blurredBitmapCache[res] = blurred
+        return blurred
+    }
+
+    private suspend fun blurredBitmapFromUrl(url: String): Bitmap? {
+        blurredUrlCache[url]?.let { return it }
+        return try {
+            val request = ImageRequest.Builder(this).data(url).allowHardware(false).build()
+            val result = imageLoader.execute(request)
+            // Coil 메모리 캐시가 소유한 비트맵이라 recycle 하면 안 됨
+            val src = ((result as? SuccessResult)?.drawable as? BitmapDrawable)?.bitmap ?: return null
+            val blurred = downscaleAndBlur(src, recycleSrc = false)
+            blurredUrlCache[url] = blurred
+            blurred
+        } catch (e: Exception) {
+            Log.e("ExploreActivity", "blur url error: ${e.message}", e)
+            null
+        }
+    }
+
+    private fun downscaleAndBlur(src: Bitmap, recycleSrc: Boolean): Bitmap {
         val targetWidth = 120
         val targetHeight = (src.height.toFloat() / src.width * targetWidth).toInt().coerceAtLeast(1)
         val down = Bitmap.createScaledBitmap(src, targetWidth, targetHeight, true)
-        if (down !== src) src.recycle()
+        if (recycleSrc && down !== src) src.recycle()
         val blurred = boxBlur(down, radius = 6, passes = 3)
         if (blurred !== down) down.recycle()
-        blurredBitmapCache[res] = blurred
         return blurred
     }
 
@@ -285,8 +353,6 @@ class ExploreActivity : AppCompatActivity() {
 
     private fun heroBackground(): View {
         heroImageView = ImageView(this).apply {
-            setImageBitmap(blurredBitmap(heroPosterRes))
-            tag = heroPosterRes
             scaleType = ImageView.ScaleType.CENTER_CROP
         }
         val tint = View(this).apply {
@@ -306,22 +372,35 @@ class ExploreActivity : AppCompatActivity() {
         }
     }
 
-    private fun scheduleHeroUpdate(res: Int) {
-        pendingHeroRes = res
+    private fun scheduleHeroUpdate(item: PosterItem) {
+        pendingHeroItem = item
         heroUpdateHandler.removeCallbacksAndMessages(null)
         heroUpdateHandler.postDelayed({
-            pendingHeroRes?.let { updateHeroPoster(it) }
+            pendingHeroItem?.let { updateHeroPoster(it) }
         }, 120)
     }
 
-    private fun updateHeroPoster(res: Int) {
-        if (!::heroImageView.isInitialized || heroImageView.tag == res) return
-        heroImageView.tag = res
+    private fun updateHeroPoster(item: PosterItem) {
+        if (!::heroImageView.isInitialized) return
+        val key: Any = item.posterUrl ?: item.posterRes
+        if (heroImageView.tag == key) return
+        heroImageView.tag = key
         heroImageView.animate().cancel()
         heroImageView.animate().alpha(0f).setDuration(150).withEndAction {
-            heroImageView.setImageBitmap(blurredBitmap(res))
-            heroImageView.animate().cancel()
-            heroImageView.animate().alpha(1f).setDuration(150).start()
+            if (item.posterUrl != null) {
+                lifecycleScope.launch {
+                    val bitmap = blurredBitmapFromUrl(item.posterUrl)
+                    if (bitmap != null && heroImageView.tag == key) {
+                        heroImageView.setImageBitmap(bitmap)
+                    }
+                    heroImageView.animate().cancel()
+                    heroImageView.animate().alpha(1f).setDuration(150).start()
+                }
+            } else {
+                heroImageView.setImageBitmap(blurredBitmap(item.posterRes))
+                heroImageView.animate().cancel()
+                heroImageView.animate().alpha(1f).setDuration(150).start()
+            }
         }.start()
     }
 
@@ -438,7 +517,7 @@ class ExploreActivity : AppCompatActivity() {
     private fun section(
         title: String, titleSp: Int, items: List<PosterItem>,
         centerTitle: Boolean = false, snap: Boolean = false, initialIndex: Int = 0,
-        onFocusChange: ((Int) -> Unit)? = null
+        onFocusChange: ((PosterItem) -> Unit)? = null
     ): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -462,7 +541,7 @@ class ExploreActivity : AppCompatActivity() {
         items: List<PosterItem>,
         snap: Boolean = false,
         initialIndex: Int = 0,
-        onFocusChange: ((Int) -> Unit)? = null
+        onFocusChange: ((PosterItem) -> Unit)? = null
     ): HorizontalScrollView {
         lateinit var row: LinearLayout
         val scrollView = if (snap) SnapHorizontalScrollView(this) else HorizontalScrollView(this)
@@ -475,12 +554,21 @@ class ExploreActivity : AppCompatActivity() {
             }
             items.forEachIndexed { idx, item ->
                 row.addView(ImageView(this@ExploreActivity).apply {
-                    setImageResource(item.posterRes)
+                    val radius = sdp(if (item.width >= 200) 18 else 12).toFloat()
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#303033"))
+                        cornerRadius = radius
+                    }
+                    if (item.posterUrl != null) {
+                        load(item.posterUrl) { crossfade(true); allowHardware(false) }
+                    } else {
+                        setImageResource(item.posterRes)
+                    }
                     scaleType = ImageView.ScaleType.CENTER_CROP
                     clipToOutline = true
                     outlineProvider = object : ViewOutlineProvider() {
                         override fun getOutline(view: View, outline: Outline) {
-                            outline.setRoundRect(0, 0, view.width, view.height, sdp(if (item.width >= 200) 18 else 12).toFloat())
+                            outline.setRoundRect(0, 0, view.width, view.height, radius)
                         }
                     }
                 }, LinearLayout.LayoutParams(sdp(item.width), sdp(item.height)).apply {
@@ -491,7 +579,7 @@ class ExploreActivity : AppCompatActivity() {
         }
 
         if (scrollView is SnapHorizontalScrollView) {
-            scrollView.onIndexChanged = { idx -> onFocusChange?.invoke(items[idx].posterRes) }
+            scrollView.onIndexChanged = { idx -> onFocusChange?.invoke(items[idx]) }
             row.post {
                 scrollView.centers = (0 until row.childCount).map { i ->
                     val child = row.getChildAt(i)
@@ -516,7 +604,7 @@ class ExploreActivity : AppCompatActivity() {
                 }
                 if (closestIdx != lastIndex) {
                     lastIndex = closestIdx
-                    onFocusChange(items[closestIdx].posterRes)
+                    onFocusChange(items[closestIdx])
                 }
             }
         }

@@ -1,5 +1,6 @@
 package com.example.login_team.home
 
+import android.animation.ValueAnimator
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -30,8 +31,12 @@ class ChatbotActivity : AppCompatActivity() {
 
     private lateinit var root: FrameLayout
     private lateinit var inputField: EditText
+    private lateinit var inputRowView: LinearLayout
+    private var resultScroll: ScrollView? = null
+    private var introScroll: ScrollView? = null
     private var statusBarInset = 0
     private var navigationBarInset = 0
+    private var imeInset = 0
 
     // 보낸 질문이 있으면 대화 결과 화면, 없으면 첫 화면(인사말 + 추천 질문)
     private var selectedQuery: String? = null
@@ -59,10 +64,18 @@ class ChatbotActivity : AppCompatActivity() {
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            if (statusBarInset != bars.top || navigationBarInset != bars.bottom) {
-                statusBarInset = bars.top
-                navigationBarInset = bars.bottom
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            val barsChanged = statusBarInset != bars.top || navigationBarInset != bars.bottom
+            val imeChanged = imeInset != ime.bottom
+            statusBarInset = bars.top
+            navigationBarInset = bars.bottom
+            imeInset = ime.bottom
+            if (barsChanged) {
+                // 상태바/네비게이션바 변화는 드물고(회전 등) 전체 레이아웃에 영향을 주므로 다시 그린다
                 buildUI()
+            } else if (imeChanged) {
+                // 키보드는 여백만 조정 — 뷰를 새로 만들면 EditText가 포커스를 잃어 키보드가 바로 닫혀버린다
+                applyKeyboardInset(animate = true)
             }
             insets
         }
@@ -71,6 +84,10 @@ class ChatbotActivity : AppCompatActivity() {
 
     private fun buildUI() {
         root.removeAllViews()
+        resultScroll = null
+        introScroll = null
+
+        val inputRowBottomMargin = sdp(20)
 
         // 뒤 배경과 이어지는 느낌을 주는 장식용 그라디언트 블롭 (홈 배경과 동일한 그래픽)
         root.addView(gradientBlob(), FrameLayout.LayoutParams(sdp(594), sdp(546)).apply {
@@ -90,22 +107,89 @@ class ChatbotActivity : AppCompatActivity() {
 
         val query = selectedQuery
         if (query == null) {
-            root.addView(introContent(), FrameLayout.LayoutParams(matchParent, wrapContent, Gravity.CENTER))
+            // 키보드가 올라오면 살짝 위로 올라와서 겹치지 않게 (applyKeyboardInset에서 조정)
+            introScroll = introContent().also {
+                root.addView(it, FrameLayout.LayoutParams(matchParent, matchParent))
+            }
         } else {
+            // 채팅 내용이 길어지면 입력창 위에서 스크롤되도록 ScrollView로 구성
             root.addView(resultContent(query), FrameLayout.LayoutParams(matchParent, matchParent).apply {
                 topMargin = statusBarInset + sdp(66)
             })
         }
 
-        root.addView(inputRow(), FrameLayout.LayoutParams(matchParent, wrapContent, Gravity.BOTTOM).apply {
+        inputRowView = inputRow()
+        root.addView(inputRowView, FrameLayout.LayoutParams(matchParent, wrapContent, Gravity.BOTTOM).apply {
             leftMargin = sdp(24)
             rightMargin = sdp(24)
-            bottomMargin = navigationBarInset + sdp(20)
+            bottomMargin = navigationBarInset + inputRowBottomMargin
         })
+
+        // 입력창/채팅 영역 여백을 현재 키보드 상태에 맞춰 바로 적용 (애니메이션 없이)
+        applyKeyboardInset(animate = false)
+    }
+
+    // 키보드가 뜨거나 닫힐 때 기존 뷰는 새로 만들지 않고 여백만 조정한다 (EditText 포커스 유지)
+    private fun applyKeyboardInset(animate: Boolean) {
+        val bottomInset = maxOf(navigationBarInset, imeInset)
+        val inputRowMargin = bottomInset + sdp(20)
+        val reservedSpace = sdp(20) * 2 + sdp(48)
+
+        if (animate) {
+            animateBottomMargin(inputRowView, inputRowMargin)
+        } else {
+            setBottomMargin(inputRowView, inputRowMargin)
+        }
+
+        resultScroll?.let { sv ->
+            sv.setPadding(sv.paddingLeft, sv.paddingTop, sv.paddingRight, bottomInset + reservedSpace)
+            sv.post { sv.fullScroll(View.FOCUS_DOWN) }
+        }
+
+        // 인사말/추천 질문은 전체를 키보드 높이만큼 다 밀어 올리지 않고, 입력창 위 남은 공간 안에서만
+        // 다시 중앙 정렬되도록 bottomMargin을 키운다 — 이전보다 조금만 덜 올라오게 키보드 몫을 줄였다.
+        introScroll?.let { sv ->
+            val imeLift = (imeInset - navigationBarInset).coerceAtLeast(0)
+            val margin = navigationBarInset + reservedSpace + imeLift * 3 / 5
+            if (animate) animateBottomMargin(sv, margin) else setBottomMargin(sv, margin)
+        }
+    }
+
+    private fun setBottomMargin(view: View, margin: Int) {
+        (view.layoutParams as? FrameLayout.LayoutParams)?.let {
+            it.bottomMargin = margin
+            view.layoutParams = it
+        }
+    }
+
+    private fun animateBottomMargin(view: View, targetMargin: Int) {
+        val params = view.layoutParams as? FrameLayout.LayoutParams ?: return
+        if (params.bottomMargin == targetMargin) return
+        ValueAnimator.ofInt(params.bottomMargin, targetMargin).apply {
+            duration = 200
+            addUpdateListener { anim ->
+                params.bottomMargin = anim.animatedValue as Int
+                view.layoutParams = params
+            }
+            start()
+        }
     }
 
     // ─── 첫 화면: 인사말 + 추천 질문 ───
-    private fun introContent(): LinearLayout {
+    // ScrollView + fillViewport로 감싸서, 키보드가 뜨면 bottomMargin이 커져 그 안에서
+    // 살짝 위로 다시 중앙 정렬되고(겹치지 않음), 그래도 가려지면 직접 스크롤해서 볼 수 있다.
+    private fun introContent(): ScrollView {
+        return ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            isFillViewport = true
+
+            val center = FrameLayout(this@ChatbotActivity)
+            center.addView(introBody(), FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.CENTER))
+            addView(center, ViewGroup.LayoutParams(matchParent, matchParent))
+        }
+    }
+
+    private fun introBody(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
@@ -113,7 +197,7 @@ class ChatbotActivity : AppCompatActivity() {
             addView(TextView(this@ChatbotActivity).apply {
                 text = "안녕하세요. 00님!\n어떤 콘텐츠를\n추천해드릴까요?"
                 setTextColor(Color.parseColor("#FEFEFE"))
-                textSize = ssp(32)
+                textSize = ssp(24)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 includeFontPadding = false
                 gravity = Gravity.CENTER_HORIZONTAL
@@ -121,7 +205,7 @@ class ChatbotActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(wrapContent, wrapContent))
 
             addView(suggestionColumn(), LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
-                topMargin = sdp(40)
+                topMargin = sdp(24)
             })
         }
     }
@@ -132,7 +216,7 @@ class ChatbotActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_HORIZONTAL
             suggestions.forEachIndexed { index, label ->
                 addView(suggestionChip(label), LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
-                    if (index > 0) topMargin = sdp(16)
+                    if (index > 0) topMargin = sdp(10)
                 })
             }
         }
@@ -142,14 +226,14 @@ class ChatbotActivity : AppCompatActivity() {
         return TextView(this).apply {
             text = label
             setTextColor(Color.parseColor("#FEFEFE"))
-            textSize = ssp(16)
+            textSize = ssp(14)
             typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             includeFontPadding = false
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#3B3B3E"))
                 cornerRadius = sdp(12).toFloat()
             }
-            setPadding(sdp(16), sdp(12), sdp(16), sdp(12))
+            setPadding(sdp(16), sdp(10), sdp(16), sdp(10))
             isClickable = true
             isFocusable = true
             setOnClickListener { sendQuery(label) }
@@ -161,7 +245,7 @@ class ChatbotActivity : AppCompatActivity() {
         return ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             clipToPadding = false
-            setPadding(sdp(24), sdp(26), sdp(24), 0)
+            setPadding(sdp(24), sdp(26), sdp(24), sdp(48))
 
             val col = LinearLayout(this@ChatbotActivity).apply {
                 orientation = LinearLayout.VERTICAL
@@ -186,6 +270,9 @@ class ChatbotActivity : AppCompatActivity() {
             })
 
             addView(col, ViewGroup.LayoutParams(matchParent, wrapContent))
+
+            resultScroll = this
+            post { fullScroll(View.FOCUS_DOWN) }
         }
     }
 

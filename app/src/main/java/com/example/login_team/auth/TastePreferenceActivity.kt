@@ -20,6 +20,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.login_team.R
+import com.example.login_team.common.UserPreferencesStore
 
 // "관심 작품" 다음 단계: "어떤 분위기를 좋아하시나요?" 여러 개 선택 가능한 취향 칩 화면
 class TastePreferenceActivity : AppCompatActivity() {
@@ -219,6 +220,7 @@ class TastePreferenceActivity : AppCompatActivity() {
             background = GradientDrawable().apply { cornerRadius = sdp(12).toFloat() }
             setOnClickListener {
                 if (selectedTastes.isNotEmpty()) {
+                    UserPreferencesStore.saveTastes(this@TastePreferenceActivity, selectedTastes)
                     startActivity(Intent(this@TastePreferenceActivity, OttSelectionActivity::class.java))
                 }
             }
