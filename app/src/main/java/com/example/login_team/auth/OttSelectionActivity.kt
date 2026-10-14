@@ -48,9 +48,14 @@ class OttSelectionActivity : AppCompatActivity() {
     private val cellViews = mutableMapOf<Int, FrameLayout>()
 
     private lateinit var completeButton: TextView
+    private val isEditMode: Boolean by lazy { intent.getBooleanExtra(EXTRA_EDIT_MODE, false) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (isEditMode) {
+            val saved = UserPreferencesStore.getOtt(this).toSet()
+            services.forEachIndexed { index, (_, label) -> if (label in saved) selectedIndices.add(index) }
+        }
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -241,7 +246,7 @@ class OttSelectionActivity : AppCompatActivity() {
     // ─── 회원가입 완료하기 버튼 ───
     private fun completeButtonView(): TextView {
         completeButton = TextView(this).apply {
-            text = "회원가입 완료하기"
+            text = if (isEditMode) "저장" else "회원가입 완료하기"
             textSize = ssp(18)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             includeFontPadding = false
@@ -250,7 +255,12 @@ class OttSelectionActivity : AppCompatActivity() {
             background = GradientDrawable().apply { cornerRadius = sdp(12).toFloat() }
             setOnClickListener {
                 if (selectedIndices.isNotEmpty()) {
-                    completeSignUp()
+                    if (isEditMode) {
+                        UserPreferencesStore.saveOtt(this@OttSelectionActivity, selectedIndices.map { services[it].second })
+                        finish()
+                    } else {
+                        completeSignUp()
+                    }
                 }
             }
         }
@@ -292,4 +302,8 @@ class OttSelectionActivity : AppCompatActivity() {
 
     private val matchParent = ViewGroup.LayoutParams.MATCH_PARENT
     private val wrapContent = ViewGroup.LayoutParams.WRAP_CONTENT
+
+    companion object {
+        const val EXTRA_EDIT_MODE = "edit_mode"
+    }
 }

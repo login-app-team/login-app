@@ -12,6 +12,7 @@ object UserPreferencesStore {
     private const val KEY_NAME = "name"
     private const val KEY_GENDER = "gender"
     private const val KEY_BIRTH_YEAR = "birth_year"
+    private const val KEY_TOUR_COMPLETED = "tour_completed"
 
     fun saveGenres(context: Context, genres: Collection<String>) = save(context, KEY_GENRES, genres)
     fun saveTastes(context: Context, tastes: Collection<String>) = save(context, KEY_TASTES, tastes)
@@ -28,6 +29,13 @@ object UserPreferencesStore {
     fun getName(context: Context, default: String): String = getValue(context, KEY_NAME, default)
     fun getGender(context: Context, default: String): String = getValue(context, KEY_GENDER, default)
     fun getBirthYear(context: Context, default: String): String = getValue(context, KEY_BIRTH_YEAR, default)
+
+    fun hasCompletedTour(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_TOUR_COMPLETED, false)
+
+    fun setTourCompleted(context: Context) {
+        prefs(context).edit().putBoolean(KEY_TOUR_COMPLETED, true).apply()
+    }
 
     private fun putValue(context: Context, key: String, value: String) {
         prefs(context).edit().putString(key, value).apply()
