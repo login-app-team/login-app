@@ -1,5 +1,7 @@
 package com.example.login_team.explore
 
+import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -11,6 +13,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
@@ -29,10 +32,59 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.doOnAttach
 import com.example.login_team.R
 import com.example.login_team.common.NavBarHelper
+import com.example.login_team.home.ChatbotActivity
 import eightbitlab.com.blurview.BlurAlgorithm
 import eightbitlab.com.blurview.BlurView
 import eightbitlab.com.blurview.RenderEffectBlur
 import eightbitlab.com.blurview.RenderScriptBlur
+import kotlin.math.abs
+
+// 한 번에 한 칸씩만 넘어가는 스냅 캐러셀 (기본 HorizontalScrollView의 관성 스크롤을 끄고
+// 터치를 뗄 때 드래그 방향으로 정확히 한 아이템만 이동시킨다)
+private class SnapHorizontalScrollView(context: Context) : HorizontalScrollView(context) {
+    var centers: List<Int> = emptyList()
+    var onIndexChanged: ((Int) -> Unit)? = null
+    var currentIndex = 0
+        private set
+    private var downX = 0f
+    private var dragged = false
+
+    override fun fling(velocityX: Int) {
+        // 기본 관성 스크롤 비활성화: 스냅은 onTouchEvent의 ACTION_UP에서만 결정한다
+    }
+
+    override fun onTouchEvent(ev: MotionEvent): Boolean {
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = ev.x
+                dragged = false
+            }
+            MotionEvent.ACTION_MOVE -> if (abs(ev.x - downX) > 10) dragged = true
+        }
+        val result = super.onTouchEvent(ev)
+        if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+            var target = currentIndex
+            if (dragged) {
+                val dx = ev.x - downX
+                if (dx < -20 && currentIndex < centers.size - 1) target = currentIndex + 1
+                else if (dx > 20 && currentIndex > 0) target = currentIndex - 1
+            }
+            snapTo(target)
+        }
+        return result
+    }
+
+    fun snapTo(index: Int, animate: Boolean = true) {
+        if (centers.isEmpty()) return
+        val clamped = index.coerceIn(0, centers.size - 1)
+        val changed = clamped != currentIndex
+        currentIndex = clamped
+        val maxScroll = ((getChildAt(0)?.width ?: 0) - width).coerceAtLeast(0)
+        val target = (centers[clamped] - width / 2).coerceIn(0, maxScroll)
+        if (animate) smoothScrollTo(target, 0) else scrollTo(target, 0)
+        if (changed || !animate) onIndexChanged?.invoke(clamped)
+    }
+}
 
 class ExploreActivity : AppCompatActivity() {
 
@@ -107,7 +159,11 @@ class ExploreActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
         }
         contentCol.addView(
-            section("효림님이 좋아할 색감 예쁜 드라마", 18, heroRow, onFocusChange = ::scheduleHeroUpdate),
+            section(
+                "효림님이 좋아할 색감 예쁜 드라마", 18, heroRow,
+                centerTitle = true, snap = true, initialIndex = 1,
+                onFocusChange = ::scheduleHeroUpdate
+            ),
             lpVertical(matchParent, wrapContent)
         )
         contentCol.addView(section("서브병 유발", 16, subRow.map { PosterItem(it, 102, 153) }), lpVertical(matchParent, wrapContent).apply {
@@ -133,6 +189,29 @@ class ExploreActivity : AppCompatActivity() {
         }
 
         NavBarHelper.attach(root, 3, navigationBarInset)
+
+        // 플로팅 챗봇 버튼: 홈 화면과 동일한 위치/동작
+        root.addView(chatbotFab(), FrameLayout.LayoutParams(sdp(80), sdp(80), Gravity.BOTTOM or Gravity.END).apply {
+            rightMargin = sdp(16)
+            bottomMargin = navigationBarInset + sdp(104)
+        })
+    }
+
+    private fun chatbotFab(): View {
+        return FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#58585D"))
+            }
+            isClickable = true
+            isFocusable = true
+            addView(ImageView(this@ExploreActivity).apply {
+                setImageResource(R.drawable.home_fab_mascot)
+            }, FrameLayout.LayoutParams(sdp(70), sdp(71), Gravity.CENTER))
+            setOnClickListener {
+                startActivity(Intent(this@ExploreActivity, ChatbotActivity::class.java))
+            }
+        }
     }
 
     private fun headerBlurOverlay(): BlurView {
@@ -356,7 +435,11 @@ class ExploreActivity : AppCompatActivity() {
         dismissRecommendMenu()
     }
 
-    private fun section(title: String, titleSp: Int, items: List<PosterItem>, onFocusChange: ((Int) -> Unit)? = null): LinearLayout {
+    private fun section(
+        title: String, titleSp: Int, items: List<PosterItem>,
+        centerTitle: Boolean = false, snap: Boolean = false, initialIndex: Int = 0,
+        onFocusChange: ((Int) -> Unit)? = null
+    ): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(sdp(16), 0, sdp(16), 0)
@@ -366,14 +449,24 @@ class ExploreActivity : AppCompatActivity() {
                 textSize = ssp(titleSp)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 includeFontPadding = false
+                if (centerTitle) gravity = Gravity.CENTER_HORIZONTAL
             }, lpVertical(matchParent, wrapContent))
-            addView(posterRow(items, onFocusChange), lpVertical(matchParent, wrapContent).apply { topMargin = sdp(16) })
+            addView(
+                posterRow(items, snap = snap, initialIndex = initialIndex, onFocusChange = onFocusChange),
+                lpVertical(matchParent, wrapContent).apply { topMargin = sdp(16) }
+            )
         }
     }
 
-    private fun posterRow(items: List<PosterItem>, onFocusChange: ((Int) -> Unit)? = null): HorizontalScrollView {
+    private fun posterRow(
+        items: List<PosterItem>,
+        snap: Boolean = false,
+        initialIndex: Int = 0,
+        onFocusChange: ((Int) -> Unit)? = null
+    ): HorizontalScrollView {
         lateinit var row: LinearLayout
-        val scrollView = HorizontalScrollView(this).apply {
+        val scrollView = if (snap) SnapHorizontalScrollView(this) else HorizontalScrollView(this)
+        scrollView.apply {
             isHorizontalScrollBarEnabled = false
             clipToPadding = false
             row = LinearLayout(this@ExploreActivity).apply {
@@ -397,7 +490,16 @@ class ExploreActivity : AppCompatActivity() {
             addView(row, ViewGroup.LayoutParams(wrapContent, wrapContent))
         }
 
-        if (onFocusChange != null) {
+        if (scrollView is SnapHorizontalScrollView) {
+            scrollView.onIndexChanged = { idx -> onFocusChange?.invoke(items[idx].posterRes) }
+            row.post {
+                scrollView.centers = (0 until row.childCount).map { i ->
+                    val child = row.getChildAt(i)
+                    child.left + child.width / 2
+                }
+                scrollView.snapTo(initialIndex, animate = false)
+            }
+        } else if (onFocusChange != null) {
             var lastIndex = -1
             scrollView.setOnScrollChangeListener { v, scrollX, _, _, _ ->
                 val center = scrollX + v.width / 2
@@ -406,7 +508,7 @@ class ExploreActivity : AppCompatActivity() {
                 for (i in 0 until row.childCount) {
                     val child = row.getChildAt(i)
                     val childCenter = child.left + child.width / 2
-                    val dist = kotlin.math.abs(childCenter - center)
+                    val dist = abs(childCenter - center)
                     if (dist < closestDist) {
                         closestDist = dist
                         closestIdx = i

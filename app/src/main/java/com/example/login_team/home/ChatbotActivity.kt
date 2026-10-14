@@ -2,11 +2,8 @@ package com.example.login_team.home
 
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Outline
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RadialGradient
-import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -15,12 +12,12 @@ import android.text.InputType
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.ViewOutlineProvider
 import android.view.Window
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -33,12 +30,16 @@ class ChatbotActivity : AppCompatActivity() {
 
     private lateinit var root: FrameLayout
     private lateinit var inputField: EditText
+    private var statusBarInset = 0
     private var navigationBarInset = 0
 
+    // 보낸 질문이 있으면 대화 결과 화면, 없으면 첫 화면(인사말 + 추천 질문)
+    private var selectedQuery: String? = null
+
     private val suggestions = listOf(
-        "우울할 때 볼 영화 추천해줘",
-        "주말에 가볍게 볼 드라마 추천해줘",
-        "반전 있는 영화 추천해줘"
+        "😢 우울할 때 볼 영화 추천해줘",
+        "🍚 주말에 가볍게 볼 드라마 추천해줘",
+        "😲 반전 있는 영화 추천해줘"
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -53,12 +54,13 @@ class ChatbotActivity : AppCompatActivity() {
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
 
-        root = FrameLayout(this)
+        root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#212121")) }
         setContentView(root)
 
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            if (navigationBarInset != bars.bottom) {
+            if (statusBarInset != bars.top || navigationBarInset != bars.bottom) {
+                statusBarInset = bars.top
                 navigationBarInset = bars.bottom
                 buildUI()
             }
@@ -70,82 +72,158 @@ class ChatbotActivity : AppCompatActivity() {
     private fun buildUI() {
         root.removeAllViews()
 
-        root.addView(View(this).apply {
-            setBackgroundColor(Color.argb(125, 0, 0, 0)) // rgba(0,0,0,0.49)
-            isClickable = true
-            setOnClickListener { finish() }
-        }, FrameLayout.LayoutParams(matchParent, matchParent))
+        // 뒤 배경과 이어지는 느낌을 주는 장식용 그라디언트 블롭 (홈 배경과 동일한 그래픽)
+        root.addView(gradientBlob(), FrameLayout.LayoutParams(sdp(594), sdp(546)).apply {
+            topMargin = -sdp(107)
+            leftMargin = sdp(156) - sdp(297)
+        })
 
-        root.addView(sheet(), FrameLayout.LayoutParams(matchParent, sdp(640) + navigationBarInset, Gravity.BOTTOM))
+        root.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_back)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { finish() }
+        }, FrameLayout.LayoutParams(sdp(24), sdp(24)).apply {
+            leftMargin = sdp(16)
+            topMargin = statusBarInset + sdp(16)
+        })
+
+        val query = selectedQuery
+        if (query == null) {
+            root.addView(introContent(), FrameLayout.LayoutParams(matchParent, wrapContent, Gravity.CENTER))
+        } else {
+            root.addView(resultContent(query), FrameLayout.LayoutParams(matchParent, matchParent).apply {
+                topMargin = statusBarInset + sdp(66)
+            })
+        }
+
+        root.addView(inputRow(), FrameLayout.LayoutParams(matchParent, wrapContent, Gravity.BOTTOM).apply {
+            leftMargin = sdp(24)
+            rightMargin = sdp(24)
+            bottomMargin = navigationBarInset + sdp(20)
+        })
     }
 
-    private fun sheet(): FrameLayout {
-        return FrameLayout(this).apply {
-            isClickable = true
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#212121"))
-                cornerRadii = floatArrayOf(
-                    sdp(16).toFloat(), sdp(16).toFloat(),
-                    sdp(16).toFloat(), sdp(16).toFloat(),
-                    0f, 0f,
-                    0f, 0f
-                )
-            }
-            clipToOutline = true
-            outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) {
-                    val r = sdp(16).toFloat()
-                    val path = Path().apply {
-                        addRoundRect(
-                            RectF(0f, 0f, view.width.toFloat(), view.height.toFloat()),
-                            floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f),
-                            Path.Direction.CW
-                        )
-                    }
-                    outline.setConvexPath(path)
-                }
-            }
-
-            // 뒤 화면과 이어지는 느낌을 주는 장식용 그라디언트 블롭 (홈 배경과 동일한 그래픽)
-            addView(sheetGradientBlob(), FrameLayout.LayoutParams(sdp(594), sdp(546)).apply {
-                topMargin = -sdp(98)
-                leftMargin = -sdp(141)
-            })
-
-            addView(View(this@ChatbotActivity).apply {
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#878789"))
-                    cornerRadius = sdp(999).toFloat()
-                }
-            }, FrameLayout.LayoutParams(sdp(40), sdp(2), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
-                topMargin = sdp(12)
-            })
+    // ─── 첫 화면: 인사말 + 추천 질문 ───
+    private fun introContent(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
 
             addView(TextView(this@ChatbotActivity).apply {
-                text = "안녕하세요. 00님!\n무엇을 도와드릴까요?"
+                text = "안녕하세요. 00님!\n어떤 콘텐츠를\n추천해드릴까요?"
                 setTextColor(Color.parseColor("#FEFEFE"))
-                textSize = ssp(24)
-                typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
+                textSize = ssp(32)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 includeFontPadding = false
-            }, FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.TOP or Gravity.START).apply {
-                topMargin = sdp(46)
-                leftMargin = sdp(24)
-            })
+                gravity = Gravity.CENTER_HORIZONTAL
+                textAlignment = View.TEXT_ALIGNMENT_CENTER
+            }, LinearLayout.LayoutParams(wrapContent, wrapContent))
 
-            addView(suggestionColumn(), FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.TOP or Gravity.START).apply {
-                topMargin = sdp(132)
-                leftMargin = sdp(24)
-            })
-
-            addView(inputRow(), FrameLayout.LayoutParams(matchParent, wrapContent, Gravity.BOTTOM).apply {
-                leftMargin = sdp(24)
-                rightMargin = sdp(24)
-                bottomMargin = sdp(20) + navigationBarInset
+            addView(suggestionColumn(), LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
+                topMargin = sdp(40)
             })
         }
     }
 
-    private fun sheetGradientBlob(): View {
+    private fun suggestionColumn(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            suggestions.forEachIndexed { index, label ->
+                addView(suggestionChip(label), LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
+                    if (index > 0) topMargin = sdp(16)
+                })
+            }
+        }
+    }
+
+    private fun suggestionChip(label: String): TextView {
+        return TextView(this).apply {
+            text = label
+            setTextColor(Color.parseColor("#FEFEFE"))
+            textSize = ssp(16)
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            includeFontPadding = false
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#3B3B3E"))
+                cornerRadius = sdp(12).toFloat()
+            }
+            setPadding(sdp(16), sdp(12), sdp(16), sdp(12))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { sendQuery(label) }
+        }
+    }
+
+    // ─── 대화 결과 화면: 내 질문 + (더미) 추천 응답 ───
+    private fun resultContent(query: String): ScrollView {
+        return ScrollView(this).apply {
+            isVerticalScrollBarEnabled = false
+            clipToPadding = false
+            setPadding(sdp(24), sdp(26), sdp(24), 0)
+
+            val col = LinearLayout(this@ChatbotActivity).apply {
+                orientation = LinearLayout.VERTICAL
+            }
+
+            col.addView(TextView(this@ChatbotActivity).apply {
+                text = query
+                setTextColor(Color.parseColor("#212121"))
+                textSize = ssp(16)
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                includeFontPadding = false
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#DAFF9E"))
+                    cornerRadius = sdp(12).toFloat()
+                }
+                setPadding(sdp(16), sdp(12), sdp(16), sdp(12))
+            }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { gravity = Gravity.END })
+
+            // TODO: 실제 추천 API 연결 전까지는 더미 응답으로 고정
+            col.addView(recommendationCard(), LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
+                topMargin = sdp(75)
+            })
+
+            addView(col, ViewGroup.LayoutParams(matchParent, wrapContent))
+        }
+    }
+
+    private fun recommendationCard(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+
+            addView(ImageView(this@ChatbotActivity).apply {
+                setImageResource(R.drawable.archive_poster_01)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                background = GradientDrawable().apply { cornerRadius = sdp(8).toFloat() }
+                clipToOutline = true
+                outlineProvider = object : android.view.ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: android.graphics.Outline) {
+                        outline.setRoundRect(0, 0, view.width, view.height, sdp(8).toFloat())
+                    }
+                }
+            }, LinearLayout.LayoutParams(sdp(102), sdp(153)))
+
+            addView(TextView(this@ChatbotActivity).apply {
+                text = "드라마, 코미디 영화\n\"포레스트 검프\" 추천드립니다."
+                setTextColor(Color.parseColor("#FEFEFE"))
+                textSize = ssp(16)
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                includeFontPadding = false
+            }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { topMargin = sdp(20) })
+        }
+    }
+
+    private fun sendQuery(text: String) {
+        if (text.isBlank()) return
+        selectedQuery = text
+        inputField.setText("")
+        buildUI()
+    }
+
+    // ─── 배경 그라디언트 blob ───
+    private fun gradientBlob(): View {
         return object : View(this@ChatbotActivity) {
             private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
             private val colorCenter = Color.argb(32, 0xDA, 0xFF, 0x9E)
@@ -171,43 +249,6 @@ class ChatbotActivity : AppCompatActivity() {
                 canvas.drawCircle(396.5f * s, 348.5f * s, 197.5f * s, paint)
             }
         }.apply { setWillNotDraw(false) }
-    }
-
-    private fun suggestionColumn(): LinearLayout {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            suggestions.forEachIndexed { index, label ->
-                addView(suggestionChip(label), LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
-                    if (index > 0) topMargin = sdp(16)
-                })
-            }
-        }
-    }
-
-    private fun suggestionChip(label: String): TextView {
-        return TextView(this).apply {
-            text = label
-            setTextColor(Color.parseColor("#FEFEFE"))
-            textSize = ssp(16)
-            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-            includeFontPadding = false
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#58585D"))
-                cornerRadii = floatArrayOf(
-                    0f, 0f,
-                    sdp(20).toFloat(), sdp(20).toFloat(),
-                    sdp(20).toFloat(), sdp(20).toFloat(),
-                    sdp(20).toFloat(), sdp(20).toFloat()
-                )
-            }
-            setPadding(sdp(16), sdp(10), sdp(16), sdp(10))
-            isClickable = true
-            isFocusable = true
-            setOnClickListener {
-                inputField.setText(label)
-                inputField.setSelection(label.length)
-            }
-        }
     }
 
     private fun inputRow(): LinearLayout {
@@ -241,7 +282,7 @@ class ChatbotActivity : AppCompatActivity() {
                 scaleType = ImageView.ScaleType.CENTER
                 isClickable = true
                 isFocusable = true
-                setOnClickListener { inputField.text.clear() }
+                setOnClickListener { sendQuery(inputField.text.toString()) }
             }, LinearLayout.LayoutParams(sdp(48), sdp(48)).apply {
                 leftMargin = sdp(12)
             })

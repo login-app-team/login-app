@@ -58,8 +58,7 @@ class SignUpActivity : AppCompatActivity() {
     private lateinit var verifyCodeButton: TextView
     private lateinit var password1Input: EditText
     private lateinit var password2Input: EditText
-    private lateinit var femalePill: LinearLayout
-    private lateinit var malePill: LinearLayout
+    private lateinit var genderText: TextView
     private lateinit var yearText: TextView
     private lateinit var nextButton: TextView
 
@@ -374,28 +373,10 @@ class SignUpActivity : AppCompatActivity() {
     }
 
     // ─── 성별 ───
-    private fun genderPill(label: String, iconTint: String): LinearLayout {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#3B3B3E"))
-                cornerRadius = sdp(12).toFloat()
-            }
-            isClickable = true
-            isFocusable = true
-            addView(ImageView(this@SignUpActivity).apply {
-                setImageResource(R.drawable.ic_person)
-                setColorFilter(Color.parseColor(iconTint))
-            }, LinearLayout.LayoutParams(sdp(20), sdp(22)))
-            addView(TextView(this@SignUpActivity).apply {
-                text = label
-                setTextColor(Color.parseColor("#CFCFD0"))
-                textSize = ssp(16)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                includeFontPadding = false
-            }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { leftMargin = sdp(4) })
-        }
+    private fun genderLabel(code: String?): String? = when (code) {
+        "F" -> "여성"
+        "M" -> "남성"
+        else -> null
     }
 
     private fun appendGenderSection() {
@@ -403,34 +384,42 @@ class SignUpActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             addView(fieldLabel("성별"), lp(matchParent, wrapContent))
 
-            femalePill = genderPill("여성", "#FF7C73")
-            malePill = genderPill("남성", "#7EC8E3")
-            femalePill.setOnClickListener { selectedGender = "F"; updateGenderSelection() }
-            malePill.setOnClickListener { selectedGender = "M"; updateGenderSelection() }
-
-            val row = LinearLayout(this@SignUpActivity).apply { orientation = LinearLayout.HORIZONTAL }
-            row.addView(femalePill, LinearLayout.LayoutParams(sdp(81), sdp(37)))
-            row.addView(malePill, LinearLayout.LayoutParams(sdp(81), sdp(37)).apply { leftMargin = sdp(8) })
-            addView(row, lp(wrapContent, wrapContent).apply { topMargin = sdp(12) })
-
-            updateGenderSelection(advance = false)
+            genderText = TextView(this@SignUpActivity).apply {
+                text = genderLabel(selectedGender) ?: "성별을 선택해 주세요"
+                setTextColor(Color.parseColor(if (selectedGender != null) "#E7E7E7" else "#B7B7B8"))
+                textSize = ssp(14)
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                includeFontPadding = false
+            }
+            addView(LinearLayout(this@SignUpActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                background = boxBackground()
+                setPadding(sdp(14), sdp(16), sdp(14), sdp(16))
+                isClickable = true
+                isFocusable = true
+                addView(genderText, LinearLayout.LayoutParams(0, wrapContent, 1f))
+                addView(ImageView(this@SignUpActivity).apply {
+                    setImageResource(R.drawable.ic_arrow_forward)
+                    setColorFilter(Color.parseColor("#CFCFD0"))
+                }, LinearLayout.LayoutParams(sdp(18), sdp(18)))
+                setOnClickListener { showGenderPicker() }
+            }, lp(matchParent, wrapContent).apply { topMargin = sdp(12) })
         }
         contentCol.addView(section, lp(matchParent, wrapContent).apply { topMargin = sdp(24) })
     }
 
-    private fun updateGenderSelection(advance: Boolean = true) {
-        fun style(pill: LinearLayout, selected: Boolean) {
-            (pill.background as GradientDrawable).apply {
-                if (selected) setStroke(sdp(2), Color.parseColor("#DAFF9E")) else setStroke(0, Color.TRANSPARENT)
+    private fun showGenderPicker() {
+        showListPicker(listOf("여성", "남성")) { picked ->
+            selectedGender = if (picked == "여성") "F" else "M"
+            genderText.text = picked
+            genderText.setTextColor(Color.parseColor("#E7E7E7"))
+            if (revealStep == 5) {
+                revealStep = 6
+                appendYearSection()
+            } else {
+                refreshNextButtonState()
             }
-        }
-        style(femalePill, selectedGender == "F")
-        style(malePill, selectedGender == "M")
-        if (advance && revealStep == 5 && selectedGender != null) {
-            revealStep = 6
-            appendYearSection()
-        } else {
-            refreshNextButtonState()
         }
     }
 
@@ -540,7 +529,9 @@ class SignUpActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
             background = GradientDrawable().apply { cornerRadius = sdp(12).toFloat() }
             setOnClickListener {
-                // 다음 화면 연결은 추후 작업
+                if (isFormValid()) {
+                    startActivity(Intent(this@SignUpActivity, ContentPreferenceActivity::class.java))
+                }
             }
         }
         return nextButton

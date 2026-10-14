@@ -319,8 +319,8 @@ class HomeActivity : AppCompatActivity() {
             isClickable = true
             isFocusable = true
             addView(ImageView(this@HomeActivity).apply {
-                setImageResource(R.drawable.ic_add)
-            }, FrameLayout.LayoutParams(sdp(32), sdp(32), Gravity.CENTER))
+                setImageResource(R.drawable.home_fab_mascot)
+            }, FrameLayout.LayoutParams(sdp(70), sdp(71), Gravity.CENTER))
             setOnClickListener {
                 startActivity(Intent(this@HomeActivity, ChatbotActivity::class.java))
             }
