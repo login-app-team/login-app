@@ -15,6 +15,8 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.example.login_team.R
 import com.example.login_team.common.RecordRepository
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class EpisodeArchiveActivity : AppCompatActivity() {
 
@@ -23,6 +25,7 @@ class EpisodeArchiveActivity : AppCompatActivity() {
     private var statusBarInset = 0
     private var contentTitle = ""
     private var releaseDate = ""
+    private var contentId = 0
     private var episodes = listOf<RecordRepository.EpisodeRecord>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,6 +33,7 @@ class EpisodeArchiveActivity : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         contentTitle = intent.getStringExtra("title") ?: ""
         releaseDate  = intent.getStringExtra("releaseDate") ?: ""
+        contentId    = intent.getIntExtra("contentId", 0)
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#212121")) }
         setContentView(root)
@@ -47,8 +51,10 @@ class EpisodeArchiveActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        episodes = RecordRepository.getEpisodes(this, contentTitle)
-        if (::listContainer.isInitialized) rebuildList()
+        lifecycleScope.launch {
+            episodes = RecordRepository.getEpisodes(contentId, contentTitle)
+            if (::listContainer.isInitialized) rebuildList()
+        }
     }
 
     private fun buildUI() {
@@ -118,6 +124,9 @@ class EpisodeArchiveActivity : AppCompatActivity() {
                         .putExtra("note", record.note)
                         .putExtra("savedAt", record.savedAt)
                         .putExtra("releaseDate", releaseDate)
+                        .putExtra("emotionIndex", record.emotionIndex)
+                        .putExtra("contentId", contentId)
+                        .putExtra("editRecordId", record.id)
                 )
             }
 

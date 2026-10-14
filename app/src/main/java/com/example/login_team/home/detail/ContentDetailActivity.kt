@@ -25,11 +25,14 @@ import com.example.login_team.common.NavBarHelper
 import com.example.login_team.R
 import com.example.login_team.common.RecordRepository
 import coil.load
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class ContentDetailActivity : AppCompatActivity() {
 
     private var contentTitle = ""
     private var releaseDate = ""
+    private var contentId = 0
     private var isFavorite = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,6 +57,7 @@ class ContentDetailActivity : AppCompatActivity() {
         contentTitle = intent.getStringExtra("title") ?: ""
         val title = contentTitle
         releaseDate = intent.getStringExtra("releaseDate") ?: ""
+        contentId = intent.getIntExtra("contentId", 0)
         val description = intent.getStringExtra("description") ?: ""
         val cast = intent.getStringArrayListExtra("cast") ?: emptyList<String>()
         val posterRes = intent.getIntExtra("posterRes", 0)
@@ -107,6 +111,7 @@ class ContentDetailActivity : AppCompatActivity() {
                 Intent(this, HighlightListActivity::class.java)
                     .putExtra("title", contentTitle)
                     .putExtra("contentType", "movie")
+                    .putExtra("contentId", contentId)
             )
         }
         findViewById<View>(R.id.btnReviewMore).setOnClickListener {
@@ -115,6 +120,7 @@ class ContentDetailActivity : AppCompatActivity() {
                     .putExtra("title", contentTitle)
                     .putExtra("releaseDate", releaseDate)
                     .putExtra("contentType", "movie")
+                    .putExtra("contentId", contentId)
             )
         }
         findViewById<View>(R.id.fabRecord).setOnClickListener { showRecordTypeDialog(contentTitle) }
@@ -127,34 +133,38 @@ class ContentDetailActivity : AppCompatActivity() {
 
     private fun refreshRecords() {
         if (contentTitle.isEmpty()) return
-        refreshHighlightCards()
+        lifecycleScope.launch {
+            refreshHighlightCards()
 
-        val reviews = RecordRepository.getReviews(this, contentTitle)
-        val rCard1 = findViewById<View>(R.id.cardReview1)
-        reviews.getOrNull(0)?.let { r ->
-            rCard1.visibility = View.VISIBLE
-            findViewById<TextView>(R.id.tvReview1Date).text = r.savedAt
-            findViewById<TextView>(R.id.tvReview1Text).text = r.reviewText
-            findViewById<ImageView>(R.id.ivReviewMascot).setImageResource(EmotionIcons.resFor(r.emotionIndex))
-            rCard1.setOnClickListener {
-                startActivity(
-                    Intent(this, ReviewDetailActivity::class.java)
-                        .putExtra("contentTitle", contentTitle)
-                        .putExtra("reviewText", r.reviewText)
-                        .putExtra("savedAt", r.savedAt)
-                        .putExtra("releaseDate", releaseDate)
-                        .putExtra("contentType", "movie")
-                        .putExtra("emotionIndex", r.emotionIndex)
-                )
-            }
-        } ?: run { rCard1.visibility = View.GONE }
+            val reviews = RecordRepository.getReviews(contentId, contentTitle)
+            val rCard1 = findViewById<View>(R.id.cardReview1)
+            reviews.getOrNull(0)?.let { r ->
+                rCard1.visibility = View.VISIBLE
+                findViewById<TextView>(R.id.tvReview1Date).text = r.savedAt
+                findViewById<TextView>(R.id.tvReview1Text).text = r.reviewText
+                findViewById<ImageView>(R.id.ivReviewMascot).setImageResource(EmotionIcons.resFor(r.emotionIndex))
+                rCard1.setOnClickListener {
+                    startActivity(
+                        Intent(this@ContentDetailActivity, ReviewDetailActivity::class.java)
+                            .putExtra("contentTitle", contentTitle)
+                            .putExtra("reviewText", r.reviewText)
+                            .putExtra("savedAt", r.savedAt)
+                            .putExtra("releaseDate", releaseDate)
+                            .putExtra("contentType", "movie")
+                            .putExtra("emotionIndex", r.emotionIndex)
+                            .putExtra("contentId", contentId)
+                            .putExtra("editRecordId", r.id)
+                    )
+                }
+            } ?: run { rCard1.visibility = View.GONE }
+        }
     }
 
-    private fun refreshHighlightCards() {
+    private suspend fun refreshHighlightCards() {
         val container = findViewById<LinearLayout>(R.id.highlightCardContainer)
         container.removeAllViews()
 
-        val highlights = RecordRepository.getHighlights(this, contentTitle)
+        val highlights = RecordRepository.getHighlights(contentId, contentTitle)
         val cardLp = LinearLayout.LayoutParams(dp(102), LinearLayout.LayoutParams.MATCH_PARENT).apply {
             marginEnd = dp(12)
         }
@@ -217,6 +227,7 @@ class ContentDetailActivity : AppCompatActivity() {
                     Intent(this@ContentDetailActivity, HighlightRecordActivity::class.java)
                         .putExtra("title", contentTitle)
                         .putExtra("contentType", "movie")
+                        .putExtra("contentId", contentId)
                 )
             }
         }
@@ -268,8 +279,10 @@ class ContentDetailActivity : AppCompatActivity() {
             dialog.dismiss()
             startActivity(
                 Intent(this, HighlightRecordActivity::class.java)
-                .putExtra("title", title)
-                .putExtra("contentType", "movie"))
+                    .putExtra("title", title)
+                    .putExtra("contentType", "movie")
+                    .putExtra("contentId", contentId)
+            )
         }
         dialog.findViewById<View>(R.id.optionReview).setOnClickListener {
             dialog.dismiss()
@@ -278,6 +291,7 @@ class ContentDetailActivity : AppCompatActivity() {
                     .putExtra("title", title)
                     .putExtra("releaseDate", releaseDate)
                     .putExtra("contentType", "movie")
+                    .putExtra("contentId", contentId)
             )
         }
 

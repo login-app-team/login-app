@@ -23,6 +23,8 @@ import androidx.core.view.WindowInsetsCompat
 import com.example.login_team.R
 import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.RecordRepository
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class EpisodeRecordActivity : AppCompatActivity() {
 
@@ -35,6 +37,8 @@ class EpisodeRecordActivity : AppCompatActivity() {
 
     private var contentTitle = ""
     private var releaseDate = ""
+    private var contentId = 0
+    private var editRecordId = 0
     private var selectedEpisode = 1
 
     private var isEditMode = false
@@ -53,7 +57,9 @@ class EpisodeRecordActivity : AppCompatActivity() {
 
         contentTitle = intent.getStringExtra("title") ?: ""
         releaseDate  = intent.getStringExtra("releaseDate") ?: ""
+        contentId    = intent.getIntExtra("contentId", 0)
         isEditMode   = intent.getBooleanExtra("editMode", false)
+        editRecordId = intent.getIntExtra("editRecordId", 0)
 
         if (isEditMode) {
             originalEpisode = intent.getStringExtra("editEpisode") ?: ""
@@ -414,25 +420,38 @@ class EpisodeRecordActivity : AppCompatActivity() {
             Toast.makeText(this, "내용을 입력해 주세요.", Toast.LENGTH_SHORT).show()
             return
         }
+        if (contentId <= 0) {
+            Toast.makeText(this, "콘텐츠 정보를 불러오지 못했어요. 다시 시도해주세요.", Toast.LENGTH_SHORT).show()
+            return
+        }
         hideKeyboard()
-        if (isEditMode) {
-            RecordRepository.updateEpisode(
-                this,
-                RecordRepository.EpisodeRecord(contentTitle, originalEpisode, originalNote, originalSavedAt, originalEmotionIndex),
-                RecordRepository.EpisodeRecord(contentTitle, "${selectedEpisode}화", note, originalSavedAt, selectedEmotionIndex)
-            )
-            startActivity(
-                Intent(this, EpisodeArchiveActivity::class.java)
-                    .putExtra("title", contentTitle)
-                    .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
-            )
-        } else {
-            RecordRepository.saveEpisode(
-                this,
-                RecordRepository.EpisodeRecord(contentTitle, "${selectedEpisode}화", note, RecordRepository.today(), selectedEmotionIndex)
-            )
-            Toast.makeText(this, "${selectedEpisode}화 기록이 저장됐어요!", Toast.LENGTH_SHORT).show()
-            finish()
+        lifecycleScope.launch {
+            val ok = if (isEditMode) {
+                RecordRepository.updateEpisode(
+                    editRecordId,
+                    RecordRepository.EpisodeRecord(contentTitle = contentTitle, episode = "${selectedEpisode}화", note = note, savedAt = originalSavedAt, emotionIndex = selectedEmotionIndex)
+                )
+            } else {
+                RecordRepository.saveEpisode(
+                    contentId,
+                    RecordRepository.EpisodeRecord(contentTitle = contentTitle, episode = "${selectedEpisode}화", note = note, savedAt = RecordRepository.today(), emotionIndex = selectedEmotionIndex)
+                )
+            }
+            if (ok) {
+                if (isEditMode) {
+                    startActivity(
+                        Intent(this@EpisodeRecordActivity, EpisodeArchiveActivity::class.java)
+                            .putExtra("title", contentTitle)
+                            .putExtra("contentId", contentId)
+                            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    )
+                } else {
+                    Toast.makeText(this@EpisodeRecordActivity, "${selectedEpisode}화 기록이 저장됐어요!", Toast.LENGTH_SHORT).show()
+                    finish()
+                }
+            } else {
+                Toast.makeText(this@EpisodeRecordActivity, "저장에 실패했어요. 다시 시도해주세요.", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 

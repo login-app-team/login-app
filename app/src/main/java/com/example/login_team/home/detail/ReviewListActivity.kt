@@ -16,6 +16,8 @@ import androidx.core.view.WindowInsetsCompat
 import com.example.login_team.R
 import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.RecordRepository
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class ReviewListActivity : AppCompatActivity() {
 
@@ -25,6 +27,7 @@ class ReviewListActivity : AppCompatActivity() {
     private var contentTitle = ""
     private var releaseDate = ""
     private var contentType = ""
+    private var contentId = 0
     private var reviews = listOf<RecordRepository.ReviewRecord>()
 
     private val emotionDrawables = EmotionIcons.drawables
@@ -35,6 +38,7 @@ class ReviewListActivity : AppCompatActivity() {
         contentTitle = intent.getStringExtra("title") ?: ""
         releaseDate  = intent.getStringExtra("releaseDate") ?: ""
         contentType  = intent.getStringExtra("contentType") ?: ""
+        contentId    = intent.getIntExtra("contentId", 0)
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#212121")) }
         setContentView(root)
@@ -52,8 +56,10 @@ class ReviewListActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        reviews = RecordRepository.getReviews(this, contentTitle)
-        if (::listContainer.isInitialized) rebuildList()
+        lifecycleScope.launch {
+            reviews = RecordRepository.getReviews(contentId, contentTitle)
+            if (::listContainer.isInitialized) rebuildList()
+        }
     }
 
     private fun buildUI() {
@@ -122,6 +128,8 @@ class ReviewListActivity : AppCompatActivity() {
                         .putExtra("releaseDate", releaseDate)
                         .putExtra("contentType", contentType)
                         .putExtra("emotionIndex", record.emotionIndex)
+                        .putExtra("contentId", contentId)
+                        .putExtra("editRecordId", record.id)
                 )
             }
 

@@ -22,12 +22,15 @@ import com.example.login_team.common.NavBarHelper
 import com.example.login_team.R
 import com.example.login_team.common.RecordRepository
 import coil.load
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class DramaDetailActivity : AppCompatActivity() {
 
     private var isFavorite = false
     private var contentTitle = ""
     private var releaseDate = ""
+    private var contentId = 0
     private var selectedTab = "episode"   // "episode" | "review"
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,6 +48,7 @@ class DramaDetailActivity : AppCompatActivity() {
 
         contentTitle = intent.getStringExtra("title") ?: ""
         releaseDate  = intent.getStringExtra("releaseDate") ?: ""
+        contentId    = intent.getIntExtra("contentId", 0)
         val description = intent.getStringExtra("description") ?: ""
         val cast = intent.getStringArrayListExtra("cast") ?: emptyList<String>()
         val posterRes = intent.getIntExtra("posterRes", 0)
@@ -108,6 +112,7 @@ class DramaDetailActivity : AppCompatActivity() {
                 Intent(this, HighlightListActivity::class.java)
                     .putExtra("title", displayTitle)
                     .putExtra("contentType", "drama")
+                    .putExtra("contentId", contentId)
             )
         }
 
@@ -118,6 +123,7 @@ class DramaDetailActivity : AppCompatActivity() {
                     Intent(this, EpisodeArchiveActivity::class.java)
                         .putExtra("title", displayTitle)
                         .putExtra("releaseDate", releaseDate)
+                        .putExtra("contentId", contentId)
                 )
             } else {
                 startActivity(
@@ -125,6 +131,7 @@ class DramaDetailActivity : AppCompatActivity() {
                         .putExtra("title", displayTitle)
                         .putExtra("releaseDate", releaseDate)
                         .putExtra("contentType", "drama")
+                        .putExtra("contentId", contentId)
                 )
             }
         }
@@ -138,7 +145,7 @@ class DramaDetailActivity : AppCompatActivity() {
                 selectedTab = "episode"
                 applyTabStyle(tabEpisode, true)
                 applyTabStyle(tabReview, false)
-                refreshRecordCards()
+                lifecycleScope.launch { refreshRecordCards() }
             }
         }
         tabReview.setOnClickListener {
@@ -146,7 +153,7 @@ class DramaDetailActivity : AppCompatActivity() {
                 selectedTab = "review"
                 applyTabStyle(tabEpisode, false)
                 applyTabStyle(tabReview, true)
-                refreshRecordCards()
+                lifecycleScope.launch { refreshRecordCards() }
             }
         }
 
@@ -161,16 +168,18 @@ class DramaDetailActivity : AppCompatActivity() {
 
     private fun refreshRecords() {
         if (contentTitle.isEmpty()) return
-        refreshHighlightCards()
-        refreshRecordCards()
+        lifecycleScope.launch {
+            refreshHighlightCards()
+            refreshRecordCards()
+        }
     }
 
     // ── 명장면 카드 (스와이프형, ContentDetailActivity와 동일) ──
-    private fun refreshHighlightCards() {
+    private suspend fun refreshHighlightCards() {
         val container = findViewById<LinearLayout>(R.id.highlightCardContainer)
         container.removeAllViews()
 
-        val highlights = RecordRepository.getHighlights(this, contentTitle)
+        val highlights = RecordRepository.getHighlights(contentId, contentTitle)
         val cardLp = LinearLayout.LayoutParams(dp(102), LinearLayout.LayoutParams.MATCH_PARENT).apply {
             marginEnd = dp(12)
         }
@@ -231,22 +240,23 @@ class DramaDetailActivity : AppCompatActivity() {
                     Intent(this@DramaDetailActivity, HighlightRecordActivity::class.java)
                         .putExtra("title", contentTitle.ifEmpty { "사랑의 불시착" })
                         .putExtra("contentType", type)
+                        .putExtra("contentId", contentId)
                 )
             }
         }
     }
 
     // ── 회차별/총평 카드 (탭에 따라 다르게, 최신 1건만 표시 — 기록이 없으면 카드 자체를 숨김) ──
-    private fun refreshRecordCards() {
+    private suspend fun refreshRecordCards() {
         val container = findViewById<LinearLayout>(R.id.recordCardContainer)
         container.removeAllViews()
 
         if (selectedTab == "episode") {
-            RecordRepository.getEpisodes(this, contentTitle).getOrNull(0)?.let { r ->
+            RecordRepository.getEpisodes(contentId, contentTitle).getOrNull(0)?.let { r ->
                 container.addView(buildEpisodeCard(r))
             }
         } else {
-            RecordRepository.getReviews(this, contentTitle).getOrNull(0)?.let { r ->
+            RecordRepository.getReviews(contentId, contentTitle).getOrNull(0)?.let { r ->
                 container.addView(buildReviewCard(r))
             }
         }
@@ -266,6 +276,8 @@ class DramaDetailActivity : AppCompatActivity() {
                     .putExtra("savedAt", r.savedAt)
                     .putExtra("releaseDate", releaseDate)
                     .putExtra("emotionIndex", r.emotionIndex)
+                    .putExtra("contentId", contentId)
+                    .putExtra("editRecordId", r.id)
             )
         }
     }
@@ -284,6 +296,8 @@ class DramaDetailActivity : AppCompatActivity() {
                     .putExtra("releaseDate", releaseDate)
                     .putExtra("contentType", "drama")
                     .putExtra("emotionIndex", r.emotionIndex)
+                    .putExtra("contentId", contentId)
+                    .putExtra("editRecordId", r.id)
             )
         }
     }
@@ -380,11 +394,20 @@ class DramaDetailActivity : AppCompatActivity() {
         dialog.findViewById<View>(R.id.btnClose).setOnClickListener { dialog.dismiss() }
         dialog.findViewById<View>(R.id.optionHighlight).setOnClickListener {
             dialog.dismiss()
-            startActivity(Intent(this, HighlightRecordActivity::class.java).putExtra("title", title).putExtra("contentType", "drama"))
+            startActivity(
+                Intent(this, HighlightRecordActivity::class.java)
+                    .putExtra("title", title)
+                    .putExtra("contentType", "drama")
+                    .putExtra("contentId", contentId)
+            )
         }
         dialog.findViewById<View>(R.id.optionEpisode).setOnClickListener {
             dialog.dismiss()
-            startActivity(Intent(this, EpisodeRecordActivity::class.java).putExtra("title", title))
+            startActivity(
+                Intent(this, EpisodeRecordActivity::class.java)
+                    .putExtra("title", title)
+                    .putExtra("contentId", contentId)
+            )
         }
         dialog.findViewById<View>(R.id.optionReview).setOnClickListener {
             dialog.dismiss()
@@ -393,6 +416,7 @@ class DramaDetailActivity : AppCompatActivity() {
                     .putExtra("title", title)
                     .putExtra("releaseDate", releaseDate)
                     .putExtra("contentType", "drama")
+                    .putExtra("contentId", contentId)
             )
         }
 

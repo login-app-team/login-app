@@ -143,7 +143,8 @@ class SearchActivity : AppCompatActivity() {
         releaseDate = toFormattedReleaseDate(),
         description = overview ?: "",
         cast = emptyList(),
-        posterUrl = posterUrl
+        posterUrl = posterUrl,
+        contentId = contentId
     )
 
     private fun buildSearch() {
@@ -283,6 +284,7 @@ class SearchActivity : AppCompatActivity() {
                     putStringArrayListExtra("cast", ArrayList(item.cast))
                     putExtra("posterRes", item.posterRes)
                     putExtra("posterUrl", item.posterUrl)
+                    putExtra("contentId", item.contentId)
                 })
             }
         }
@@ -467,6 +469,7 @@ class SearchActivity : AppCompatActivity() {
         val releaseDate: String = "",
         val description: String = "",
         val cast: List<String> = emptyList(),
-        val posterUrl: String? = null
+        val posterUrl: String? = null,
+        val contentId: Int = 0
     )
 }

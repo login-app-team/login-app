@@ -18,6 +18,8 @@ import androidx.core.view.WindowInsetsCompat
 import com.example.login_team.R
 import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.RecordRepository
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class ReviewDetailActivity : AppCompatActivity() {
 
@@ -31,6 +33,8 @@ class ReviewDetailActivity : AppCompatActivity() {
     private var releaseDate = ""
     private var contentType = ""
     private var emotionIndex = -1
+    private var contentId = 0
+    private var editRecordId = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,6 +46,8 @@ class ReviewDetailActivity : AppCompatActivity() {
         releaseDate  = intent.getStringExtra("releaseDate") ?: ""
         contentType  = intent.getStringExtra("contentType") ?: ""
         emotionIndex = intent.getIntExtra("emotionIndex", -1)
+        contentId    = intent.getIntExtra("contentId", 0)
+        editRecordId = intent.getIntExtra("editRecordId", 0)
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#212121")) }
         setContentView(root)
@@ -61,11 +67,12 @@ class ReviewDetailActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (!::root.isInitialized) return
-        val latest = RecordRepository.getReviews(this, contentTitle).find { it.savedAt == savedAt }
-        if (latest != null && (latest.reviewText != reviewText || latest.emotionIndex != emotionIndex)) {
-            reviewText = latest.reviewText
-            emotionIndex = latest.emotionIndex
-            buildUI()
+        lifecycleScope.launch {
+            val latest = RecordRepository.getReviews(contentId, contentTitle).find { it.id == editRecordId }
+            if (latest != null && latest.reviewText != reviewText) {
+                reviewText = latest.reviewText
+                buildUI()
+            }
         }
     }
 
@@ -290,7 +297,9 @@ class ReviewDetailActivity : AppCompatActivity() {
                         .putExtra("title", contentTitle)
                         .putExtra("releaseDate", releaseDate)
                         .putExtra("contentType", contentType)
+                        .putExtra("contentId", contentId)
                         .putExtra("editMode", true)
+                        .putExtra("editRecordId", editRecordId)
                         .putExtra("editReviewText", reviewText)
                         .putExtra("editSavedAt", savedAt)
                         .putExtra("editEmotionIndex", emotionIndex)

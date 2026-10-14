@@ -16,7 +16,10 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.example.login_team.common.EmotionIcons
+import com.example.login_team.common.RecordRepository
 import com.example.login_team.R
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class EpisodeDetailActivity : AppCompatActivity() {
 
@@ -30,6 +33,8 @@ class EpisodeDetailActivity : AppCompatActivity() {
     private var savedAt = ""
     private var releaseDate = ""
     private var emotionIndex = -1
+    private var contentId = 0
+    private var editRecordId = 0
 
     private val emotionDrawables = EmotionIcons.drawables
 
@@ -43,6 +48,8 @@ class EpisodeDetailActivity : AppCompatActivity() {
         savedAt      = intent.getStringExtra("savedAt") ?: ""
         releaseDate  = intent.getStringExtra("releaseDate") ?: ""
         emotionIndex = intent.getIntExtra("emotionIndex", -1)
+        contentId    = intent.getIntExtra("contentId", 0)
+        editRecordId = intent.getIntExtra("editRecordId", 0)
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#212121")) }
         setContentView(root)
@@ -57,6 +64,19 @@ class EpisodeDetailActivity : AppCompatActivity() {
             insets
         }
         buildUI()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!::root.isInitialized) return
+        lifecycleScope.launch {
+            val latest = RecordRepository.getEpisodes(contentId, contentTitle).find { it.id == editRecordId }
+            if (latest != null && (latest.note != note || latest.emotionIndex != emotionIndex)) {
+                note = latest.note
+                emotionIndex = latest.emotionIndex
+                buildUI()
+            }
+        }
     }
 
     private fun buildUI() {
@@ -290,7 +310,9 @@ class EpisodeDetailActivity : AppCompatActivity() {
                     Intent(this@EpisodeDetailActivity, EpisodeRecordActivity::class.java)
                         .putExtra("title", contentTitle)
                         .putExtra("releaseDate", releaseDate)
+                        .putExtra("contentId", contentId)
                         .putExtra("editMode", true)
+                        .putExtra("editRecordId", editRecordId)
                         .putExtra("editEpisode", episode)
                         .putExtra("editNote", note)
                         .putExtra("editSavedAt", savedAt)

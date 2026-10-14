@@ -27,6 +27,8 @@ import coil.load
 import com.example.login_team.R
 import com.example.login_team.common.RecordRepository
 import java.io.File
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class HighlightRecordActivity : AppCompatActivity() {
 
@@ -38,6 +40,8 @@ class HighlightRecordActivity : AppCompatActivity() {
     private lateinit var tvEndSec: TextView
     private lateinit var ivScenePhoto: ImageView
     private var contentTitle = ""
+    private var contentId = 0
+    private var editRecordId = 0
     private var scenePhotoUri: Uri? = null
     private var pendingCameraUri: Uri? = null
 
@@ -83,6 +87,7 @@ class HighlightRecordActivity : AppCompatActivity() {
         }
 
         contentTitle = intent.getStringExtra("title") ?: ""
+        contentId = intent.getIntExtra("contentId", 0)
         if (contentTitle.isNotEmpty()) {
             findViewById<TextView>(R.id.tvContentTitle).text = contentTitle
         }
@@ -93,6 +98,7 @@ class HighlightRecordActivity : AppCompatActivity() {
 
         // 편집 모드: 기존 데이터 pre-fill
         isEditMode = intent.getBooleanExtra("editMode", false)
+        editRecordId = intent.getIntExtra("editRecordId", 0)
         if (isEditMode) {
             originalSceneName = intent.getStringExtra("editSceneName") ?: ""
             originalTimeRange = intent.getStringExtra("editTimeRange") ?: ""
@@ -170,6 +176,10 @@ class HighlightRecordActivity : AppCompatActivity() {
             Toast.makeText(this, "장면 이름을 입력해 주세요.", Toast.LENGTH_SHORT).show()
             return
         }
+        if (contentId <= 0) {
+            Toast.makeText(this, "콘텐츠 정보를 불러오지 못했어요. 다시 시도해주세요.", Toast.LENGTH_SHORT).show()
+            return
+        }
         val comment = findViewById<EditText>(R.id.etComment).text.toString().trim()
         val episode = if (intent.getStringExtra("contentType") == "drama") "${selectedEpisode}화" else ""
 
@@ -183,26 +193,23 @@ class HighlightRecordActivity : AppCompatActivity() {
             photoUri = scenePhotoUri?.toString() ?: ""
         )
 
-        if (isEditMode) {
-            RecordRepository.updateHighlight(
-                this,
-                RecordRepository.HighlightRecord(
-                    contentTitle = contentTitle,
-                    sceneName = originalSceneName,
-                    timeRange = originalTimeRange,
-                    comment = originalComment,
-                    episode = originalEpisode,
-                    savedAt = originalSavedAt,
-                    photoUri = originalPhotoUri
-                ),
-                updatedRecord
-            )
-            Toast.makeText(this, "수정됐어요!", Toast.LENGTH_SHORT).show()
-        } else {
-            RecordRepository.saveHighlight(this, updatedRecord)
-            Toast.makeText(this, "명장면이 저장됐어요!", Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            val ok = if (isEditMode) {
+                RecordRepository.updateHighlight(editRecordId, updatedRecord)
+            } else {
+                RecordRepository.saveHighlight(contentId, updatedRecord)
+            }
+            if (ok) {
+                Toast.makeText(
+                    this@HighlightRecordActivity,
+                    if (isEditMode) "수정됐어요!" else "명장면이 저장됐어요!",
+                    Toast.LENGTH_SHORT
+                ).show()
+                finish()
+            } else {
+                Toast.makeText(this@HighlightRecordActivity, "저장에 실패했어요. 다시 시도해주세요.", Toast.LENGTH_SHORT).show()
+            }
         }
-        finish()
     }
 
     private fun showTimeInputDialog(target: TextView) {

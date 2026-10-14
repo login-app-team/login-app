@@ -19,6 +19,8 @@ import androidx.core.view.WindowInsetsCompat
 import com.example.login_team.R
 import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.RecordRepository
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class ReviewRecordActivity : AppCompatActivity() {
 
@@ -30,6 +32,8 @@ class ReviewRecordActivity : AppCompatActivity() {
 
     private var contentTitle = ""
     private var releaseDate = ""
+    private var contentId = 0
+    private var editRecordId = 0
 
     private var isEditMode = false
     private var originalReviewText = ""
@@ -46,7 +50,9 @@ class ReviewRecordActivity : AppCompatActivity() {
 
         contentTitle = intent.getStringExtra("title") ?: ""
         releaseDate  = intent.getStringExtra("releaseDate") ?: ""
+        contentId    = intent.getIntExtra("contentId", 0)
         isEditMode   = intent.getBooleanExtra("editMode", false)
+        editRecordId = intent.getIntExtra("editRecordId", 0)
         if (isEditMode) {
             originalReviewText = intent.getStringExtra("editReviewText") ?: ""
             originalSavedAt    = intent.getStringExtra("editSavedAt") ?: ""
@@ -374,21 +380,31 @@ class ReviewRecordActivity : AppCompatActivity() {
             Toast.makeText(this, "총평을 입력해 주세요.", Toast.LENGTH_SHORT).show()
             return
         }
+        if (contentId <= 0) {
+            Toast.makeText(this, "콘텐츠 정보를 불러오지 못했어요. 다시 시도해주세요.", Toast.LENGTH_SHORT).show()
+            return
+        }
         hideKeyboard()
-        if (isEditMode) {
-            RecordRepository.updateReview(
-                this,
-                RecordRepository.ReviewRecord(contentTitle, originalReviewText, originalSavedAt, originalEmotionIndex),
-                RecordRepository.ReviewRecord(contentTitle, reviewText, originalSavedAt, selectedEmotionIndex)
-            )
-            finish()
-        } else {
-            RecordRepository.saveReview(
-                this,
-                RecordRepository.ReviewRecord(contentTitle, reviewText, RecordRepository.today(), selectedEmotionIndex)
-            )
-            Toast.makeText(this, "총평이 저장됐어요!", Toast.LENGTH_SHORT).show()
-            finish()
+        lifecycleScope.launch {
+            val ok = if (isEditMode) {
+                RecordRepository.updateReview(
+                    editRecordId,
+                    RecordRepository.ReviewRecord(contentTitle = contentTitle, reviewText = reviewText, savedAt = originalSavedAt, emotionIndex = selectedEmotionIndex)
+                )
+            } else {
+                RecordRepository.saveReview(
+                    contentId,
+                    RecordRepository.ReviewRecord(contentTitle = contentTitle, reviewText = reviewText, savedAt = RecordRepository.today(), emotionIndex = selectedEmotionIndex)
+                )
+            }
+            if (ok) {
+                if (!isEditMode) {
+                    Toast.makeText(this@ReviewRecordActivity, "총평이 저장됐어요!", Toast.LENGTH_SHORT).show()
+                }
+                finish()
+            } else {
+                Toast.makeText(this@ReviewRecordActivity, "저장에 실패했어요. 다시 시도해주세요.", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
