@@ -130,7 +130,13 @@ object AuthRepository {
                 val response = ApiClient.authService.refreshToken(TokenRefreshRequest(refreshToken))
                 if (!response.isSuccessful) {
                     val error = apiError(response)
-                    if (error.code == "INVALID_REFRESH_TOKEN") clearSession()
+                    // refresh가 401이면 에러 코드(INVALID_REFRESH_TOKEN, 형식 오류 INVALID_TOKEN 등)와 상관없이
+                    // 이 refresh token으로는 복구할 수 없으므로 만료로 본다.
+                    // 5xx·401 외 4xx는 일시 오류일 수 있어 세션을 유지한다.
+                    if (response.code() == 401) {
+                        clearSession()
+                        SessionExpiryNotifier.notifyExpired()
+                    }
                     error
                 } else {
                     val session = response.body()?.toSessionOrNull()
@@ -157,6 +163,7 @@ object AuthRepository {
     // 명세 7번: 로컬 세션을 먼저 지우고, 서버 세션 폐기 요청은 별도로(실패해도 로컬 상태에 영향 없이) 시도한다.
     suspend fun logout(): AuthResult<Unit> {
         val accessToken = AuthTokenStore.getAccessToken()
+        SessionExpiryNotifier.suppressUntilNextSession()
         clearSession()
         if (accessToken == null) return AuthResult.Success(Unit)
         return try {
@@ -192,6 +199,7 @@ object AuthRepository {
 
     private fun storeSession(session: AuthSession) {
         AuthTokenStore.save(session.accessToken, session.refreshToken, session.userId, session.nickname)
+        SessionExpiryNotifier.reset()
     }
 
     private fun AuthSessionBody?.toSessionOrNull(): AuthSession? {

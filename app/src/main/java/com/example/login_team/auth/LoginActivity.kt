@@ -38,6 +38,7 @@ class LoginActivity : AppCompatActivity() {
 
     companion object {
         private const val TAG = "LoginActivity"
+        const val EXTRA_SESSION_EXPIRED = "sessionExpired"
     }
 
     private lateinit var root: FrameLayout
@@ -70,6 +71,11 @@ class LoginActivity : AppCompatActivity() {
             insets
         }
         buildUI()
+
+        // 세션 만료로 넘어온 경우 한 번만 안내한다 (화면 회전 등으로 재생성될 때는 다시 띄우지 않음).
+        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_SESSION_EXPIRED, false)) {
+            Toast.makeText(this, "다시 로그인해 주세요", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun buildUI() {

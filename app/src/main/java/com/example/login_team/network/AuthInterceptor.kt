@@ -1,6 +1,7 @@
 package com.example.login_team.network
 
 import com.example.login_team.common.AuthTokenStore
+import com.example.login_team.common.SessionExpiryNotifier
 import okhttp3.Authenticator
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
@@ -42,7 +43,11 @@ class TokenAuthenticator(
         val request = response.request
         if (request.url.isAuthEndpoint()) return null
         if (response.priorResponse != null) return null // 이미 한 번 재시도했으면 포기
-        if (!AuthTokenStore.hasSession()) return null
+        if (!AuthTokenStore.hasSession()) {
+            // 갱신할 refresh token이 없으면 다시 로그인해야 한다.
+            SessionExpiryNotifier.notifyExpired()
+            return null
+        }
 
         val usedToken = request.header(AUTHORIZATION)?.removePrefix(BEARER_PREFIX)
         val current = AuthTokenStore.getAccessToken()?.takeIf { it.isNotBlank() }
