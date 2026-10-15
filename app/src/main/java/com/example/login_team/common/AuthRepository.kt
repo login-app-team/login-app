@@ -1,0 +1,212 @@
+package com.example.login_team.common
+
+import android.util.Log
+import com.example.login_team.network.ApiClient
+import com.example.login_team.network.AuthErrorBody
+import com.example.login_team.network.AuthSessionBody
+import com.example.login_team.network.KakaoLoginRequest
+import com.example.login_team.network.SocialSignupRequest
+import com.example.login_team.network.TokenRefreshRequest
+import com.google.gson.Gson
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import retrofit2.Response
+
+// 카카오 로그인·회원가입 서버 연동 (KAKAO_LOGIN_SIGNUP_API_SPEC.md 기준).
+// 서버가 아직 QA 배포 전이라 실제 호출 검증은 MockWebServer 테스트(AuthApiMockTest)로 한다.
+object AuthRepository {
+
+    private const val TAG = "AuthRepository"
+    private val gson = Gson()
+
+    // 여러 보호 API가 동시에 401을 받아도 refresh는 한 번만 실행하고 결과를 공유한다 (명세 6번).
+    private val refreshMutex = Mutex()
+    private var inFlightRefresh: CompletableDeferred<AuthResult<AuthSession>>? = null
+
+    data class AuthSession(
+        val accessToken: String,
+        val refreshToken: String,
+        val tokenType: String,
+        val expiresIn: Int,
+        val userId: String,
+        val nickname: String
+    )
+
+    data class SignupRequired(
+        val socialSignupToken: String,
+        val expiresIn: Int,
+        val requiredFields: List<String>
+    )
+
+    sealed class KakaoLoginOutcome {
+        data class LoggedIn(val session: AuthSession) : KakaoLoginOutcome()
+        data class NeedsSignup(val info: SignupRequired) : KakaoLoginOutcome()
+    }
+
+    sealed class AuthResult<out T> {
+        data class Success<out T>(val data: T) : AuthResult<T>()
+        data class ApiError(val httpCode: Int, val code: String?, val message: String?) : AuthResult<Nothing>()
+        data class NetworkError(val throwable: Throwable) : AuthResult<Nothing>()
+    }
+
+    // ─── 카카오 로그인 ───
+    suspend fun kakaoLogin(kakaoAccessToken: String): AuthResult<KakaoLoginOutcome> {
+        return try {
+            val response = ApiClient.service.kakaoLogin(KakaoLoginRequest(kakaoAccessToken))
+            val body = response.body()
+            when {
+                !response.isSuccessful -> apiError(response)
+
+                body?.requiresSignup == true && !body.socialSignupToken.isNullOrBlank() -> {
+                    AuthResult.Success(
+                        KakaoLoginOutcome.NeedsSignup(
+                            SignupRequired(
+                                socialSignupToken = body.socialSignupToken,
+                                expiresIn = body.expiresIn ?: 600,
+                                requiredFields = body.requiredFields.orEmpty()
+                            )
+                        )
+                    )
+                }
+
+                body?.toSessionOrNull() != null -> {
+                    val session = body.toSessionOrNull()!!
+                    storeSession(session)
+                    AuthResult.Success(KakaoLoginOutcome.LoggedIn(session))
+                }
+
+                else -> AuthResult.ApiError(response.code(), null, "서버 응답 형식이 올바르지 않습니다")
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "kakaoLogin error: ${e.message}", e)
+            AuthResult.NetworkError(e)
+        }
+    }
+
+    // ─── 회원가입 완료 ───
+    suspend fun socialSignup(
+        socialSignupToken: String,
+        nickname: String,
+        name: String? = null,
+        birthDate: String? = null,
+        gender: String? = null
+    ): AuthResult<AuthSession> {
+        return try {
+            val response = ApiClient.service.socialSignup(
+                SocialSignupRequest(socialSignupToken, nickname, name, birthDate, gender)
+            )
+            val session = response.body()?.toSessionOrNull()
+            when {
+                !response.isSuccessful -> apiError(response)
+                session == null -> AuthResult.ApiError(response.code(), null, "서버 응답 형식이 올바르지 않습니다")
+                else -> {
+                    storeSession(session)
+                    AuthResult.Success(session)
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "socialSignup error: ${e.message}", e)
+            AuthResult.NetworkError(e)
+        }
+    }
+
+    // ─── 세션 갱신 ───
+    suspend fun refreshSession(): AuthResult<AuthSession> {
+        val waiting = refreshMutex.withLock { inFlightRefresh }
+        if (waiting != null) return waiting.await()
+
+        val deferred = CompletableDeferred<AuthResult<AuthSession>>()
+        refreshMutex.withLock { inFlightRefresh = deferred }
+
+        val result: AuthResult<AuthSession> = try {
+            val refreshToken = AuthTokenStore.getRefreshToken()
+            if (refreshToken == null) {
+                AuthResult.ApiError(401, "INVALID_REFRESH_TOKEN", "저장된 refresh token이 없습니다")
+            } else {
+                val response = ApiClient.service.refreshToken(TokenRefreshRequest(refreshToken))
+                if (!response.isSuccessful) {
+                    val error = apiError(response)
+                    if (error.code == "INVALID_REFRESH_TOKEN") clearSession()
+                    error
+                } else {
+                    val session = response.body()?.toSessionOrNull()
+                    if (session == null) {
+                        AuthResult.ApiError(response.code(), null, "서버 응답 형식이 올바르지 않습니다")
+                    } else {
+                        storeSession(session)
+                        AuthResult.Success(session)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "refreshSession error: ${e.message}", e)
+            AuthResult.NetworkError(e)
+        } finally {
+            refreshMutex.withLock { inFlightRefresh = null }
+        }
+
+        deferred.complete(result)
+        return result
+    }
+
+    // ─── 로그아웃 ───
+    // 명세 7번: 로컬 세션을 먼저 지우고, 서버 세션 폐기 요청은 별도로(실패해도 로컬 상태에 영향 없이) 시도한다.
+    suspend fun logout(): AuthResult<Unit> {
+        val accessToken = AuthTokenStore.getAccessToken()
+        clearSession()
+        if (accessToken == null) return AuthResult.Success(Unit)
+        return try {
+            val response = ApiClient.service.logout("Bearer $accessToken", emptyMap())
+            if (response.isSuccessful) AuthResult.Success(Unit) else apiError(response)
+        } catch (e: Exception) {
+            Log.e(TAG, "logout error: ${e.message}", e)
+            AuthResult.NetworkError(e)
+        }
+    }
+
+    // ─── 내 정보 ───
+    suspend fun getMe(): AuthResult<String> {
+        val accessToken = AuthTokenStore.getAccessToken()
+            ?: return AuthResult.ApiError(401, "AUTHENTICATION_REQUIRED", "로그인이 필요합니다")
+        return try {
+            val response = ApiClient.service.getMe("Bearer $accessToken")
+            val id = response.body()?.user?.id
+            when {
+                !response.isSuccessful -> apiError(response)
+                id == null -> AuthResult.ApiError(response.code(), null, "서버 응답 형식이 올바르지 않습니다")
+                else -> AuthResult.Success(id)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "getMe error: ${e.message}", e)
+            AuthResult.NetworkError(e)
+        }
+    }
+
+    fun clearSession() {
+        AuthTokenStore.clear()
+    }
+
+    private fun storeSession(session: AuthSession) {
+        AuthTokenStore.save(session.accessToken, session.refreshToken, session.userId, session.nickname)
+    }
+
+    private fun AuthSessionBody?.toSessionOrNull(): AuthSession? {
+        if (this == null) return null
+        if (accessToken.isNullOrBlank() || refreshToken.isNullOrBlank() || user == null) return null
+        return AuthSession(
+            accessToken = accessToken,
+            refreshToken = refreshToken,
+            tokenType = tokenType ?: "Bearer",
+            expiresIn = expiresIn ?: 900,
+            userId = user.id,
+            nickname = user.nickname ?: ""
+        )
+    }
+
+    private fun apiError(response: Response<*>): AuthResult.ApiError {
+        val raw = response.errorBody()?.string()
+        val parsed = raw?.let { runCatching { gson.fromJson(it, AuthErrorBody::class.java) }.getOrNull() }
+        return AuthResult.ApiError(response.code(), parsed?.code, parsed?.message)
+    }
+}

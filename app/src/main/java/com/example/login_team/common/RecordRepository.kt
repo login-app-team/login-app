@@ -75,7 +75,6 @@ object RecordRepository {
         val contentTitle: String,
         val reviewText: String,
         val savedAt: String,
-        // 서버 overall_review API에는 감정 필드가 없다. UI 표시용으로만 들고 있고 서버에는 보내지 않는다.
         val emotionIndex: Int = -1
     )
 
@@ -156,9 +155,14 @@ object RecordRepository {
 
     suspend fun saveReview(contentId: Int, r: ReviewRecord): Boolean {
         return try {
+            val emotionId = emotionIndexToId(r.emotionIndex)
             val response = ApiClient.service.createOverallReview(
                 contentId,
-                OverallReviewCreateRequest(userId = USER_ID, reviewText = r.reviewText)
+                OverallReviewCreateRequest(
+                    userId = USER_ID,
+                    reviewText = r.reviewText,
+                    emotionIds = if (emotionId != null) listOf(emotionId) else null
+                )
             )
             response.isSuccessful
         } catch (e: Exception) {
@@ -178,7 +182,7 @@ object RecordRepository {
                     contentTitle = contentTitle,
                     reviewText = dto.reviewText,
                     savedAt = formatSavedAt(dto.createdAt),
-                    emotionIndex = -1 // 서버에 감정 필드 없음
+                    emotionIndex = dto.emotionIds.firstOrNull()?.let { emotionIdToIndex(it) } ?: -1
                 )
             }.reversed()
         } catch (e: Exception) {
@@ -189,9 +193,13 @@ object RecordRepository {
 
     suspend fun updateReview(overallReviewId: Int, updated: ReviewRecord): Boolean {
         return try {
+            val emotionId = emotionIndexToId(updated.emotionIndex)
             val response = ApiClient.service.updateOverallReview(
                 overallReviewId,
-                OverallReviewUpdateRequest(reviewText = updated.reviewText)
+                OverallReviewUpdateRequest(
+                    reviewText = updated.reviewText,
+                    emotionIds = if (emotionId != null) listOf(emotionId) else emptyList()
+                )
             )
             response.isSuccessful
         } catch (e: Exception) {

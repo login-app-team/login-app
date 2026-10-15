@@ -4,12 +4,40 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface ApiService {
+
+    // ─── 카카오 로그인/회원가입 (KAKAO_LOGIN_SIGNUP_API_SPEC.md) ───
+    @POST("auth/social/kakao")
+    suspend fun kakaoLogin(
+        @Body body: KakaoLoginRequest
+    ): Response<AuthSessionBody>
+
+    @POST("auth/social/signup")
+    suspend fun socialSignup(
+        @Body body: SocialSignupRequest
+    ): Response<AuthSessionBody>
+
+    @POST("auth/token/refresh")
+    suspend fun refreshToken(
+        @Body body: TokenRefreshRequest
+    ): Response<AuthSessionBody>
+
+    @POST("auth/logout")
+    suspend fun logout(
+        @Header("Authorization") authorization: String,
+        @Body body: Map<String, String> = emptyMap()
+    ): Response<LogoutResponse>
+
+    @GET("auth/me")
+    suspend fun getMe(
+        @Header("Authorization") authorization: String
+    ): Response<MeResponse>
 
     @GET("contents")
     suspend fun getContents(
