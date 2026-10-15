@@ -15,13 +15,18 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
 import com.example.login_team.R
+import com.example.login_team.common.AuthRepository
+import com.example.login_team.home.HomeActivity
 import com.example.login_team.onboarding.OnboardingActivity
+import kotlinx.coroutines.launch
 
 class LoginActivity : AppCompatActivity() {
 
@@ -229,7 +234,11 @@ class LoginActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
 
-            addView(socialCircle(Color.parseColor("#FEE500"), R.drawable.ic_kakao_logo, sdp(24)), LinearLayout.LayoutParams(sdp(48), sdp(48)))
+            addView(socialCircle(Color.parseColor("#FEE500"), R.drawable.ic_kakao_logo, sdp(24)).apply {
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { onKakaoLoginClicked() }
+            }, LinearLayout.LayoutParams(sdp(48), sdp(48)))
             addView(socialCircle(Color.parseColor("#03C75A"), R.drawable.ic_naver_logo, sdp(20)), LinearLayout.LayoutParams(sdp(48), sdp(48)).apply { leftMargin = sdp(24) })
             addView(ImageView(this@LoginActivity).apply {
                 setImageResource(R.drawable.login_entry_google)
@@ -251,6 +260,46 @@ class LoginActivity : AppCompatActivity() {
 
     private fun goToOnboarding() {
         startActivity(Intent(this, OnboardingActivity::class.java))
+    }
+
+    // ─── 카카오 로그인 (KAKAO_LOGIN_SIGNUP_API_SPEC.md) ───
+    private fun onKakaoLoginClicked() {
+        // TODO: 카카오 SDK 연동 후 아래로 교체.
+        //   UserApiClient.instance.loginWithKakaoAccount(this) { token, error ->
+        //       if (token != null) handleKakaoAccessToken(token.accessToken)
+        //   }
+        // SDK가 아직 앱에 추가되지 않아 실제 카카오 access token을 받을 수 없는 상태다.
+        Toast.makeText(this, "카카오 SDK 연동이 아직 준비되지 않았습니다", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun handleKakaoAccessToken(kakaoAccessToken: String) {
+        lifecycleScope.launch {
+            when (val result = AuthRepository.kakaoLogin(kakaoAccessToken)) {
+                is AuthRepository.AuthResult.Success -> when (val outcome = result.data) {
+                    is AuthRepository.KakaoLoginOutcome.LoggedIn -> goToHome()
+                    is AuthRepository.KakaoLoginOutcome.NeedsSignup -> goToSocialSignup(outcome.info)
+                }
+                is AuthRepository.AuthResult.ApiError -> Toast.makeText(
+                    this@LoginActivity, result.message ?: "로그인에 실패했습니다", Toast.LENGTH_SHORT
+                ).show()
+                is AuthRepository.AuthResult.NetworkError -> Toast.makeText(
+                    this@LoginActivity, "네트워크 연결을 확인해 주세요", Toast.LENGTH_SHORT
+                ).show()
+            }
+        }
+    }
+
+    private fun goToHome() {
+        startActivity(Intent(this, HomeActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        })
+    }
+
+    private fun goToSocialSignup(info: AuthRepository.SignupRequired) {
+        startActivity(Intent(this, SocialSignupActivity::class.java).apply {
+            putExtra(SocialSignupActivity.EXTRA_SOCIAL_SIGNUP_TOKEN, info.socialSignupToken)
+            putExtra(SocialSignupActivity.EXTRA_EXPIRES_IN, info.expiresIn)
+        })
     }
 
     private fun lp() = LinearLayout.LayoutParams(matchParent, wrapContent)

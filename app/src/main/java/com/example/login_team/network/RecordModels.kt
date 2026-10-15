@@ -64,16 +64,19 @@ data class OverallReviewDto(
     val contentId: Int,
     val reviewText: String,
     val createdAt: String? = null,
-    val updatedAt: String? = null
+    val updatedAt: String? = null,
+    val emotionIds: List<Int> = emptyList()
 )
 
 data class OverallReviewCreateRequest(
     val userId: Int,
-    val reviewText: String
+    val reviewText: String,
+    val emotionIds: List<Int>? = null
 )
 
 data class OverallReviewUpdateRequest(
-    val reviewText: String
+    val reviewText: String? = null,
+    val emotionIds: List<Int>? = null
 )
 
 data class OverallReviewIdResponse(

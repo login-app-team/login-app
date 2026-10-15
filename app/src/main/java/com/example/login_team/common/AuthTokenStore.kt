@@ -1,0 +1,62 @@
+package com.example.login_team.common
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKeys
+
+// 서버 세션 토큰 보관소 (KAKAO_LOGIN_SIGNUP_API_SPEC.md 11번: refresh token은 암호화 저장,
+// access token은 메모리에서만 관리 — Logcat/분석 이벤트에 남기지 않는다).
+// refreshToken은 프로세스 생존 중에는 메모리 캐시도 같이 쓴다. 디스크 접근을 줄이고,
+// init(context)을 호출하지 않은 상태(예: 순수 JVM 단위 테스트)에서도 동작하게 하기 위함이다.
+object AuthTokenStore {
+
+    private const val PREF_NAME = "auth_secure_prefs"
+    private const val KEY_REFRESH_TOKEN = "refresh_token"
+
+    @Volatile private var accessToken: String? = null
+    @Volatile private var userId: String? = null
+    @Volatile private var nickname: String? = null
+    @Volatile private var refreshTokenCache: String? = null
+
+    @Volatile private var prefs: SharedPreferences? = null
+
+    fun init(context: Context) {
+        if (prefs != null) return
+        val masterKeyAlias = MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC)
+        prefs = EncryptedSharedPreferences.create(
+            PREF_NAME,
+            masterKeyAlias,
+            context.applicationContext,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+        )
+        refreshTokenCache = prefs?.getString(KEY_REFRESH_TOKEN, null)
+    }
+
+    fun save(accessToken: String, refreshToken: String, userId: String, nickname: String) {
+        this.accessToken = accessToken
+        this.userId = userId
+        this.nickname = nickname
+        refreshTokenCache = refreshToken
+        prefs?.edit()?.putString(KEY_REFRESH_TOKEN, refreshToken)?.apply()
+    }
+
+    fun getAccessToken(): String? = accessToken
+
+    fun getRefreshToken(): String? = refreshTokenCache
+
+    fun getUserId(): String? = userId
+
+    fun getNickname(): String? = nickname
+
+    fun hasSession(): Boolean = !getRefreshToken().isNullOrBlank()
+
+    fun clear() {
+        accessToken = null
+        userId = null
+        nickname = null
+        refreshTokenCache = null
+        prefs?.edit()?.remove(KEY_REFRESH_TOKEN)?.apply()
+    }
+}
