@@ -389,7 +389,8 @@ class ReviewRecordActivity : AppCompatActivity() {
             val ok = if (isEditMode) {
                 RecordRepository.updateReview(
                     editRecordId,
-                    RecordRepository.ReviewRecord(contentTitle = contentTitle, reviewText = reviewText, savedAt = originalSavedAt, emotionIndex = selectedEmotionIndex)
+                    RecordRepository.ReviewRecord(contentTitle = contentTitle, reviewText = reviewText, savedAt = originalSavedAt, emotionIndex = selectedEmotionIndex),
+                    originalEmotionIndex
                 )
             } else {
                 RecordRepository.saveReview(

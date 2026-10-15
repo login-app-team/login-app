@@ -6,6 +6,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.InputType
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -22,15 +23,25 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import com.example.login_team.LoginApp
 import com.example.login_team.R
 import com.example.login_team.common.AuthRepository
 import com.example.login_team.home.HomeActivity
 import com.example.login_team.onboarding.OnboardingActivity
+import com.kakao.sdk.auth.model.OAuthToken
+import com.kakao.sdk.common.model.ClientError
+import com.kakao.sdk.common.model.ClientErrorCause
+import com.kakao.sdk.user.UserApiClient
 import kotlinx.coroutines.launch
 
 class LoginActivity : AppCompatActivity() {
 
+    companion object {
+        private const val TAG = "LoginActivity"
+    }
+
     private lateinit var root: FrameLayout
+    private var kakaoLoginInProgress = false
     private var statusBarInset = 0
     private var navigationBarInset = 0
 
@@ -263,18 +274,53 @@ class LoginActivity : AppCompatActivity() {
     }
 
     // ─── 카카오 로그인 (KAKAO_LOGIN_SIGNUP_API_SPEC.md) ───
+    // 카카오톡이 설치돼 있으면 카카오톡으로, 아니면(또는 실패하면) 카카오계정 웹 로그인으로 진행한다.
+    // 카카오 access token은 서버 교환에만 쓰고 저장하거나 로그에 남기지 않는다.
     private fun onKakaoLoginClicked() {
-        // TODO: 카카오 SDK 연동 후 아래로 교체.
-        //   UserApiClient.instance.loginWithKakaoAccount(this) { token, error ->
-        //       if (token != null) handleKakaoAccessToken(token.accessToken)
-        //   }
-        // SDK가 아직 앱에 추가되지 않아 실제 카카오 access token을 받을 수 없는 상태다.
-        Toast.makeText(this, "카카오 SDK 연동이 아직 준비되지 않았습니다", Toast.LENGTH_SHORT).show()
+        if (!LoginApp.isKakaoConfigured()) {
+            Toast.makeText(this, "카카오 앱 키가 설정되지 않았습니다 (local.properties)", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (kakaoLoginInProgress) return
+        kakaoLoginInProgress = true
+
+        val accountCallback: (OAuthToken?, Throwable?) -> Unit = { token, error ->
+            onKakaoSdkResult(token, error)
+        }
+        val client = UserApiClient.instance
+        if (client.isKakaoTalkLoginAvailable(this)) {
+            client.loginWithKakaoTalk(this) { token, error ->
+                when {
+                    error is ClientError && error.reason == ClientErrorCause.Cancelled ->
+                        onKakaoSdkResult(null, error)
+                    error != null ->
+                        client.loginWithKakaoAccount(this, callback = accountCallback)
+                    else -> onKakaoSdkResult(token, null)
+                }
+            }
+        } else {
+            client.loginWithKakaoAccount(this, callback = accountCallback)
+        }
+    }
+
+    private fun onKakaoSdkResult(token: OAuthToken?, error: Throwable?) {
+        if (token != null) {
+            handleKakaoAccessToken(token.accessToken)
+            return
+        }
+        kakaoLoginInProgress = false
+        val cancelled = error is ClientError && error.reason == ClientErrorCause.Cancelled
+        if (!cancelled) {
+            Log.w(TAG, "Kakao SDK login failed: ${error?.javaClass?.simpleName}")
+            Toast.makeText(this, "카카오 로그인에 실패했습니다", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun handleKakaoAccessToken(kakaoAccessToken: String) {
         lifecycleScope.launch {
-            when (val result = AuthRepository.kakaoLogin(kakaoAccessToken)) {
+            val result = AuthRepository.kakaoLogin(kakaoAccessToken)
+            kakaoLoginInProgress = false
+            when (result) {
                 is AuthRepository.AuthResult.Success -> when (val outcome = result.data) {
                     is AuthRepository.KakaoLoginOutcome.LoggedIn -> goToHome()
                     is AuthRepository.KakaoLoginOutcome.NeedsSignup -> goToSocialSignup(outcome.info)

@@ -23,12 +23,16 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.login_team.R
+import androidx.lifecycle.lifecycleScope
 import com.example.login_team.auth.GenreSelectionActivity
+import com.example.login_team.auth.LoginActivity
 import com.example.login_team.auth.OttSelectionActivity
 import com.example.login_team.auth.TastePreferenceActivity
+import com.example.login_team.common.AuthRepository
 import com.example.login_team.common.AvatarHelper
 import com.example.login_team.common.NavBarHelper
 import com.example.login_team.common.UserPreferencesStore
+import kotlinx.coroutines.launch
 
 class MyPageActivity : AppCompatActivity() {
 
@@ -286,6 +290,20 @@ class MyPageActivity : AppCompatActivity() {
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             includeFontPadding = false
             paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onLogoutClicked(this) }
+        }
+    }
+
+    // 로컬 세션은 AuthRepository.logout()이 즉시 지우고, 서버 세션 폐기는 실패해도 로그아웃을 막지 않는다.
+    private fun onLogoutClicked(button: View) {
+        button.isEnabled = false
+        lifecycleScope.launch {
+            AuthRepository.logout()
+            startActivity(Intent(this@MyPageActivity, LoginActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            })
         }
     }
 

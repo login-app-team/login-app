@@ -113,18 +113,21 @@ object AuthRepository {
 
     // ─── 세션 갱신 ───
     suspend fun refreshSession(): AuthResult<AuthSession> {
-        val waiting = refreshMutex.withLock { inFlightRefresh }
-        if (waiting != null) return waiting.await()
-
+        // 확인과 등록을 한 잠금 안에서 해야 두 요청이 같은 refresh token을 동시에 보내지 않는다.
+        // (서버는 이미 사용된 refresh token이 다시 오면 세션 전체를 폐기한다.)
         val deferred = CompletableDeferred<AuthResult<AuthSession>>()
-        refreshMutex.withLock { inFlightRefresh = deferred }
+        val waiting = refreshMutex.withLock {
+            inFlightRefresh ?: run { inFlightRefresh = deferred; null }
+        }
+        if (waiting != null) return waiting.await()
 
         val result: AuthResult<AuthSession> = try {
             val refreshToken = AuthTokenStore.getRefreshToken()
             if (refreshToken == null) {
                 AuthResult.ApiError(401, "INVALID_REFRESH_TOKEN", "저장된 refresh token이 없습니다")
             } else {
-                val response = ApiClient.service.refreshToken(TokenRefreshRequest(refreshToken))
+                // 401 Authenticator 안에서도 호출되므로 Bearer 부착·재시도가 없는 authService를 쓴다.
+                val response = ApiClient.authService.refreshToken(TokenRefreshRequest(refreshToken))
                 if (!response.isSuccessful) {
                     val error = apiError(response)
                     if (error.code == "INVALID_REFRESH_TOKEN") clearSession()

@@ -16,7 +16,6 @@ import java.util.*
 object RecordRepository {
 
     private const val TAG = "RecordRepository"
-    private const val USER_ID = 1 // TODO: 로그인 붙으면 실제 로그인 사용자 ID로 교체
 
     private val dateFmt = SimpleDateFormat("yyyy.MM.dd", Locale.getDefault())
     private val isoFmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.getDefault())
@@ -28,6 +27,12 @@ object RecordRepository {
 
     private fun emotionIndexToId(index: Int): Int? = EMOTION_IDS.getOrNull(index)
     private fun emotionIdToIndex(id: Int): Int = EMOTION_IDS.indexOf(id)
+
+    // null이면 요청에서 emotionIds가 빠진다(Gson은 null 필드를 직렬화하지 않음) → 서버가 기존 감정을 유지.
+    internal fun reviewEmotionIdsForUpdate(selectedIndex: Int, originalIndex: Int): List<Int>? {
+        if (selectedIndex == originalIndex) return null
+        return emotionIndexToId(selectedIndex)?.let { listOf(it) } ?: emptyList()
+    }
 
     fun today(): String = dateFmt.format(Date())
 
@@ -94,7 +99,6 @@ object RecordRepository {
             val response = ApiClient.service.createSceneRecord(
                 contentId,
                 SceneRecordCreateRequest(
-                    userId = USER_ID,
                     episodeNumber = episodeLabelToNumber(r.episode),
                     sceneTitle = r.sceneName,
                     sceneTime = startTimeToSeconds(r.timeRange),
@@ -112,7 +116,7 @@ object RecordRepository {
     suspend fun getHighlights(contentId: Int, contentTitle: String): List<HighlightRecord> {
         if (contentId <= 0) return emptyList()
         return try {
-            val response = ApiClient.service.getSceneRecords(contentId, userId = USER_ID)
+            val response = ApiClient.service.getSceneRecords(contentId)
             if (!response.isSuccessful) return emptyList()
             response.body()?.sceneRecords.orEmpty().map { dto ->
                 HighlightRecord(
@@ -159,7 +163,6 @@ object RecordRepository {
             val response = ApiClient.service.createOverallReview(
                 contentId,
                 OverallReviewCreateRequest(
-                    userId = USER_ID,
                     reviewText = r.reviewText,
                     emotionIds = if (emotionId != null) listOf(emotionId) else null
                 )
@@ -174,7 +177,7 @@ object RecordRepository {
     suspend fun getReviews(contentId: Int, contentTitle: String): List<ReviewRecord> {
         if (contentId <= 0) return emptyList()
         return try {
-            val response = ApiClient.service.getOverallReviews(contentId, userId = USER_ID)
+            val response = ApiClient.service.getOverallReviews(contentId)
             if (!response.isSuccessful) return emptyList()
             response.body()?.overallReviews.orEmpty().map { dto ->
                 ReviewRecord(
@@ -191,14 +194,16 @@ object RecordRepository {
         }
     }
 
-    suspend fun updateReview(overallReviewId: Int, updated: ReviewRecord): Boolean {
+    // 화면은 감정 하나만 보여 주지만 서버 총평에는 emotionIds가 여러 개 있을 수 있다.
+    // 감정을 바꾸지 않았으면 emotionIds를 생략해 서버의 기존 감정 전체를 보존하고(RECORD_API_SPEC 5.3),
+    // 사용자가 감정을 바꾼 경우에만 새로 고른 감정으로 교체한다.
+    suspend fun updateReview(overallReviewId: Int, updated: ReviewRecord, originalEmotionIndex: Int): Boolean {
         return try {
-            val emotionId = emotionIndexToId(updated.emotionIndex)
             val response = ApiClient.service.updateOverallReview(
                 overallReviewId,
                 OverallReviewUpdateRequest(
                     reviewText = updated.reviewText,
-                    emotionIds = if (emotionId != null) listOf(emotionId) else emptyList()
+                    emotionIds = reviewEmotionIdsForUpdate(updated.emotionIndex, originalEmotionIndex)
                 )
             )
             response.isSuccessful
@@ -216,7 +221,6 @@ object RecordRepository {
             val response = ApiClient.service.createEpisodeRecord(
                 contentId,
                 EpisodeRecordCreateRequest(
-                    userId = USER_ID,
                     episodeNumber = episodeLabelToNumber(r.episode) ?: 1,
                     reviewText = r.note,
                     emotionIds = if (emotionId != null) listOf(emotionId) else null
@@ -232,7 +236,7 @@ object RecordRepository {
     suspend fun getEpisodes(contentId: Int, contentTitle: String): List<EpisodeRecord> {
         if (contentId <= 0) return emptyList()
         return try {
-            val response = ApiClient.service.getEpisodeRecords(contentId, userId = USER_ID)
+            val response = ApiClient.service.getEpisodeRecords(contentId)
             if (!response.isSuccessful) return emptyList()
             response.body()?.episodeRecords.orEmpty().map { dto ->
                 EpisodeRecord(
@@ -273,7 +277,7 @@ object RecordRepository {
     // "기록 완료"를 구분할 방법이 없다. 그래서 기록이 하나라도 있는 콘텐츠는 전부 "기록 완료"로 취급한다.
     suspend fun getRecordedContents(): List<RecordedContentDto> {
         return try {
-            val response = ApiClient.service.getRecordedContents(userId = USER_ID, size = 100)
+            val response = ApiClient.service.getRecordedContents(size = 100)
             if (!response.isSuccessful) return emptyList()
             response.body()?.contents.orEmpty()
         } catch (e: Exception) {
