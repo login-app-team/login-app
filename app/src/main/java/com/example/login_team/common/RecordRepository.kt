@@ -18,7 +18,11 @@ object RecordRepository {
     private const val TAG = "RecordRepository"
 
     private val dateFmt = SimpleDateFormat("yyyy.MM.dd", Locale.getDefault())
-    private val isoFmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.getDefault())
+    // 서버가 주는 'Z' 접미사는 UTC를 의미하므로, 파싱 시 UTC로 해석해야 로컬 시간대로 올바르게 환산된다.
+    // (기기 기본 시간대로 그냥 파싱하면 자정 근처 기록의 날짜가 하루 어긋날 수 있다.)
+    private val isoFmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.getDefault()).apply {
+        timeZone = TimeZone.getTimeZone("UTC")
+    }
 
     // EmotionIcons.drawables 순서(0=excited,1=interested,2=angry,3=thinking,4=sad)를
     // 서버 emotionId(1=설레요,2=인상적이에요,3=흥미로워요,4=화나요,5=슬퍼요)로 매핑.
@@ -273,16 +277,26 @@ object RecordRepository {
     }
 
     // ─── 아카이빙: 기록이 있는 콘텐츠 목록 ───
-    // 주의: 서버에 watch_status(보는 중/다 봄) 조회 API가 없어서(PUT만 존재) "기록 중"과
-    // "기록 완료"를 구분할 방법이 없다. 그래서 기록이 하나라도 있는 콘텐츠는 전부 "기록 완료"로 취급한다.
+    // "기록 중"/"기록 완료" 구분은 서버가 각 항목에 내려주는 archiveStatus를 그대로 쓴다
+    // (총평이 있으면 COMPLETED, 명장면/회차만 있으면 IN_PROGRESS — 서버 정책).
+    // 한 번에 최대 size(100)개만 오므로, 다음 페이지가 더 있으면(반환 개수 == size) 이어서 가져온다.
     suspend fun getRecordedContents(): List<RecordedContentDto> {
+        val pageSize = 100
+        val all = mutableListOf<RecordedContentDto>()
         return try {
-            val response = ApiClient.service.getRecordedContents(size = 100)
-            if (!response.isSuccessful) return emptyList()
-            response.body()?.contents.orEmpty()
+            var page = 0
+            while (page < 20) { // 안전장치: 비정상 응답으로 무한 루프에 빠지지 않도록 상한을 둔다.
+                val response = ApiClient.service.getRecordedContents(page = page, size = pageSize)
+                if (!response.isSuccessful) break
+                val chunk = response.body()?.contents.orEmpty()
+                all.addAll(chunk)
+                if (chunk.size < pageSize) break
+                page++
+            }
+            all
         } catch (e: Exception) {
             Log.e(TAG, "getRecordedContents error: ${e.message}", e)
-            emptyList()
+            all
         }
     }
 }

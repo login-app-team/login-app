@@ -97,7 +97,7 @@ class SocialSignupActivity : AppCompatActivity() {
 
         root.addView(
             TextView(this).apply {
-                text = "카카오 계정으로 처음 로그인하셨네요. 리트컷에서 사용할 닉네임을 정해주세요."
+                text = "카카오 계정으로 처음 로그인하셨네요. 릿컷에서 사용할 닉네임을 정해주세요."
                 setTextColor(Color.parseColor("#B7B7B8"))
                 textSize = ssp(13)
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)

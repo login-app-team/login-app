@@ -5,6 +5,7 @@ import com.example.login_team.network.ApiClient
 import com.example.login_team.network.AuthErrorBody
 import com.example.login_team.network.AuthSessionBody
 import com.example.login_team.network.KakaoLoginRequest
+import com.example.login_team.network.MeUserDto
 import com.example.login_team.network.SocialSignupRequest
 import com.example.login_team.network.TokenRefreshRequest
 import com.google.gson.Gson
@@ -176,16 +177,16 @@ object AuthRepository {
     }
 
     // ─── 내 정보 ───
-    suspend fun getMe(): AuthResult<String> {
-        val accessToken = AuthTokenStore.getAccessToken()
-            ?: return AuthResult.ApiError(401, "AUTHENTICATION_REQUIRED", "로그인이 필요합니다")
+    // Authorization은 AuthInterceptor가 자동으로 붙인다. 메모리 access token이 없어도(예: 앱
+    // 재시작 직후) 호출해서, 401이면 TokenAuthenticator가 저장된 refresh token으로 복구를 시도한다.
+    suspend fun getMe(): AuthResult<MeUserDto> {
         return try {
-            val response = ApiClient.service.getMe("Bearer $accessToken")
-            val id = response.body()?.user?.id
+            val response = ApiClient.service.getMe()
+            val user = response.body()?.user
             when {
                 !response.isSuccessful -> apiError(response)
-                id == null -> AuthResult.ApiError(response.code(), null, "서버 응답 형식이 올바르지 않습니다")
-                else -> AuthResult.Success(id)
+                user == null -> AuthResult.ApiError(response.code(), null, "서버 응답 형식이 올바르지 않습니다")
+                else -> AuthResult.Success(user)
             }
         } catch (e: Exception) {
             Log.e(TAG, "getMe error: ${e.message}", e)

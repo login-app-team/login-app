@@ -20,6 +20,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import coil.load
 import com.example.login_team.R
 import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.RecordRepository
@@ -40,6 +41,7 @@ class EpisodeRecordActivity : AppCompatActivity() {
     private var contentId = 0
     private var editRecordId = 0
     private var selectedEpisode = 1
+    private var posterUrl: String? = null
 
     private var isEditMode = false
     private var originalEpisode = ""
@@ -60,6 +62,7 @@ class EpisodeRecordActivity : AppCompatActivity() {
         contentId    = intent.getIntExtra("contentId", 0)
         isEditMode   = intent.getBooleanExtra("editMode", false)
         editRecordId = intent.getIntExtra("editRecordId", 0)
+        posterUrl    = intent.getStringExtra("posterUrl")
 
         if (isEditMode) {
             originalEpisode = intent.getStringExtra("editEpisode") ?: ""
@@ -132,30 +135,14 @@ class EpisodeRecordActivity : AppCompatActivity() {
         })
     }
 
-    private fun posterResFor(title: String): Int? = when (title) {
-        "웰컴투 삼달리" -> R.drawable.archive_watching_01
-        "구르미 그린 달빛" -> R.drawable.archive_poster_04
-        "뷰티 인사이드" -> R.drawable.archive_watching_03
-        "치즈인더트랩" -> R.drawable.archive_poster_06
-        "도깨비" -> R.drawable.archive_poster_02
-        "무빙" -> R.drawable.archive_poster_05
-        "이태원 클라쓰" -> R.drawable.archive_poster_11
-        "도도솔솔라라솔" -> R.drawable.archive_watching_04
-        "사랑의 불시착" -> R.drawable.archive_poster_10
-        "옷소매 붉은 끝동" -> R.drawable.archive_poster_08
-        else -> null
-    }
-
     private fun buildPosterSection(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), 0, dp(16), 0)
 
-            val posterRes = posterResFor(contentTitle)
-            val posterView: View = if (posterRes != null) {
+            val posterView: View = if (!posterUrl.isNullOrBlank()) {
                 ImageView(this@EpisodeRecordActivity).apply {
-                    setImageResource(posterRes)
                     scaleType = ImageView.ScaleType.CENTER_CROP
                     clipToOutline = true
                     outlineProvider = object : ViewOutlineProvider() {
@@ -164,6 +151,7 @@ class EpisodeRecordActivity : AppCompatActivity() {
                         }
                     }
                     elevation = dp(4).toFloat()
+                    load(posterUrl) { crossfade(true); allowHardware(false) }
                 }
             } else {
                 FrameLayout(this@EpisodeRecordActivity).apply {
@@ -443,6 +431,7 @@ class EpisodeRecordActivity : AppCompatActivity() {
                         Intent(this@EpisodeRecordActivity, EpisodeArchiveActivity::class.java)
                             .putExtra("title", contentTitle)
                             .putExtra("contentId", contentId)
+                            .putExtra("posterUrl", posterUrl)
                             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
                     )
                 } else {

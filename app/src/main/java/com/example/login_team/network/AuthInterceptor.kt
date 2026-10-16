@@ -12,9 +12,19 @@ import okhttp3.Route
 private const val AUTHORIZATION = "Authorization"
 private const val BEARER_PREFIX = "Bearer "
 
-// /api/auth/** 는 Bearer 자동 부착·자동 갱신 대상이 아니다.
-// (카카오 교환·가입·refresh는 Bearer 없이 호출하고, logout·me는 호출부에서 헤더를 직접 넣는다.)
-internal fun HttpUrl.isAuthEndpoint(): Boolean = encodedPath.contains("/auth/")
+// 백엔드 Bearer 없이 호출하는 공개 인증 API만 자동 부착·자동 갱신 대상에서 뺀다.
+// (카카오 교환·가입·refresh는 바디에 별도 토큰을 담아 호출한다.) logout·me는 보호 API이므로
+// 여기 포함되지 않고, 다른 보호 API와 동일하게 Bearer 자동 부착과 401 refresh 재시도를 받는다.
+private val PUBLIC_AUTH_PATH_SUFFIXES = listOf(
+    "auth/social/kakao",
+    "auth/social/signup",
+    "auth/token/refresh"
+)
+
+internal fun HttpUrl.isAuthEndpoint(): Boolean {
+    val path = encodedPath.trimStart('/')
+    return PUBLIC_AUTH_PATH_SUFFIXES.any { path.endsWith(it) }
+}
 
 // 보호 API 요청에 현재 백엔드 access token을 Authorization: Bearer 로 붙인다.
 // 사용자 식별은 서버가 토큰으로 하므로 userId를 쿼리·본문에 넣지 않는다.

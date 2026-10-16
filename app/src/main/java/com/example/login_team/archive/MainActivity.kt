@@ -71,13 +71,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // 서버에 watch_status(보는 중/다 봄) 조회 API가 없어서(PUT만 존재) "기록 중"과 "기록 완료"를
-    // 구분할 방법이 없다. 그래서 기록이 하나라도 있는 콘텐츠는 전부 "기록 완료"로 취급한다.
+    // "기록 중"/"기록 완료" 구분은 서버가 내려주는 archiveStatus를 그대로 쓴다
+    // (총평이 있으면 COMPLETED, 명장면/회차만 있으면 IN_PROGRESS — 서버 정책).
     private fun RecordedContentDto.toArchiveItem(): ArchiveItem = ArchiveItem(
         id = contentId.toString(),
         type = if (contentType == "MOVIE") ContentType.MOVIE else ContentType.TV,
         title = title,
-        status = ArchiveStatus.COMPLETED,
+        status = if (archiveStatus == "IN_PROGRESS") ArchiveStatus.WATCHING else ArchiveStatus.COMPLETED,
         updatedAt = RecordRepository.formatSavedAt(latestRecordAt),
         posterRes = 0,
         year = releaseYear?.toString() ?: "",
@@ -91,7 +91,7 @@ class MainActivity : AppCompatActivity() {
         val view = if (selectedStatus == ArchiveStatus.COMPLETED) {
             ArchiveCompletedView(this, selectedType, archiveItems, statusBarInset, navigationBarInset, ::setType, ::setStatus)
         } else {
-            ArchiveWatchingView(this, selectedType, archiveItems, statusBarInset, navigationBarInset, ::setType, ::setStatus, ::completeItem)
+            ArchiveWatchingView(this, selectedType, archiveItems, statusBarInset, navigationBarInset, ::setType, ::setStatus)
         }
         root.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
     }
@@ -103,15 +103,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun setStatus(status: ArchiveStatus) {
         selectedStatus = status
-        renderArchive()
-    }
-
-    private fun completeItem(id: String) {
-        val idx = archiveItems.indexOfFirst { it.id == id }
-        if (idx >= 0) {
-            archiveItems[idx] = archiveItems[idx].copy(status = ArchiveStatus.COMPLETED)
-        }
-        selectedStatus = ArchiveStatus.COMPLETED
         renderArchive()
     }
 

@@ -64,7 +64,7 @@ class AuthApiMockTest {
     fun `kakaoLogin - 기존 회원이면 세션을 저장한다`() = runBlocking {
         server.enqueue(
             MockResponse().setResponseCode(200).setBody(
-                """{"accessToken":"ACCESS1","refreshToken":"REFRESH1","tokenType":"Bearer","expiresIn":900,"user":{"id":"7","nickname":"리트컷사용자"}}"""
+                """{"accessToken":"ACCESS1","refreshToken":"REFRESH1","tokenType":"Bearer","expiresIn":900,"user":{"id":"7","nickname":"릿컷사용자"}}"""
             )
         )
 
@@ -98,11 +98,11 @@ class AuthApiMockTest {
     fun `socialSignup - 성공 시 세션을 저장한다`() = runBlocking {
         server.enqueue(
             MockResponse().setResponseCode(201).setBody(
-                """{"accessToken":"ACCESS2","refreshToken":"REFRESH2","tokenType":"Bearer","expiresIn":900,"user":{"id":"7","nickname":"리트컷사용자"}}"""
+                """{"accessToken":"ACCESS2","refreshToken":"REFRESH2","tokenType":"Bearer","expiresIn":900,"user":{"id":"7","nickname":"릿컷사용자"}}"""
             )
         )
 
-        val result = AuthRepository.socialSignup("SIGNUP_TOKEN_1", "리트컷사용자")
+        val result = AuthRepository.socialSignup("SIGNUP_TOKEN_1", "릿컷사용자")
 
         val success = result as AuthRepository.AuthResult.Success
         assertEquals("ACCESS2", success.data.accessToken)
@@ -111,7 +111,7 @@ class AuthApiMockTest {
         val recorded = server.takeRequest()
         val sentBody = recorded.body.readUtf8()
         assertTrue(sentBody.contains("\"socialSignupToken\":\"SIGNUP_TOKEN_1\""))
-        assertTrue(sentBody.contains("\"nickname\":\"리트컷사용자\""))
+        assertTrue(sentBody.contains("\"nickname\":\"릿컷사용자\""))
     }
 
     @Test
@@ -133,10 +133,10 @@ class AuthApiMockTest {
 
     @Test
     fun `refreshSession - 성공하면 refresh token을 새 값으로 교체한다`() = runBlocking {
-        AuthTokenStore.save("OLD_ACCESS", "OLD_REFRESH", "7", "리트컷사용자")
+        AuthTokenStore.save("OLD_ACCESS", "OLD_REFRESH", "7", "릿컷사용자")
         server.enqueue(
             MockResponse().setResponseCode(200).setBody(
-                """{"accessToken":"NEW_ACCESS","refreshToken":"NEW_REFRESH","tokenType":"Bearer","expiresIn":900,"user":{"id":"7","nickname":"리트컷사용자"}}"""
+                """{"accessToken":"NEW_ACCESS","refreshToken":"NEW_REFRESH","tokenType":"Bearer","expiresIn":900,"user":{"id":"7","nickname":"릿컷사용자"}}"""
             )
         )
 
@@ -153,7 +153,7 @@ class AuthApiMockTest {
 
     @Test
     fun `refreshSession - 401 INVALID_REFRESH_TOKEN이면 로컬 세션을 지운다`() = runBlocking {
-        AuthTokenStore.save("OLD_ACCESS", "OLD_REFRESH", "7", "리트컷사용자")
+        AuthTokenStore.save("OLD_ACCESS", "OLD_REFRESH", "7", "릿컷사용자")
         server.enqueue(
             MockResponse().setResponseCode(401).setBody(
                 """{"success":false,"code":"INVALID_REFRESH_TOKEN","message":"INVALID_REFRESH_TOKEN"}"""
@@ -169,10 +169,10 @@ class AuthApiMockTest {
 
     @Test
     fun `refreshSession - 동시에 여러 번 호출해도 서버에는 한 번만 요청한다`() = runBlocking {
-        AuthTokenStore.save("OLD_ACCESS", "OLD_REFRESH", "7", "리트컷사용자")
+        AuthTokenStore.save("OLD_ACCESS", "OLD_REFRESH", "7", "릿컷사용자")
         server.enqueue(
             MockResponse().setResponseCode(200).setBody(
-                """{"accessToken":"NEW_ACCESS","refreshToken":"NEW_REFRESH","tokenType":"Bearer","expiresIn":900,"user":{"id":"7","nickname":"리트컷사용자"}}"""
+                """{"accessToken":"NEW_ACCESS","refreshToken":"NEW_REFRESH","tokenType":"Bearer","expiresIn":900,"user":{"id":"7","nickname":"릿컷사용자"}}"""
             )
         )
 
@@ -190,7 +190,7 @@ class AuthApiMockTest {
 
     @Test
     fun `logout - 세션이 있으면 Bearer 헤더로 서버 세션을 폐기한다`() = runBlocking {
-        AuthTokenStore.save("ACCESS1", "REFRESH1", "7", "리트컷사용자")
+        AuthTokenStore.save("ACCESS1", "REFRESH1", "7", "릿컷사용자")
         server.enqueue(MockResponse().setResponseCode(200).setBody("""{"success":true}"""))
 
         val result = AuthRepository.logout()
@@ -214,28 +214,38 @@ class AuthApiMockTest {
     // ─── GET /api/auth/me ───
 
     @Test
-    fun `getMe - 세션이 있으면 사용자 id를 반환한다`() = runBlocking {
-        AuthTokenStore.save("ACCESS1", "REFRESH1", "7", "리트컷사용자")
-        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"user":{"id":"7"}}"""))
+    fun `getMe - 세션이 있으면 사용자 정보를 반환한다`() = runBlocking {
+        AuthTokenStore.save("ACCESS1", "REFRESH1", "7", "릿컷사용자")
+        server.enqueue(MockResponse().setResponseCode(200).setBody("""{"user":{"id":"7","nickname":"릿컷사용자"}}"""))
 
         val result = AuthRepository.getMe() as AuthRepository.AuthResult.Success
 
-        assertEquals("7", result.data)
+        assertEquals("7", result.data.id)
+        assertEquals("릿컷사용자", result.data.nickname)
         val recorded = server.takeRequest()
         assertEquals("Bearer ACCESS1", recorded.getHeader("Authorization"))
     }
 
+    // Authorization은 AuthInterceptor가 붙이므로, 세션이 없으면 헤더 없이 호출되고 서버의 401을 그대로 받는다
+    // (TokenAuthenticator는 저장된 refresh token이 없으면 재시도하지 않는다).
     @Test
-    fun `getMe - 세션이 없으면 네트워크 호출 없이 AUTHENTICATION_REQUIRED를 반환한다`() = runBlocking {
+    fun `getMe - 세션이 없으면 Authorization 없이 호출하고 서버 401을 그대로 반환한다`() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(401).setBody(
+                """{"success":false,"code":"AUTHENTICATION_REQUIRED","message":"AUTHENTICATION_REQUIRED"}"""
+            )
+        )
+
         val result = AuthRepository.getMe() as AuthRepository.AuthResult.ApiError
 
         assertEquals("AUTHENTICATION_REQUIRED", result.code)
-        assertEquals(0, server.requestCount)
+        val recorded = server.takeRequest()
+        assertNull(recorded.getHeader("Authorization"))
     }
 
     @Test
     fun `getMe - 429 RATE_LIMITED 오류 코드를 파싱한다`() = runBlocking {
-        AuthTokenStore.save("ACCESS1", "REFRESH1", "7", "리트컷사용자")
+        AuthTokenStore.save("ACCESS1", "REFRESH1", "7", "릿컷사용자")
         server.enqueue(
             MockResponse().setResponseCode(429).setBody(
                 """{"success":false,"code":"RATE_LIMITED","message":"RATE_LIMITED"}"""

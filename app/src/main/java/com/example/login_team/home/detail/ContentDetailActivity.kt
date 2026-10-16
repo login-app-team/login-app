@@ -34,6 +34,7 @@ class ContentDetailActivity : AppCompatActivity() {
     private var releaseDate = ""
     private var contentId = 0
     private var isFavorite = false
+    private var posterUrl: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,7 +62,7 @@ class ContentDetailActivity : AppCompatActivity() {
         val description = intent.getStringExtra("description") ?: ""
         val cast = intent.getStringArrayListExtra("cast") ?: emptyList<String>()
         val posterRes = intent.getIntExtra("posterRes", 0)
-        val posterUrl = intent.getStringExtra("posterUrl")
+        posterUrl = intent.getStringExtra("posterUrl")
 
         if (posterUrl != null) {
             findViewById<ImageView>(R.id.imgHero).load(posterUrl) { crossfade(true); allowHardware(false) }
@@ -121,6 +122,7 @@ class ContentDetailActivity : AppCompatActivity() {
                     .putExtra("releaseDate", releaseDate)
                     .putExtra("contentType", "movie")
                     .putExtra("contentId", contentId)
+                    .putExtra("posterUrl", posterUrl)
             )
         }
         findViewById<View>(R.id.fabRecord).setOnClickListener { showRecordTypeDialog(contentTitle) }
@@ -154,6 +156,7 @@ class ContentDetailActivity : AppCompatActivity() {
                             .putExtra("emotionIndex", r.emotionIndex)
                             .putExtra("contentId", contentId)
                             .putExtra("editRecordId", r.id)
+                            .putExtra("posterUrl", posterUrl)
                     )
                 }
             } ?: run { rCard1.visibility = View.GONE }
@@ -292,6 +295,7 @@ class ContentDetailActivity : AppCompatActivity() {
                     .putExtra("releaseDate", releaseDate)
                     .putExtra("contentType", "movie")
                     .putExtra("contentId", contentId)
+                    .putExtra("posterUrl", posterUrl)
             )
         }
 
