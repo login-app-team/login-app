@@ -58,7 +58,6 @@ interface ApiService {
     @GET("contents/{contentId}/scene-records")
     suspend fun getSceneRecords(
         @Path("contentId") contentId: Int,
-        @Query("userId") userId: Int? = null,
         @Query("page") page: Int? = null,
         @Query("size") size: Int? = null
     ): Response<SceneRecordsListResponse>
@@ -84,7 +83,6 @@ interface ApiService {
     @GET("contents/{contentId}/overall-reviews")
     suspend fun getOverallReviews(
         @Path("contentId") contentId: Int,
-        @Query("userId") userId: Int? = null,
         @Query("page") page: Int? = null,
         @Query("size") size: Int? = null
     ): Response<OverallReviewsListResponse>
@@ -110,7 +108,6 @@ interface ApiService {
     @GET("contents/{contentId}/episode-records")
     suspend fun getEpisodeRecords(
         @Path("contentId") contentId: Int,
-        @Query("userId") userId: Int? = null,
         @Query("episodeNumber") episodeNumber: Int? = null,
         @Query("page") page: Int? = null,
         @Query("size") size: Int? = null
@@ -136,14 +133,12 @@ interface ApiService {
     // ─── 콘텐츠 상세용 통합 레코드 조회 ───
     @GET("contents/{contentId}/records")
     suspend fun getContentRecords(
-        @Path("contentId") contentId: Int,
-        @Query("userId") userId: Int? = null
+        @Path("contentId") contentId: Int
     ): Response<ContentRecordsResponse>
 
     // ─── 아카이빙: 기록이 있는 콘텐츠 목록 ───
     @GET("records/contents")
     suspend fun getRecordedContents(
-        @Query("userId") userId: Int,
         @Query("page") page: Int? = null,
         @Query("size") size: Int? = null
     ): Response<RecordedContentsResponse>

@@ -32,8 +32,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.doOnLayout
 import com.example.login_team.R
+import com.example.login_team.common.AuthTokenStore
 import com.example.login_team.common.UserPreferencesStore
 import com.example.login_team.home.HomeActivity
+import com.example.login_team.onboarding.OnboardingActivity
 import kotlin.math.abs
 
 class TourActivity : AppCompatActivity() {
@@ -49,11 +51,16 @@ class TourActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // 투어는 앱 최초 실행 때만 보여주고, 이미 본 적이 있으면 바로 홈으로 보낸다
-        if (page == 0 && UserPreferencesStore.hasCompletedTour(this)) {
-            startActivity(Intent(this, HomeActivity::class.java))
-            finish()
-            return
+        // 투어는 앱 최초 실행 때만 보여준다. 로그인 세션이 있으면 홈, 없으면 로그인·가입 입구로 보낸다.
+        if (page == 0) {
+            val destination = startDestination(
+                hasSession = AuthTokenStore.hasSession(),
+                tourCompleted = UserPreferencesStore.hasCompletedTour(this)
+            )
+            if (destination != StartDestination.TOUR) {
+                openDestination(destination)
+                return
+            }
         }
 
         requestWindowFeature(Window.FEATURE_NO_TITLE)
@@ -544,7 +551,16 @@ class TourActivity : AppCompatActivity() {
 
     private fun goHome() {
         UserPreferencesStore.setTourCompleted(this)
-        startActivity(Intent(this, HomeActivity::class.java))
+        openDestination(startDestination(hasSession = AuthTokenStore.hasSession(), tourCompleted = true))
+    }
+
+    private fun openDestination(destination: StartDestination) {
+        val target = when (destination) {
+            StartDestination.HOME -> HomeActivity::class.java
+            StartDestination.ONBOARDING -> OnboardingActivity::class.java
+            StartDestination.TOUR -> return
+        }
+        startActivity(Intent(this, target))
         finish()
     }
 
@@ -568,4 +584,14 @@ class TourActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_PAGE = "page"
     }
+}
+
+enum class StartDestination { HOME, ONBOARDING, TOUR }
+
+// 앱 시작 분기. access token은 메모리에만 있으므로 세션 유무는 refresh token 기준이다.
+// refresh token이 있으면 바로 홈으로 가고, 첫 보호 API 호출에서 TokenAuthenticator가 세션을 복구한다.
+internal fun startDestination(hasSession: Boolean, tourCompleted: Boolean): StartDestination = when {
+    hasSession -> StartDestination.HOME
+    tourCompleted -> StartDestination.ONBOARDING
+    else -> StartDestination.TOUR
 }

@@ -26,8 +26,8 @@ data class SceneRecordDto(
     val updatedAt: String? = null
 )
 
+// 작성자는 서버가 Bearer 토큰으로 판별하므로 userId를 보내지 않는다.
 data class SceneRecordCreateRequest(
-    val userId: Int,
     val episodeNumber: Int? = null,
     val sceneTitle: String,
     val sceneTime: Int,
@@ -69,7 +69,6 @@ data class OverallReviewDto(
 )
 
 data class OverallReviewCreateRequest(
-    val userId: Int,
     val reviewText: String,
     val emotionIds: List<Int>? = null
 )
@@ -106,7 +105,6 @@ data class EpisodeRecordDto(
 )
 
 data class EpisodeRecordCreateRequest(
-    val userId: Int,
     val episodeNumber: Int,
     val reviewText: String,
     val emotionIds: List<Int>? = null
