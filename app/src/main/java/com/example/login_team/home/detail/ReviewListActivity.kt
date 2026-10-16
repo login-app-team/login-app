@@ -28,6 +28,7 @@ class ReviewListActivity : AppCompatActivity() {
     private var releaseDate = ""
     private var contentType = ""
     private var contentId = 0
+    private var posterUrl: String? = null
     private var reviews = listOf<RecordRepository.ReviewRecord>()
 
     private val emotionDrawables = EmotionIcons.drawables
@@ -39,6 +40,7 @@ class ReviewListActivity : AppCompatActivity() {
         releaseDate  = intent.getStringExtra("releaseDate") ?: ""
         contentType  = intent.getStringExtra("contentType") ?: ""
         contentId    = intent.getIntExtra("contentId", 0)
+        posterUrl    = intent.getStringExtra("posterUrl")
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#212121")) }
         setContentView(root)
@@ -130,6 +132,7 @@ class ReviewListActivity : AppCompatActivity() {
                         .putExtra("emotionIndex", record.emotionIndex)
                         .putExtra("contentId", contentId)
                         .putExtra("editRecordId", record.id)
+                        .putExtra("posterUrl", posterUrl)
                 )
             }
 

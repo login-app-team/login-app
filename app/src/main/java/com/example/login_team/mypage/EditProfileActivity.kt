@@ -20,10 +20,13 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.login_team.R
+import com.example.login_team.common.AuthTokenStore
 import com.example.login_team.common.AvatarHelper
 import com.example.login_team.common.UserPreferencesStore
 import java.util.Calendar
 
+// 서버에 프로필 수정 API가 아직 없어서(조회만 가능), 여기서 저장하는 이름/성별/연도는
+// 이 기기에만 남고 다른 기기나 /auth/me 응답에는 반영되지 않는다 (formFields()의 안내 문구 참고).
 class EditProfileActivity : AppCompatActivity() {
 
     private lateinit var root: FrameLayout
@@ -33,8 +36,8 @@ class EditProfileActivity : AppCompatActivity() {
     private lateinit var nameEditText: EditText
     private lateinit var genderValueText: TextView
     private lateinit var yearValueText: TextView
-    private var selectedGender = "여"
-    private var selectedYear = "2000"
+    private var selectedGender = ""
+    private var selectedYear = ""
     private var activePicker: View? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -160,14 +163,19 @@ class EditProfileActivity : AppCompatActivity() {
             addView(
                 textBoxField(
                     "이름",
-                    UserPreferencesStore.getName(this@EditProfileActivity, "릿컷릿컷"),
+                    UserPreferencesStore.getName(this@EditProfileActivity, AuthTokenStore.getNickname().orEmpty()),
                     editable = true
                 ) { nameEditText = it },
                 lp().apply { topMargin = 0 }
             )
-            addView(textBoxField("이메일", "litcutlitcut@gmail.com", editable = false), lp().apply { topMargin = sdp(24) })
             addView(genderDropdownField(), lp().apply { topMargin = sdp(24) })
             addView(yearDropdownField(), lp().apply { topMargin = sdp(24) })
+            addView(TextView(this@EditProfileActivity).apply {
+                text = "이 정보는 이 기기에만 저장되며, 서버 프로필 수정 기능은 추후 제공됩니다."
+                setTextColor(Color.parseColor("#9F9FA1"))
+                textSize = ssp(12)
+                includeFontPadding = false
+            }, lp().apply { topMargin = sdp(12) })
         }
     }
 
@@ -229,7 +237,7 @@ class EditProfileActivity : AppCompatActivity() {
             addView(fieldLabel("성별"), lp())
 
             genderValueText = TextView(this@EditProfileActivity).apply {
-                text = selectedGender
+                text = selectedGender.ifEmpty { "선택" }
                 setTextColor(Color.parseColor("#B7B7B8"))
                 textSize = ssp(12)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -266,7 +274,7 @@ class EditProfileActivity : AppCompatActivity() {
             addView(fieldLabel("태어난 연도"), lp())
 
             yearValueText = TextView(this@EditProfileActivity).apply {
-                text = selectedYear
+                text = selectedYear.ifEmpty { "선택" }
                 setTextColor(Color.parseColor("#B7B7B8"))
                 textSize = ssp(12)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)

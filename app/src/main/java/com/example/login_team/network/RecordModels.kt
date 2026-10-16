@@ -154,7 +154,8 @@ data class RecordedContentDto(
     val overallReviewCount: Int = 0,
     val sceneRecordCount: Int = 0,
     val episodeRecordCount: Int = 0,
-    val latestRecordAt: String? = null
+    val latestRecordAt: String? = null,
+    val archiveStatus: String? = null
 )
 
 data class RecordedContentsResponse(

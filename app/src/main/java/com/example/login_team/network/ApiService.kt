@@ -34,10 +34,9 @@ interface ApiService {
         @Body body: Map<String, String> = emptyMap()
     ): Response<LogoutResponse>
 
+    // Authorization은 AuthInterceptor가 자동으로 붙인다 (401이면 refresh 후 재시도도 자동).
     @GET("auth/me")
-    suspend fun getMe(
-        @Header("Authorization") authorization: String
-    ): Response<MeResponse>
+    suspend fun getMe(): Response<MeResponse>
 
     @GET("contents")
     suspend fun getContents(
@@ -139,6 +138,7 @@ interface ApiService {
     // ─── 아카이빙: 기록이 있는 콘텐츠 목록 ───
     @GET("records/contents")
     suspend fun getRecordedContents(
+        @Query("archiveStatus") archiveStatus: String? = null,
         @Query("page") page: Int? = null,
         @Query("size") size: Int? = null
     ): Response<RecordedContentsResponse>

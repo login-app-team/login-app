@@ -42,7 +42,12 @@ data class LogoutResponse(
 )
 
 data class MeUserDto(
-    val id: String
+    val id: String,
+    val nickname: String? = null,
+    val name: String? = null,
+    val birthDate: String? = null,
+    val gender: String? = null,
+    val profileImageUrl: String? = null
 )
 
 data class MeResponse(

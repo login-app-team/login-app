@@ -26,6 +26,7 @@ class EpisodeArchiveActivity : AppCompatActivity() {
     private var contentTitle = ""
     private var releaseDate = ""
     private var contentId = 0
+    private var posterUrl: String? = null
     private var episodes = listOf<RecordRepository.EpisodeRecord>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,6 +35,7 @@ class EpisodeArchiveActivity : AppCompatActivity() {
         contentTitle = intent.getStringExtra("title") ?: ""
         releaseDate  = intent.getStringExtra("releaseDate") ?: ""
         contentId    = intent.getIntExtra("contentId", 0)
+        posterUrl    = intent.getStringExtra("posterUrl")
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#212121")) }
         setContentView(root)
@@ -127,6 +129,7 @@ class EpisodeArchiveActivity : AppCompatActivity() {
                         .putExtra("emotionIndex", record.emotionIndex)
                         .putExtra("contentId", contentId)
                         .putExtra("editRecordId", record.id)
+                        .putExtra("posterUrl", posterUrl)
                 )
             }
 

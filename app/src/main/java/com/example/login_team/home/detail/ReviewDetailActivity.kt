@@ -15,6 +15,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import coil.load
 import com.example.login_team.R
 import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.RecordRepository
@@ -35,6 +36,7 @@ class ReviewDetailActivity : AppCompatActivity() {
     private var emotionIndex = -1
     private var contentId = 0
     private var editRecordId = 0
+    private var posterUrl: String? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -48,6 +50,7 @@ class ReviewDetailActivity : AppCompatActivity() {
         emotionIndex = intent.getIntExtra("emotionIndex", -1)
         contentId    = intent.getIntExtra("contentId", 0)
         editRecordId = intent.getIntExtra("editRecordId", 0)
+        posterUrl    = intent.getStringExtra("posterUrl")
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#212121")) }
         setContentView(root)
@@ -69,8 +72,9 @@ class ReviewDetailActivity : AppCompatActivity() {
         if (!::root.isInitialized) return
         lifecycleScope.launch {
             val latest = RecordRepository.getReviews(contentId, contentTitle).find { it.id == editRecordId }
-            if (latest != null && latest.reviewText != reviewText) {
+            if (latest != null && (latest.reviewText != reviewText || latest.emotionIndex != emotionIndex)) {
                 reviewText = latest.reviewText
+                emotionIndex = latest.emotionIndex
                 buildUI()
             }
         }
@@ -116,21 +120,6 @@ class ReviewDetailActivity : AppCompatActivity() {
         })
     }
 
-    private fun posterResFor(title: String): Int? = when (title) {
-        "웰컴투 삼달리" -> R.drawable.archive_watching_01
-        "구르미 그린 달빛" -> R.drawable.archive_poster_04
-        "뷰티 인사이드" -> R.drawable.archive_watching_03
-        "치즈인더트랩" -> R.drawable.archive_poster_06
-        "도깨비" -> R.drawable.archive_poster_02
-        "무빙" -> R.drawable.archive_poster_05
-        "왕과사는남자" -> R.drawable.poster_wanggwa_sanun_namja
-        "이태원 클라쓰" -> R.drawable.archive_poster_11
-        "도도솔솔라라솔" -> R.drawable.archive_watching_04
-        "사랑의 불시착" -> R.drawable.archive_poster_10
-        "옷소매 붉은 끝동" -> R.drawable.archive_poster_08
-        else -> null
-    }
-
     private val emotionDrawables = EmotionIcons.drawables
 
     private fun buildPosterSection(): LinearLayout {
@@ -139,10 +128,8 @@ class ReviewDetailActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), 0, dp(16), 0)
 
-            val posterRes = posterResFor(contentTitle)
-            val posterView: View = if (posterRes != null) {
+            val posterView: View = if (!posterUrl.isNullOrBlank()) {
                 ImageView(this@ReviewDetailActivity).apply {
-                    setImageResource(posterRes)
                     scaleType = ImageView.ScaleType.CENTER_CROP
                     clipToOutline = true
                     outlineProvider = object : ViewOutlineProvider() {
@@ -151,6 +138,7 @@ class ReviewDetailActivity : AppCompatActivity() {
                         }
                     }
                     elevation = dp(4).toFloat()
+                    load(posterUrl) { crossfade(true); allowHardware(false) }
                 }
             } else {
                 FrameLayout(this@ReviewDetailActivity).apply {
@@ -303,6 +291,7 @@ class ReviewDetailActivity : AppCompatActivity() {
                         .putExtra("editReviewText", reviewText)
                         .putExtra("editSavedAt", savedAt)
                         .putExtra("editEmotionIndex", emotionIndex)
+                        .putExtra("posterUrl", posterUrl)
                 )
             }
         }

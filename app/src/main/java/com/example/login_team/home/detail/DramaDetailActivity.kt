@@ -31,6 +31,7 @@ class DramaDetailActivity : AppCompatActivity() {
     private var contentTitle = ""
     private var releaseDate = ""
     private var contentId = 0
+    private var posterUrl: String? = null
     private var selectedTab = "episode"   // "episode" | "review"
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,7 +53,7 @@ class DramaDetailActivity : AppCompatActivity() {
         val description = intent.getStringExtra("description") ?: ""
         val cast = intent.getStringArrayListExtra("cast") ?: emptyList<String>()
         val posterRes = intent.getIntExtra("posterRes", 0)
-        val posterUrl = intent.getStringExtra("posterUrl")
+        posterUrl = intent.getStringExtra("posterUrl")
 
         if (posterUrl != null) {
             findViewById<ImageView>(R.id.imgHero).load(posterUrl) { crossfade(true); allowHardware(false) }
@@ -124,6 +125,7 @@ class DramaDetailActivity : AppCompatActivity() {
                         .putExtra("title", displayTitle)
                         .putExtra("releaseDate", releaseDate)
                         .putExtra("contentId", contentId)
+                        .putExtra("posterUrl", posterUrl)
                 )
             } else {
                 startActivity(
@@ -132,6 +134,7 @@ class DramaDetailActivity : AppCompatActivity() {
                         .putExtra("releaseDate", releaseDate)
                         .putExtra("contentType", "drama")
                         .putExtra("contentId", contentId)
+                        .putExtra("posterUrl", posterUrl)
                 )
             }
         }
@@ -278,6 +281,7 @@ class DramaDetailActivity : AppCompatActivity() {
                     .putExtra("emotionIndex", r.emotionIndex)
                     .putExtra("contentId", contentId)
                     .putExtra("editRecordId", r.id)
+                    .putExtra("posterUrl", posterUrl)
             )
         }
     }
@@ -298,6 +302,7 @@ class DramaDetailActivity : AppCompatActivity() {
                     .putExtra("emotionIndex", r.emotionIndex)
                     .putExtra("contentId", contentId)
                     .putExtra("editRecordId", r.id)
+                    .putExtra("posterUrl", posterUrl)
             )
         }
     }
@@ -407,6 +412,7 @@ class DramaDetailActivity : AppCompatActivity() {
                 Intent(this, EpisodeRecordActivity::class.java)
                     .putExtra("title", title)
                     .putExtra("contentId", contentId)
+                    .putExtra("posterUrl", posterUrl)
             )
         }
         dialog.findViewById<View>(R.id.optionReview).setOnClickListener {
@@ -417,6 +423,7 @@ class DramaDetailActivity : AppCompatActivity() {
                     .putExtra("releaseDate", releaseDate)
                     .putExtra("contentType", "drama")
                     .putExtra("contentId", contentId)
+                    .putExtra("posterUrl", posterUrl)
             )
         }
 

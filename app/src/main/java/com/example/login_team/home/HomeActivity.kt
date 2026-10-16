@@ -31,13 +31,15 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.doOnAttach
 import androidx.lifecycle.lifecycleScope
+import com.example.login_team.common.AuthRepository
+import com.example.login_team.common.AuthTokenStore
 import com.example.login_team.common.ContentData
 import com.example.login_team.network.ApiClient
 import com.example.login_team.network.ContentSummary
+import com.example.login_team.network.RecordedContentDto
 import com.example.login_team.home.detail.ContentDetailActivity
 import com.example.login_team.common.ContentType
 import com.example.login_team.home.detail.DramaDetailActivity
-import com.example.login_team.home.detail.ReviewDetailActivity
 import com.example.login_team.common.NavBarHelper
 import com.example.login_team.common.RecordRepository
 import com.example.login_team.network.toContentData
@@ -55,15 +57,12 @@ class HomeActivity : AppCompatActivity() {
     private var statusBarInset = 0
     private var navigationBarInset = 0
 
-    private val lastRecord = Triple(
-        R.drawable.last_record_poster,
-        "왕과 사는 남자",
-        "2026.04.12"
-    )
-    private val lastRecordFallbackReview = "작성한 내용 작성한 내용 작성한 내용 작성한 내용 작성한 내용 작성한 내용 작성한 내용 작성한 내용"
-    private val lastRecordContentTitle = "왕과사는남자"
-    private val lastRecordReleaseDate = "2026.03.04"
-    private val lastRecordContentType = "movie"
+    // 인사말 닉네임: 로그인 시 캐시된 값으로 먼저 보여주고, onResume에서 /auth/me로 최신화한다.
+    private var greetingNickname: String = AuthTokenStore.getNickname().orEmpty()
+
+    // "지난 기록" 카드: GET /api/records/contents의 최신 항목(최초 로드 전까지는 null → 빈 상태 표시).
+    private var latestRecordedContent: RecordedContentDto? = null
+    private var latestRecordedReviewText: String? = null
 
     private val fallbackRecommendRows: List<List<ContentData>> = listOf(
         listOf(
@@ -222,6 +221,36 @@ class HomeActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (::root.isInitialized) buildHome()
+        refreshGreeting()
+        refreshLatestRecord()
+    }
+
+    // 실패하면 마지막 값(로그인 시 캐시된 닉네임)을 그대로 유지한다.
+    private fun refreshGreeting() {
+        lifecycleScope.launch {
+            val result = AuthRepository.getMe()
+            if (result is AuthRepository.AuthResult.Success) {
+                result.data.nickname?.takeIf { it.isNotBlank() }?.let {
+                    if (it != greetingNickname) {
+                        greetingNickname = it
+                        if (::root.isInitialized) buildHome()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun refreshLatestRecord() {
+        lifecycleScope.launch {
+            val latest = RecordRepository.getRecordedContents().maxByOrNull { it.latestRecordAt.orEmpty() }
+            latestRecordedContent = latest
+            latestRecordedReviewText = if (latest != null && latest.overallReviewCount > 0) {
+                RecordRepository.getReviews(latest.contentId, latest.title).firstOrNull()?.reviewText
+            } else {
+                null
+            }
+            if (::root.isInitialized) buildHome()
+        }
     }
 
     private fun buildHome() {
@@ -396,7 +425,7 @@ class HomeActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(sdp(40), sdp(40)).apply { rightMargin = sdp(20) })
 
             addView(TextView(this@HomeActivity).apply {
-                text = "안녕하세요, 슈니님"
+                text = if (greetingNickname.isBlank()) "안녕하세요!" else "안녕하세요, ${greetingNickname}님"
                 setTextColor(Color.parseColor("#E7E7E7"))
                 textSize = ssp(24)
                 typeface = Typeface.create("sans-serif-medium", Typeface.BOLD)
@@ -406,15 +435,12 @@ class HomeActivity : AppCompatActivity() {
     }
 
     // ─── 지난 기록 카드 ───
-    // 이 카드는 실제 콘텐츠(contentId)에 연결돼 있지 않은 더미 샘플이라 서버 조회 대상이 없다.
-    // 항상 fallback 문구(lastRecordFallbackReview 등)를 보여준다.
-    private fun latestReview(): RecordRepository.ReviewRecord? = null
-
-    private fun lastRecordCard(): FrameLayout {
-        val (posterRes, title, fallbackDate) = lastRecord
-        val review = latestReview()
-        val date = review?.savedAt ?: fallbackDate
-        val reviewText = review?.reviewText ?: lastRecordFallbackReview
+    // GET /api/records/contents의 최신 기록 콘텐츠를 보여준다. 아직 못 불러왔거나 기록이
+    // 하나도 없으면 빈 상태 카드를 보여준다 (더미 샘플을 항상 띄우지 않는다).
+    private fun lastRecordCard(): View {
+        val content = latestRecordedContent ?: return emptyLastRecordCard()
+        val date = RecordRepository.formatSavedAt(content.latestRecordAt)
+        val reviewText = latestRecordedReviewText ?: "명장면·회차 기록을 확인해보세요"
         return FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#3B3B3E"))
@@ -426,10 +452,17 @@ class HomeActivity : AppCompatActivity() {
                 }
             }
             clipToOutline = true
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { goToContentDetail(content) }
 
             // 포스터 이미지 (우측, left=76dp부터 카드 끝까지)
             addView(ImageView(this@HomeActivity).apply {
-                setImageResource(posterRes)
+                if (content.posterUrl != null) {
+                    load(content.posterUrl) { crossfade(true); allowHardware(false) }
+                } else {
+                    setImageResource(R.drawable.last_record_poster)
+                }
                 scaleType = ImageView.ScaleType.CENTER_CROP
             }, FrameLayout.LayoutParams(matchParent, sdp(181)).apply {
                 leftMargin = sdp(76)
@@ -452,7 +485,7 @@ class HomeActivity : AppCompatActivity() {
 
             // 텍스트 컬럼 (left=24dp, top=29dp, width=172dp)
             addView(
-                lastRecordTextColumn(title, date, reviewText, review),
+                lastRecordTextColumn(content.title, date, reviewText, content),
                 FrameLayout.LayoutParams(sdp(172), wrapContent).apply {
                     leftMargin = sdp(24)
                     topMargin = sdp(29)
@@ -461,11 +494,42 @@ class HomeActivity : AppCompatActivity() {
         }
     }
 
+    private fun emptyLastRecordCard(): View {
+        return FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#3B3B3E"))
+                cornerRadius = sdp(16).toFloat()
+            }
+            addView(TextView(this@HomeActivity).apply {
+                text = "아직 기록이 없어요. 첫 기록을 남겨보세요!"
+                setTextColor(Color.parseColor("#9F9FA1"))
+                textSize = ssp(13)
+                gravity = Gravity.CENTER
+            }, FrameLayout.LayoutParams(matchParent, matchParent, Gravity.CENTER))
+        }
+    }
+
+    private fun goToContentDetail(content: RecordedContentDto) {
+        val target = if (content.contentType == "MOVIE") {
+            ContentDetailActivity::class.java
+        } else {
+            DramaDetailActivity::class.java
+        }
+        startActivity(
+            Intent(this, target).apply {
+                putExtra("title", content.title)
+                putExtra("releaseDate", content.releaseYear?.toString() ?: "")
+                putExtra("posterUrl", content.posterUrl)
+                putExtra("contentId", content.contentId)
+            }
+        )
+    }
+
     private fun lastRecordTextColumn(
         title: String,
         date: String,
         reviewText: String,
-        review: RecordRepository.ReviewRecord?
+        content: RecordedContentDto
     ): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -503,11 +567,11 @@ class HomeActivity : AppCompatActivity() {
             }, lpVertical(matchParent, sdp(25)).apply { topMargin = sdp(16) })
 
             // "기록 보러가기" 버튼
-            addView(goRecordButton(review), lpVertical(wrapContent, wrapContent).apply { topMargin = sdp(16) })
+            addView(goRecordButton(content), lpVertical(wrapContent, wrapContent).apply { topMargin = sdp(16) })
         }
     }
 
-    private fun goRecordButton(review: RecordRepository.ReviewRecord?): TextView {
+    private fun goRecordButton(content: RecordedContentDto): TextView {
         return TextView(this).apply {
             text = "기록 보러가기"
             setTextColor(Color.BLACK)
@@ -519,21 +583,9 @@ class HomeActivity : AppCompatActivity() {
                 cornerRadius = sdp(999).toFloat()
             }
             setPadding(sdp(12), sdp(8), sdp(12), sdp(8))
-            if (review != null) {
-                isClickable = true
-                isFocusable = true
-                setOnClickListener {
-                    startActivity(
-                        Intent(this@HomeActivity, ReviewDetailActivity::class.java)
-                            .putExtra("contentTitle", lastRecordContentTitle)
-                            .putExtra("reviewText", review.reviewText)
-                            .putExtra("savedAt", review.savedAt)
-                            .putExtra("releaseDate", lastRecordReleaseDate)
-                            .putExtra("contentType", lastRecordContentType)
-                            .putExtra("emotionIndex", review.emotionIndex)
-                    )
-                }
-            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { goToContentDetail(content) }
         }
     }
 

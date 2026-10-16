@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -29,6 +30,7 @@ import com.example.login_team.auth.LoginActivity
 import com.example.login_team.auth.OttSelectionActivity
 import com.example.login_team.auth.TastePreferenceActivity
 import com.example.login_team.common.AuthRepository
+import com.example.login_team.common.AuthTokenStore
 import com.example.login_team.common.AvatarHelper
 import com.example.login_team.common.NavBarHelper
 import com.example.login_team.common.UserPreferencesStore
@@ -36,9 +38,20 @@ import kotlinx.coroutines.launch
 
 class MyPageActivity : AppCompatActivity() {
 
+    companion object {
+        private const val TAG = "MyPageActivity"
+        private const val UNSET_LABEL = "미입력"
+    }
+
     private lateinit var root: FrameLayout
     private var statusBarInset = 0
     private var navigationBarInset = 0
+
+    // GET /api/auth/me 응답으로 갱신된다. 응답이 오기 전까지는 로그인 시 받은 캐시값(닉네임)이나
+    // "미입력"을 보여주고, 조회에 실패하면 마지막으로 성공했던 값을 그대로 유지한다.
+    private var displayNickname: String = AuthTokenStore.getNickname().orEmpty()
+    private var displayGenderLabel: String = UNSET_LABEL
+    private var displayBirthYear: String = UNSET_LABEL
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,6 +83,37 @@ class MyPageActivity : AppCompatActivity() {
         super.onResume()
         // 정보 수정 화면에서 돌아왔을 때 변경된 닉네임/성별/연도 등을 바로 반영
         buildMyPage()
+        refreshMyInfo()
+    }
+
+    // 서버 기준 내 정보(닉네임/성별/생년)를 불러와 화면에 반영한다. 실패하면 마지막으로
+    // 불러왔던 값(또는 로그인 시 캐시된 닉네임)을 그대로 유지한다.
+    private fun refreshMyInfo() {
+        lifecycleScope.launch {
+            when (val result = AuthRepository.getMe()) {
+                is AuthRepository.AuthResult.Success -> {
+                    val user = result.data
+                    user.nickname?.takeIf { it.isNotBlank() }?.let { displayNickname = it }
+                    displayGenderLabel = genderLabel(user.gender)
+                    // 서버에 아직 생년이 없으면(프로필 수정 API 전까지) 이 기기에 저장된 값을 보여준다.
+                    displayBirthYear = user.birthDate?.takeIf { it.length >= 4 }?.take(4)
+                        ?: UserPreferencesStore.getBirthYear(this@MyPageActivity, "").ifBlank { UNSET_LABEL }
+                    buildMyPage()
+                }
+                is AuthRepository.AuthResult.ApiError ->
+                    Log.w(TAG, "getMe failed: ${result.httpCode} ${result.code}")
+                is AuthRepository.AuthResult.NetworkError ->
+                    Log.w(TAG, "getMe network error: ${result.throwable.message}")
+            }
+        }
+    }
+
+    // 서버에 아직 성별이 없으면(프로필 수정 API 전까지) 이 기기에 저장된 값을 보여준다.
+    private fun genderLabel(code: String?): String = when (code) {
+        "MALE" -> "남"
+        "FEMALE" -> "여"
+        "OTHER" -> "기타"
+        else -> UserPreferencesStore.getGender(this, "").ifBlank { UNSET_LABEL }
     }
 
     private fun buildMyPage() {
@@ -109,7 +153,7 @@ class MyPageActivity : AppCompatActivity() {
             addView(AvatarHelper.build(this@MyPageActivity, sdp(140), sdp(5)), LinearLayout.LayoutParams(sdp(116), sdp(116)))
 
             addView(TextView(this@MyPageActivity).apply {
-                text = UserPreferencesStore.getName(this@MyPageActivity, "릿컷릿컷")
+                text = displayNickname.ifBlank { UNSET_LABEL }
                 setTextColor(Color.parseColor("#FEFEFE"))
                 textSize = ssp(24)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -179,11 +223,11 @@ class MyPageActivity : AppCompatActivity() {
         }
     }
 
+    // 이메일·전화번호는 서버 /auth/me 응답에 없는 필드라 보여주지 않는다.
     private fun infoList(): LinearLayout {
         val rows = listOf(
-            Triple(R.drawable.ic_mypage_mail, "이메일", "yeogido123@gmail.com"),
-            Triple(R.drawable.figma_nav_person, "성별", UserPreferencesStore.getGender(this, "여")),
-            Triple(R.drawable.ic_mypage_cake, "태어난 연도", UserPreferencesStore.getBirthYear(this, "2000"))
+            Triple(R.drawable.figma_nav_person, "성별", displayGenderLabel),
+            Triple(R.drawable.ic_mypage_cake, "태어난 연도", displayBirthYear)
         )
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -299,6 +343,7 @@ class MyPageActivity : AppCompatActivity() {
     // 로컬 세션은 AuthRepository.logout()이 즉시 지우고, 서버 세션 폐기는 실패해도 로그아웃을 막지 않는다.
     private fun onLogoutClicked(button: View) {
         button.isEnabled = false
+        UserPreferencesStore.clearProfileAndPreferences(this)
         lifecycleScope.launch {
             AuthRepository.logout()
             startActivity(Intent(this@MyPageActivity, LoginActivity::class.java).apply {

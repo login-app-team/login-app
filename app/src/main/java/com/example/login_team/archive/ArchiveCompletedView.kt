@@ -33,9 +33,9 @@ class ArchiveCompletedView(
     onTypeChange,
     onStatusChange
 ) {
+    // 서버가 내려준 순서를 그대로 쓴다 (정렬 기준은 서버 정책이며 추가 재정렬을 하지 않는다).
     private val visibleItems = items
         .filter { it.type == selectedType && it.status == ArchiveStatus.COMPLETED }
-        .sortedByDescending { it.updatedAt }
 
     private lateinit var gridContainer: FrameLayout
 

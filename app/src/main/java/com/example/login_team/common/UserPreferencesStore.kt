@@ -37,6 +37,19 @@ object UserPreferencesStore {
         prefs(context).edit().putBoolean(KEY_TOUR_COMPLETED, true).apply()
     }
 
+    // 로그아웃 시 호출: 다음 계정으로 로그인했을 때 이전 계정의 로컬 프로필/취향이 보이지 않게 한다.
+    // 투어 완료 여부(KEY_TOUR_COMPLETED)는 기기 단위 상태라 계정과 무관하게 유지한다.
+    fun clearProfileAndPreferences(context: Context) {
+        prefs(context).edit()
+            .remove(KEY_GENRES)
+            .remove(KEY_TASTES)
+            .remove(KEY_OTT)
+            .remove(KEY_NAME)
+            .remove(KEY_GENDER)
+            .remove(KEY_BIRTH_YEAR)
+            .apply()
+    }
+
     private fun putValue(context: Context, key: String, value: String) {
         prefs(context).edit().putString(key, value).apply()
     }

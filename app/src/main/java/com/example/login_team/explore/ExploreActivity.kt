@@ -38,6 +38,8 @@ import coil.load
 import coil.request.ImageRequest
 import coil.request.SuccessResult
 import com.example.login_team.R
+import com.example.login_team.common.AuthRepository
+import com.example.login_team.common.AuthTokenStore
 import com.example.login_team.common.NavBarHelper
 import com.example.login_team.home.ChatbotActivity
 import com.example.login_team.network.ApiClient
@@ -121,6 +123,8 @@ class ExploreActivity : AppCompatActivity() {
     private var statusBarInset = 0
     private var navigationBarInset = 0
     private var recommendMode = "나를 위한 추천"
+    // 인사말과 동일하게 로그인 시 캐시된 닉네임으로 먼저 보여주고, onResume에서 /auth/me로 최신화한다.
+    private var greetingNickname: String = AuthTokenStore.getNickname().orEmpty()
     private var menuOverlay: Pair<View, View>? = null
     private val heroUpdateHandler = Handler(Looper.getMainLooper())
     private var pendingHeroItem: PosterItem? = null
@@ -151,6 +155,26 @@ class ExploreActivity : AppCompatActivity() {
         }
         buildUI()
         loadRecommendedContents()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshGreeting()
+    }
+
+    // 실패하면 마지막 값(로그인 시 캐시된 닉네임)을 그대로 유지한다.
+    private fun refreshGreeting() {
+        lifecycleScope.launch {
+            val result = AuthRepository.getMe()
+            if (result is AuthRepository.AuthResult.Success) {
+                result.data.nickname?.takeIf { it.isNotBlank() }?.let {
+                    if (it != greetingNickname) {
+                        greetingNickname = it
+                        if (::root.isInitialized) buildUI()
+                    }
+                }
+            }
+        }
     }
 
     private fun loadRecommendedContents() {
@@ -203,9 +227,10 @@ class ExploreActivity : AppCompatActivity() {
         val contentCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
+        val heroTitle = "${greetingNickname.ifBlank { "회원" }}님이 좋아할 색감 예쁜 콘텐츠"
         contentCol.addView(
             section(
-                "효림님이 좋아할 색감 예쁜 드라마", 18, heroRow,
+                heroTitle, 18, heroRow,
                 centerTitle = true, snap = true, initialIndex = 1,
                 onFocusChange = ::scheduleHeroUpdate
             ),
