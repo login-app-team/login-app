@@ -46,14 +46,17 @@ class TourActivity : AppCompatActivity() {
 
     private val totalPages = 6
     private val page: Int by lazy { intent.getIntExtra(EXTRA_PAGE, 0) }
+    // 회원가입(일반/카카오) 직후 OttSelectionActivity가 명시적으로 투어를 띄울 때 true로 넘어온다.
+    // 이 경우 아래의 "앱 시작점" 분기(세션 유무 체크)를 건너뛰고 바로 1페이지를 보여준다.
+    private val forceShow: Boolean by lazy { intent.getBooleanExtra(EXTRA_FORCE_SHOW, false) }
     private lateinit var gestureDetector: GestureDetector
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // 투어/온보딩 웰컴 화면은 더 이상 첫 화면에서 거치지 않는다. 세션이 있으면 홈,
-        // 없으면 바로 카카오 로그인 화면(LoginActivity)으로 보낸다.
-        if (page == 0) {
+        // 앱을 처음 켤 때(런처 진입)만 분기한다: 세션이 있으면 홈, 없으면 로그인 화면으로 보낸다.
+        // 회원가입 직후 forceShow로 들어온 경우는 이 분기를 거치지 않고 투어를 그대로 보여준다.
+        if (page == 0 && !forceShow) {
             val destination = startDestination(
                 hasSession = AuthTokenStore.hasSession(),
                 tourCompleted = UserPreferencesStore.hasCompletedTour(this)
@@ -132,23 +135,6 @@ class TourActivity : AppCompatActivity() {
                 topMargin = statusBarInset + sdp(18)
             }
         )
-
-        // 마지막 페이지에는 Skip 링크가 없음
-        if (page < totalPages - 1) {
-            root.addView(TextView(this).apply {
-                text = "Skip"
-                setTextColor(Color.parseColor("#CFCFD0"))
-                textSize = ssp(14)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                includeFontPadding = false
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { goHome() }
-            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END).apply {
-                topMargin = statusBarInset + sdp(11)
-                rightMargin = sdp(16)
-            })
-        }
 
         root.addView(
             nextButton(),
@@ -546,13 +532,25 @@ class TourActivity : AppCompatActivity() {
     }
 
     private fun goToPage(next: Int) {
-        startActivity(Intent(this, TourActivity::class.java).putExtra(EXTRA_PAGE, next))
+        startActivity(
+            Intent(this, TourActivity::class.java)
+                .putExtra(EXTRA_PAGE, next)
+                .putExtra(EXTRA_FORCE_SHOW, forceShow)
+        )
         finish()
     }
 
     private fun goHome() {
         UserPreferencesStore.setTourCompleted(this)
-        openDestination(startDestination(hasSession = AuthTokenStore.hasSession(), tourCompleted = true))
+        if (forceShow) {
+            // 회원가입 직후 흐름: 세션 유무와 무관하게 항상 홈으로 보낸다.
+            startActivity(Intent(this, HomeActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+            })
+            finish()
+        } else {
+            openDestination(startDestination(hasSession = AuthTokenStore.hasSession(), tourCompleted = true))
+        }
     }
 
     private fun openDestination(destination: StartDestination) {
@@ -584,6 +582,7 @@ class TourActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_PAGE = "page"
+        const val EXTRA_FORCE_SHOW = "force_show"
     }
 }
 

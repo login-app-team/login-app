@@ -329,10 +329,18 @@ class MyPageActivity : AppCompatActivity() {
         }
     }
 
+    // 장르/분위기/OTT 중 하나를 수정하고 돌아오면 OnboardingFlowState가 이미 방금 저장한 최신값을
+    // 메모리에 들고 있다(편집 화면들이 저장 직전에 채워 넣음). 그 값을 우선 쓰면 onResume()에서
+    // 서버 재조회(refreshOnboardingSummary)가 끝나기 전까지 이전 값이 잠깐 보이는 깜빡임이 없다.
+    // OnboardingFlowState가 아직 안 채워진 경우(수정 없이 그냥 들어온 경우 등)에만 마지막으로
+    // 불러온 서버 값으로 대체한다.
+    private fun displayedPreferences(): OnboardingPreferences? =
+        OnboardingFlowState.toPreferences() ?: onboardingPreferences
+
     // GET /api/onboarding(선택한 id/code)과 GET /api/onboarding/options(id/code→표시명)를 합쳐서 보여준다.
     // 각 항목을 누르면 해당 선택 화면이 수정 모드로 열리고, 저장 후 돌아오면 onResume()에서 다시 불러온다.
     private fun preferenceList(): LinearLayout {
-        val preferences = onboardingPreferences
+        val preferences = displayedPreferences()
         val options = OnboardingFlowState.options
 
         val genreLabel = preferences?.genreIds
