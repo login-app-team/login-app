@@ -41,6 +41,7 @@ import com.example.login_team.common.ContentType
 import com.example.login_team.home.detail.DramaDetailActivity
 import com.example.login_team.common.NavBarHelper
 import com.example.login_team.common.RecordRepository
+import com.example.login_team.explore.ExploreActivity
 import com.example.login_team.network.toContentData
 import com.example.login_team.R
 import coil.load
@@ -474,18 +475,70 @@ class HomeActivity : AppCompatActivity() {
         }
     }
 
+    // Figma: LogIn_Design node 2251:7047 ("아직 기록이 없어요" 홈 카드)
     private fun emptyLastRecordCard(): View {
         return FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#3B3B3E"))
                 cornerRadius = sdp(16).toFloat()
             }
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, sdp(16).toFloat())
+                }
+            }
+            clipToOutline = true
+
+            addView(ImageView(this@HomeActivity).apply {
+                setImageResource(R.drawable.home_empty_record_ghost)
+            }, FrameLayout.LayoutParams(sdp(200), sdp(203)).apply {
+                leftMargin = sdp(184)
+                topMargin = sdp(-11)
+            })
+
             addView(TextView(this@HomeActivity).apply {
-                text = "아직 기록이 없어요. 첫 기록을 남겨보세요!"
-                setTextColor(Color.parseColor("#9F9FA1"))
-                textSize = ssp(13)
-                gravity = Gravity.CENTER
-            }, FrameLayout.LayoutParams(matchParent, matchParent, Gravity.CENTER))
+                text = "아직 기록이 없어요"
+                setTextColor(Color.parseColor("#FEFEFE"))
+                textSize = ssp(18)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+            }, FrameLayout.LayoutParams(wrapContent, wrapContent).apply {
+                leftMargin = sdp(24)
+                topMargin = sdp(29)
+            })
+
+            addView(TextView(this@HomeActivity).apply {
+                text = "보고 있는 작품의 감상을 남겨보세요"
+                setTextColor(Color.parseColor("#E7E7E7"))
+                textSize = ssp(12)
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                includeFontPadding = false
+            }, FrameLayout.LayoutParams(wrapContent, wrapContent).apply {
+                leftMargin = sdp(24)
+                topMargin = sdp(60)
+            })
+
+            addView(TextView(this@HomeActivity).apply {
+                text = "기록 시작하기"
+                setTextColor(Color.BLACK)
+                textSize = ssp(11)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#DAFF9E"))
+                    cornerRadius = sdp(999).toFloat()
+                }
+                setPadding(sdp(12), sdp(8), sdp(12), sdp(8))
+                isClickable = true
+                isFocusable = true
+                // 버튼 클릭 시 추천View로 이동 (Figma 주석)
+                setOnClickListener {
+                    startActivity(Intent(this@HomeActivity, ExploreActivity::class.java))
+                }
+            }, FrameLayout.LayoutParams(wrapContent, wrapContent).apply {
+                leftMargin = sdp(24)
+                topMargin = sdp(124)
+            })
         }
     }
 
@@ -529,7 +582,7 @@ class HomeActivity : AppCompatActivity() {
                 }, lpVertical(matchParent, wrapContent))
 
                 addView(
-                    label(date, 11),
+                    dateEpisodeRow(date, content),
                     lpVertical(wrapContent, wrapContent).apply { topMargin = sdp(4) }
                 )
             }
@@ -641,6 +694,24 @@ class HomeActivity : AppCompatActivity() {
             textSize = ssp(sp)
             typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             includeFontPadding = false
+        }
+    }
+
+    // 드라마이고 회차 정보가 있으면 "날짜 ㆍ N화"로, 그 외(영화 등)에는 날짜만 보여준다.
+    private fun dateEpisodeRow(date: String, content: HomeRecentRecord): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+
+            addView(label(date, 11), lpVertical(wrapContent, wrapContent))
+
+            val episodeNumber = content.episodeNumber
+            if (content.contentType != "MOVIE" && episodeNumber != null) {
+                addView(label("ㆍ", 10), lpVertical(wrapContent, wrapContent).apply {
+                    leftMargin = sdp(2); rightMargin = sdp(2)
+                })
+                addView(label("${episodeNumber}화", 11), lpVertical(wrapContent, wrapContent))
+            }
         }
     }
 

@@ -97,7 +97,8 @@
                         android:layout_height="24dp"
                         android:src="@drawable/rating_15"
                         android:scaleType="fitCenter"
-                        android:contentDescription="@null"/>
+                        android:contentDescription="@null"
+                        android:visibility="gone"/>
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -110,7 +111,7 @@
                         android:id="@+id/tvReleaseDate"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="2019.12.14"
+                        android:text=""
                         android:textColor="#E7E7E7"
                         android:textSize="14sp"/>
 
@@ -132,7 +133,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="어느날 돌풍과 함께 패러글라이딩 사고로 북한에 불시착한 재벌 상속녀이자 독자적인 최고의 브랜드 세리스초이스의 대표 윤세리와 그녀를 숨기고 지키려다 사랑하게 되는 북한 장교 중대장 리정혁의 사랑이야기."
+                    android:text=""
                     android:textColor="#E7E7E7"
                     android:textSize="14sp"
                     android:gravity="center"
@@ -457,8 +458,9 @@
 
             </LinearLayout>
 
-            <!-- 관련 영상 -->
+            <!-- 관련 영상: 실제 TMDB 연동 영상이 없으면 Kotlin에서 섹션 전체를 gone 처리한다 -->
             <LinearLayout
+                android:id="@+id/relatedVideoSection"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
@@ -499,7 +501,8 @@
                     android:gravity="center_vertical"
                     android:layout_marginTop="16dp"
                     android:clickable="true"
-                    android:focusable="true">
+                    android:focusable="true"
+                    android:visibility="gone">
 
                     <ImageView
                         android:id="@+id/ivVideoThumb1"
@@ -520,7 +523,7 @@
                             android:id="@+id/tvVideo1Title"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="[사랑의 불시착] 공식 예고편"
+                            android:text=""
                             android:textColor="#E7E7E7"
                             android:textSize="14sp"
                             android:textStyle="bold"/>
@@ -530,7 +533,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="tvN 드라마"
+                            android:text=""
                             android:textColor="#ABABAB"
                             android:textSize="11sp"/>
 
@@ -548,7 +551,8 @@
                     android:gravity="center_vertical"
                     android:layout_marginTop="8dp"
                     android:clickable="true"
-                    android:focusable="true">
+                    android:focusable="true"
+                    android:visibility="gone">
 
                     <ImageView
                         android:id="@+id/ivVideoThumb2"
@@ -569,7 +573,7 @@
                             android:id="@+id/tvVideo2Title"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="[사랑의 불시착] 공식 예고편"
+                            android:text=""
                             android:textColor="#E7E7E7"
                             android:textSize="14sp"
                             android:textStyle="bold"/>
@@ -579,7 +583,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="tvN 드라마"
+                            android:text=""
                             android:textColor="#ABABAB"
                             android:textSize="11sp"/>
 

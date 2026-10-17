@@ -27,8 +27,8 @@ import com.example.login_team.R
 import com.example.login_team.common.OnboardingFlowState
 import com.example.login_team.common.OnboardingRepository
 import com.example.login_team.common.OttLogos
-import com.example.login_team.home.HomeActivity
 import com.example.login_team.network.OnboardingNamedOption
+import com.example.login_team.tour.TourActivity
 import kotlinx.coroutines.launch
 
 // 온보딩 5단계(마지막): "어떤 OTT를 이용하시나요?" — GET /api/onboarding/options의 ottProviders를
@@ -321,7 +321,9 @@ class OttSelectionActivity : AppCompatActivity() {
                     if (isEditMode) {
                         finish()
                     } else {
-                        startActivity(Intent(this@OttSelectionActivity, HomeActivity::class.java).apply {
+                        // 회원가입 직후에는 홈으로 바로 보내지 않고, 앱 소개 온보딩(6페이지)을 먼저 보여준다.
+                        startActivity(Intent(this@OttSelectionActivity, TourActivity::class.java).apply {
+                            putExtra(TourActivity.EXTRA_FORCE_SHOW, true)
                             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                         })
                     }

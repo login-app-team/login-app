@@ -52,7 +52,8 @@ class LikedContentActivity : AppCompatActivity() {
     // onCreate에서 받아온다.
     private var allItems: List<LikedItem> = emptyList()
 
-    private var selectedFilter: ContentType? = null
+    // 기본 필터는 "영화" (드롭다운은 영화/드라마만 선택 가능, "전체"는 없음)
+    private var selectedFilter: ContentType? = ContentType.MOVIE
     private var dropdownOpen: Pair<View, View>? = null
     // 로딩이 끝나기 전엔(hasLoaded==false) 빈 상태 화면을 보여주지 않는다 — 서버 데이터가
     // 도착하기 전 "아직 없어요" 화면이 잠깐 잘못 보이는 깜빡임을 막기 위해서다.
@@ -153,15 +154,18 @@ class LikedContentActivity : AppCompatActivity() {
         root.removeAllViews()
         dropdownOpen = null
 
-        val isEmpty = hasLoaded && allItems.isEmpty()
+        // hasLoaded가 false인 동안(로딩 중)에는 빈 상태도, 그리드+필터도 보여주지 않는다 —
+        // 데이터가 있는 것처럼 필터 드롭다운이 잠깐 보였다가 빈 상태로 바뀌는 깜빡임을 막기 위해서다.
+        val showEmptyState = hasLoaded && allItems.isEmpty()
+        val showContent = hasLoaded && allItems.isNotEmpty()
         val headerTop = statusBarInset + sdp(12)
         val headerHeight = sdp(56)
         val filterRowTop = headerTop + headerHeight
-        val topBarHeight = if (isEmpty) statusBarInset + sdp(68) else statusBarInset + sdp(124)
+        val topBarHeight = if (showContent) statusBarInset + sdp(124) else statusBarInset + sdp(68)
 
-        if (isEmpty) {
+        if (showEmptyState) {
             root.addView(emptyState(statusBarInset), FrameLayout.LayoutParams(matchParent, matchParent))
-        } else {
+        } else if (showContent) {
             val scroll = ScrollView(this).apply {
                 clipToPadding = false
                 isVerticalScrollBarEnabled = false
@@ -169,7 +173,7 @@ class LikedContentActivity : AppCompatActivity() {
             }
             gridContainer = FrameLayout(this).apply {
                 setPadding(sdp(15), 0, sdp(15), 0)
-                addView(grid(allItems), FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.TOP or Gravity.START))
+                addView(grid(filteredItems()), FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.TOP or Gravity.START))
             }
             scroll.addView(gridContainer, ViewGroup.LayoutParams(matchParent, wrapContent))
             root.addView(scroll, FrameLayout.LayoutParams(matchParent, matchParent))
@@ -182,7 +186,7 @@ class LikedContentActivity : AppCompatActivity() {
             addView(header(), FrameLayout.LayoutParams(matchParent, headerHeight).apply {
                 topMargin = headerTop
             })
-            if (!isEmpty) {
+            if (showContent) {
                 addView(filterPillRow(), FrameLayout.LayoutParams(matchParent, wrapContent).apply {
                     topMargin = filterRowTop
                 })
@@ -360,10 +364,12 @@ class LikedContentActivity : AppCompatActivity() {
         dropdownOpen = null
     }
 
+    private fun filteredItems(): List<LikedItem> =
+        selectedFilter?.let { f -> allItems.filter { it.type == f } } ?: allItems
+
     private fun applyFilter() {
-        val filtered = selectedFilter?.let { f -> allItems.filter { it.type == f } } ?: allItems
         gridContainer.removeAllViews()
-        gridContainer.addView(grid(filtered), FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.TOP or Gravity.START))
+        gridContainer.addView(grid(filteredItems()), FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.TOP or Gravity.START))
     }
 
     private fun grid(items: List<LikedItem>): LinearLayout {

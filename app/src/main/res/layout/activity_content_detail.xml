@@ -96,7 +96,8 @@
                         android:layout_height="24dp"
                         android:src="@drawable/rating_15"
                         android:scaleType="fitCenter"
-                        android:contentDescription="@null"/>
+                        android:contentDescription="@null"
+                        android:visibility="gone"/>
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -109,7 +110,7 @@
                         android:id="@+id/tvReleaseDate"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="2026.03.04"
+                        android:text=""
                         android:textColor="#E7E7E7"
                         android:textSize="14sp"/>
 
@@ -131,7 +132,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="&quot;나는 이제 어디로 갑니까…&quot; 계유정난이 조선을 뒤흔들고 어린 왕 이홍위는 왕위에서 쫓겨나 유배길에 오른다. 한편, 강원도 영월 산골 마을 광천골의 촌장 엄흥도는 먹고 살기 힘든 마을 사람들을 위해 노력한다."
+                    android:text=""
                     android:textColor="#E7E7E7"
                     android:textSize="14sp"
                     android:gravity="center"
@@ -496,8 +497,9 @@
 
             </LinearLayout>
 
-            <!-- 관련 영상 -->
+            <!-- 관련 영상: 실제 TMDB 연동 영상이 없으면 Kotlin에서 섹션 전체를 gone 처리한다 -->
             <LinearLayout
+                android:id="@+id/relatedVideoSection"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
@@ -539,7 +541,8 @@
                     android:gravity="center_vertical"
                     android:layout_marginTop="16dp"
                     android:clickable="true"
-                    android:focusable="true">
+                    android:focusable="true"
+                    android:visibility="gone">
 
                     <ImageView
                         android:id="@+id/ivVideoThumb1"
@@ -560,7 +563,7 @@
                             android:id="@+id/tvVideo1Title"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="[왕과 사는 남자] 공식 예고편"
+                            android:text=""
                             android:textColor="#E7E7E7"
                             android:textSize="14sp"
                             android:textStyle="bold"/>
@@ -570,7 +573,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="쇼박스 SHOWBOX"
+                            android:text=""
                             android:textColor="#9F9FA1"
                             android:textSize="11sp"/>
 
@@ -589,7 +592,8 @@
                     android:gravity="center_vertical"
                     android:layout_marginTop="8dp"
                     android:clickable="true"
-                    android:focusable="true">
+                    android:focusable="true"
+                    android:visibility="gone">
 
                     <ImageView
                         android:id="@+id/ivVideoThumb2"
@@ -610,7 +614,7 @@
                             android:id="@+id/tvVideo2Title"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="[왕과 사는 남자] 공식 예고편"
+                            android:text=""
                             android:textColor="#E7E7E7"
                             android:textSize="14sp"
                             android:textStyle="bold"/>
@@ -620,7 +624,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
-                            android:text="쇼박스 SHOWBOX"
+                            android:text=""
                             android:textColor="#9F9FA1"
                             android:textSize="11sp"/>
 

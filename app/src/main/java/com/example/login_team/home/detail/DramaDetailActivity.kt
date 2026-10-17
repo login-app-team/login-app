@@ -88,9 +88,6 @@ class DramaDetailActivity : AppCompatActivity() {
                 if (cast.size >= 2) findViewById<TextView>(R.id.tvCast2).text = cast[1]
                 if (cast.size >= 3) findViewById<TextView>(R.id.tvCast3).text = cast[2]
             }
-            val videoTitle = "[$title] 공식 예고편"
-            findViewById<TextView>(R.id.tvVideo1Title).text = videoTitle
-            findViewById<TextView>(R.id.tvVideo2Title).text = videoTitle
         }
 
         val tvDesc = findViewById<TextView>(R.id.tvDescription)
@@ -174,12 +171,12 @@ class DramaDetailActivity : AppCompatActivity() {
         // FAB
         findViewById<View>(R.id.fabRecord).setOnClickListener { showRecordTypeDialog(displayTitle) }
 
-        loadContentDetail(displayTitle)
+        loadContentDetail()
     }
 
     // GET /contents/{contentType}/{contentId}/detail 하나로 출연진과 예고편을 같이 받는다.
     // /api/videos(검색 모드)는 서버에서 에러가 나서, 이 응답의 videos(TMDB 연동)를 쓴다.
-    private fun loadContentDetail(contentTitle: String) {
+    private fun loadContentDetail() {
         if (contentId <= 0) return
         lifecycleScope.launch {
             val detail = try {
@@ -209,8 +206,9 @@ class DramaDetailActivity : AppCompatActivity() {
             }
 
             val videos = detail?.videos.orEmpty()
-            bindVideoCard(R.id.cardVideo1, R.id.ivVideoThumb1, R.id.tvVideo1Title, R.id.tvVideo1Subtitle, videos.getOrNull(0), contentTitle)
-            bindVideoCard(R.id.cardVideo2, R.id.ivVideoThumb2, R.id.tvVideo2Title, R.id.tvVideo2Subtitle, videos.getOrNull(1), contentTitle)
+            findViewById<View>(R.id.relatedVideoSection).visibility = if (videos.isEmpty()) View.GONE else View.VISIBLE
+            bindVideoCard(R.id.cardVideo1, R.id.ivVideoThumb1, R.id.tvVideo1Title, R.id.tvVideo1Subtitle, videos.getOrNull(0))
+            bindVideoCard(R.id.cardVideo2, R.id.ivVideoThumb2, R.id.tvVideo2Title, R.id.tvVideo2Subtitle, videos.getOrNull(1))
 
             val ratingDrawable = RatingBadge.drawableFor(detail?.content?.watchGrade)
             val ivRating = findViewById<ImageView>(R.id.ivRating)
@@ -298,9 +296,12 @@ class DramaDetailActivity : AppCompatActivity() {
         }
     }
 
-    private fun bindVideoCard(cardId: Int, thumbId: Int, titleId: Int, subtitleId: Int, video: ContentDetailVideoDto?, contentTitle: String) {
+    // 이 콘텐츠와 무관한 영상을 보여주지 않기 위해, 실제 TMDB 연동 영상이 있을 때만 카드를 보여주고
+    // 클릭하면 그 영상으로 바로 이동한다. 영상이 없으면 카드 자체를 숨긴다(검색 결과로 대체하지 않음).
+    private fun bindVideoCard(cardId: Int, thumbId: Int, titleId: Int, subtitleId: Int, video: ContentDetailVideoDto?) {
         val card = findViewById<View>(cardId)
         if (video != null) {
+            card.visibility = View.VISIBLE
             findViewById<TextView>(titleId).text = video.title
             findViewById<TextView>(subtitleId).text = "YouTube"
             video.thumbnailUrl?.let { url ->
@@ -308,16 +309,12 @@ class DramaDetailActivity : AppCompatActivity() {
             }
             card.setOnClickListener { openYoutubeVideo(video.videoId) }
         } else {
-            card.setOnClickListener { openYoutubeSearch("$contentTitle 예고편") }
+            card.visibility = View.GONE
         }
     }
 
     private fun openYoutubeVideo(videoId: String) {
         startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$videoId")))
-    }
-
-    private fun openYoutubeSearch(query: String) {
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=${Uri.encode(query)}")))
     }
 
     override fun onResume() {

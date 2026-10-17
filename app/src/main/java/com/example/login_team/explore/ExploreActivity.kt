@@ -127,8 +127,11 @@ class ExploreActivity : AppCompatActivity() {
         PosterItem(R.drawable.archive_watching_04, 102, 153)
     )
 
-    private var heroRow: List<PosterItem> = heroRowFallback
-    private var subRow: List<PosterItem> = subRowFallback
+    // 서버 응답이 오기 전까지는 더미 포스터를 보여주지 않는다(빈 섹션으로 둔다).
+    // 응답 실패/빈 목록일 때만 더미로 대체한다.
+    private var heroRow: List<PosterItem> = emptyList()
+    private var subRow: List<PosterItem> = emptyList()
+    private var contentsLoaded = false
 
     private lateinit var root: FrameLayout
     private lateinit var heroImageView: ImageView
@@ -200,19 +203,23 @@ class ExploreActivity : AppCompatActivity() {
                 val heroContents = if (heroResponse.isSuccessful) heroResponse.body()?.contents.orEmpty() else emptyList()
                 val subContents = if (subResponse.isSuccessful) subResponse.body()?.contents.orEmpty() else emptyList()
 
-                if (heroContents.isNotEmpty()) {
-                    heroRow = heroContents.map { c ->
-                        PosterItem(posterRes = 0, width = 232, height = 332, posterUrl = c.posterUrl)
-                    }
+                heroRow = if (heroContents.isNotEmpty()) {
+                    heroContents.map { c -> PosterItem(posterRes = 0, width = 232, height = 332, posterUrl = c.posterUrl) }
+                } else {
+                    heroRowFallback
                 }
-                if (subContents.isNotEmpty()) {
-                    subRow = subContents.map { PosterItem(posterRes = 0, width = 102, height = 153, posterUrl = it.posterUrl) }
-                }
-                if ((heroContents.isNotEmpty() || subContents.isNotEmpty()) && ::root.isInitialized) {
-                    buildUI()
+                subRow = if (subContents.isNotEmpty()) {
+                    subContents.map { PosterItem(posterRes = 0, width = 102, height = 153, posterUrl = it.posterUrl) }
+                } else {
+                    subRowFallback
                 }
             } catch (e: Exception) {
                 Log.e("ExploreActivity", "contents API error: ${e.message}", e)
+                heroRow = heroRowFallback
+                subRow = subRowFallback
+            } finally {
+                contentsLoaded = true
+                if (::root.isInitialized) buildUI()
             }
         }
     }
@@ -223,7 +230,7 @@ class ExploreActivity : AppCompatActivity() {
 
         // 상단 블러 히어로 배경 (고정, 포커스된 포스터에 맞춰 교체됨)
         root.addView(heroBackground(), FrameLayout.LayoutParams(matchParent, sdp(515), Gravity.TOP))
-        updateHeroPoster(heroRow.getOrElse(1) { heroRow.first() })
+        heroRow.getOrElse(1) { heroRow.firstOrNull() }?.let { updateHeroPoster(it) }
 
         // 스크롤 콘텐츠
         val scroll = ScrollView(this).apply {

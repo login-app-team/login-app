@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Figma: LogIn_Design node 2285:6922 ("아직 기록이 없어요" 홈 카드 일러스트) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="200dp"
+    android:height="203dp"
+    android:viewportWidth="199.965"
+    android:viewportHeight="202.946">
+    <path android:pathData="M112.651,42.0584C126.708,38.5704 141.008,46.8119 145.038,60.7228C158.433,66.18 165.104,81.3397 160.216,94.9524C167.831,107.292 164.35,123.48 152.386,131.673C151.295,146.132 139.035,157.26 124.54,156.858C115.213,167.912 98.7516,169.741 87.314,160.888C73.2574,164.375 58.9566,156.134 54.9269,142.223C41.532,136.766 34.861,121.606 39.7495,107.993C32.1344,95.6537 35.6152,79.4663 47.5791,71.2733C48.6696,56.8139 60.9302,45.6863 75.425,46.0883C84.7521,35.0335 101.213,33.2048 112.651,42.0584Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="173.063"
+                android:startY="73.6236"
+                android:endX="-4.68203"
+                android:endY="45.5945"
+                android:startColor="#ECECEC"
+                android:endColor="#99A0A6" />
+        </aapt:attr>
+    </path>
+    <!-- 입 -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M100.322,128.645m-8.7712,0a8.7712,12.5303 0,1 0,17.5424 0a8.7712,12.5303 0,1 0,-17.5424 0" />
+    <!-- 왼쪽 눈(흰자) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M82.715,93.08m-15.057,0a15.057,20.7296 0,1 0,30.114 0a15.057,20.7296 0,1 0,-30.114 0" />
+    <!-- 왼쪽 눈동자 -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M90.326,94.344m-7.7121,0a7.7121,10.6449 0,1 0,15.4242 0a7.7121,10.6449 0,1 0,-15.4242 0" />
+    <!-- 오른쪽 눈(흰자) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M117.236,93.08m-15.057,0a15.057,20.7296 0,1 0,30.114 0a15.057,20.7296 0,1 0,-30.114 0" />
+    <!-- 오른쪽 눈동자 -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M124.847,94.344m-7.7121,0a7.7121,10.6449 0,1 0,15.4242 0a7.7121,10.6449 0,1 0,-15.4242 0" />
+</vector>
