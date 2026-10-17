@@ -16,40 +16,39 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
+import coil.load
 import com.example.login_team.R
+import com.example.login_team.common.OnboardingFlowState
+import com.example.login_team.common.OnboardingRepository
+import com.example.login_team.network.OnboardingContentOption
+import kotlinx.coroutines.launch
 
-// "장르 선택" 다음 단계: "좋아하는 작품을 선택해 주세요" 3x3 포스터 그리드 다중 선택 화면
+// 온보딩 3단계: "좋아하는 작품을 선택해 주세요" — GET /api/onboarding/options의
+// interestedContents(첫 페이지)를 3x3 포스터 그리드로 보여준다. 선택은 contentId로 저장한다.
+// 이 화면은 마이페이지 수정 진입점이 없어 edit mode가 필요 없다(항상 신규 온보딩 흐름의 일부).
 class InterestedTitlesActivity : AppCompatActivity() {
 
     private lateinit var root: FrameLayout
     private var statusBarInset = 0
     private var navigationBarInset = 0
 
-    // TODO: 실제 API 연결 시 추천 작품 포스터로 교체
-    private val posterResIds = listOf(
-        R.drawable.archive_poster_01,
-        R.drawable.archive_poster_02,
-        R.drawable.archive_poster_03,
-        R.drawable.archive_poster_04,
-        R.drawable.archive_poster_05,
-        R.drawable.archive_poster_06,
-        R.drawable.archive_poster_07,
-        R.drawable.archive_poster_08,
-        R.drawable.archive_poster_09
-    )
-
-    private val selectedIndices = mutableSetOf<Int>()
-    private val cellViews = mutableMapOf<Int, FrameLayout>()
+    private var contentOptions: List<OnboardingContentOption> = emptyList()
+    private val selectedIds = mutableSetOf<String>()
+    private val cellViews = mutableMapOf<String, FrameLayout>()
 
     private lateinit var nextButton: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        selectedIds.addAll(OnboardingFlowState.interestedContentIds)
+
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -72,7 +71,27 @@ class InterestedTitlesActivity : AppCompatActivity() {
             }
             insets
         }
+
+        val cached = OnboardingFlowState.options
+        if (cached != null) {
+            contentOptions = cached.interestedContents.contents
+        } else {
+            loadOptions()
+        }
         buildUI()
+    }
+
+    private fun loadOptions() {
+        lifecycleScope.launch {
+            when (val result = OnboardingRepository.getOptions()) {
+                is OnboardingRepository.Result.Success -> {
+                    OnboardingFlowState.options = result.data
+                    contentOptions = result.data.interestedContents.contents
+                    buildUI()
+                }
+                else -> Toast.makeText(this@InterestedTitlesActivity, "작품 목록을 불러오지 못했어요", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun buildUI() {
@@ -92,7 +111,16 @@ class InterestedTitlesActivity : AppCompatActivity() {
         contentCol.addView(headerRow(), lp(matchParent, sdp(24)))
         contentCol.addView(headline(), lp(matchParent, wrapContent).apply { topMargin = sdp(20) })
         contentCol.addView(subcopy(), lp(matchParent, wrapContent).apply { topMargin = sdp(16) })
-        contentCol.addView(posterGrid(), lp(wrapContent, wrapContent).apply { topMargin = sdp(20) })
+
+        if (contentOptions.isEmpty()) {
+            contentCol.addView(TextView(this).apply {
+                text = "선택할 수 있는 작품이 아직 없어요. 다음으로 넘어가 주세요."
+                setTextColor(Color.parseColor("#9F9FA1"))
+                textSize = ssp(13)
+            }, lp(matchParent, wrapContent).apply { topMargin = sdp(40) })
+        } else {
+            contentCol.addView(posterGrid(), lp(wrapContent, wrapContent).apply { topMargin = sdp(20) })
+        }
 
         refreshCellStyles()
 
@@ -164,14 +192,13 @@ class InterestedTitlesActivity : AppCompatActivity() {
     private fun posterGrid(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            posterResIds.chunked(3).forEachIndexed { rowIndex, rowResIds ->
+            contentOptions.chunked(3).forEachIndexed { rowIndex, rowItems ->
                 val row = LinearLayout(this@InterestedTitlesActivity).apply { orientation = LinearLayout.HORIZONTAL }
-                rowResIds.forEachIndexed { colIndex, resId ->
-                    val index = rowIndex * 3 + colIndex
-                    val cell = posterCell(index, resId)
-                    cellViews[index] = cell
+                rowItems.forEach { option ->
+                    val cell = posterCell(option)
+                    cellViews[option.contentId] = cell
                     row.addView(cell, LinearLayout.LayoutParams(sdp(102), sdp(153)).apply {
-                        if (colIndex > 0) leftMargin = sdp(11)
+                        if (row.childCount > 0) leftMargin = sdp(11)
                     })
                 }
                 addView(row, lp(wrapContent, wrapContent).apply {
@@ -181,7 +208,7 @@ class InterestedTitlesActivity : AppCompatActivity() {
         }
     }
 
-    private fun posterCell(index: Int, resId: Int): FrameLayout {
+    private fun posterCell(option: OnboardingContentOption): FrameLayout {
         return FrameLayout(this).apply {
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
@@ -191,12 +218,18 @@ class InterestedTitlesActivity : AppCompatActivity() {
             clipToOutline = true
             isClickable = true
             isFocusable = true
+            background = GradientDrawable().apply {
+                cornerRadius = sdp(12).toFloat()
+                setColor(Color.parseColor("#3B3B3E"))
+            }
             addView(ImageView(this@InterestedTitlesActivity).apply {
-                setImageResource(resId)
                 scaleType = ImageView.ScaleType.CENTER_CROP
+                if (option.posterUrl != null) {
+                    load(option.posterUrl) { crossfade(true); allowHardware(false) }
+                }
             }, FrameLayout.LayoutParams(matchParent, matchParent))
             setOnClickListener {
-                if (!selectedIndices.remove(index)) selectedIndices.add(index)
+                if (!selectedIds.remove(option.contentId)) selectedIds.add(option.contentId)
                 refreshCellStyles()
                 refreshNextButtonState()
             }
@@ -204,15 +237,15 @@ class InterestedTitlesActivity : AppCompatActivity() {
     }
 
     private fun refreshCellStyles() {
-        cellViews.forEach { (index, cell) ->
-            val selected = selectedIndices.contains(index)
+        cellViews.forEach { (id, cell) ->
+            val selected = selectedIds.contains(id)
             cell.foreground = GradientDrawable().apply {
                 cornerRadius = sdp(12).toFloat()
                 if (selected) {
                     setColor(Color.parseColor("#4DDAFF9E"))
                     setStroke(sdp(2), Color.parseColor("#DAFF9E"))
                 } else {
-                    setColor(Color.parseColor("#80000000"))
+                    setColor(Color.parseColor("#4D000000"))
                 }
             }
         }
@@ -229,7 +262,9 @@ class InterestedTitlesActivity : AppCompatActivity() {
             setPadding(sdp(10), sdp(16), sdp(10), sdp(16))
             background = GradientDrawable().apply { cornerRadius = sdp(12).toFloat() }
             setOnClickListener {
-                if (selectedIndices.isNotEmpty()) {
+                if (selectedIds.isNotEmpty()) {
+                    OnboardingFlowState.interestedContentIds.clear()
+                    OnboardingFlowState.interestedContentIds.addAll(selectedIds)
                     startActivity(Intent(this@InterestedTitlesActivity, TastePreferenceActivity::class.java))
                 }
             }
@@ -238,7 +273,7 @@ class InterestedTitlesActivity : AppCompatActivity() {
     }
 
     private fun refreshNextButtonState() {
-        val enabled = selectedIndices.isNotEmpty()
+        val enabled = selectedIds.isNotEmpty()
         (nextButton.background as GradientDrawable).setColor(
             Color.parseColor(if (enabled) "#DAFF9E" else "#58585D")
         )

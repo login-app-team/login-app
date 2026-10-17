@@ -22,6 +22,7 @@ class ArchiveCompletedView(
     items: List<ArchiveItem>,
     statusBarInset: Int,
     navigationBarInset: Int,
+    private val loaded: Boolean,
     onTypeChange: (ContentType) -> Unit,
     onStatusChange: (ArchiveStatus) -> Unit
 ) : ArchiveBaseView(
@@ -45,6 +46,8 @@ class ArchiveCompletedView(
 
     private fun contentView(): View {
         if (visibleItems.isEmpty()) {
+            // 로딩이 끝나기 전엔 빈 상태 화면을 보여주지 않는다(서버 데이터 도착 전 깜빡임 방지).
+            if (!loaded) return FrameLayout(context)
             return emptyArchiveState("아직 기록이  없어요", "기록하러가기") {
                 context.startActivity(Intent(context, HomeActivity::class.java))
             }
@@ -53,8 +56,8 @@ class ArchiveCompletedView(
             clipToPadding = false
             setPadding(0, 0, 0, navigationBarInset + sdp(96))
             gridContainer = FrameLayout(context).apply {
-                setPadding(0, sdp(24), 0, sdp(24))
-                addView(grid(visibleItems), LayoutParams(wrap, wrap, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+                setPadding(sdp(9), sdp(24), sdp(9), sdp(24))
+                addView(grid(visibleItems), LayoutParams(wrap, wrap, Gravity.TOP or Gravity.START))
             }
             addView(gridContainer)
         }
@@ -67,7 +70,7 @@ class ArchiveCompletedView(
                        else visibleItems.filter { it.title.contains(query, ignoreCase = true) }
         gridContainer.addView(
             grid(filtered),
-            LayoutParams(wrap, wrap, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+            LayoutParams(wrap, wrap, Gravity.TOP or Gravity.START)
         )
     }
 

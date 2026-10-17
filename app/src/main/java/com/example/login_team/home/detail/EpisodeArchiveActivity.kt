@@ -4,18 +4,26 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.graphics.Outline
+import android.os.Build
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnAttach
 import com.example.login_team.R
 import com.example.login_team.common.RecordRepository
 import androidx.lifecycle.lifecycleScope
+import eightbitlab.com.blurview.BlurAlgorithm
+import eightbitlab.com.blurview.BlurView
+import eightbitlab.com.blurview.RenderEffectBlur
+import eightbitlab.com.blurview.RenderScriptBlur
 import kotlinx.coroutines.launch
 
 class EpisodeArchiveActivity : AppCompatActivity() {
@@ -28,6 +36,9 @@ class EpisodeArchiveActivity : AppCompatActivity() {
     private var contentId = 0
     private var posterUrl: String? = null
     private var episodes = listOf<RecordRepository.EpisodeRecord>()
+    private var sortAscending = false  // false = 최신순(기본), true = 과거순
+    private lateinit var sortLabel: TextView
+    private var sortMenuViews: Pair<View, View>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -85,7 +96,8 @@ class EpisodeArchiveActivity : AppCompatActivity() {
 
     private fun rebuildList() {
         listContainer.removeAllViews()
-        if (episodes.isEmpty()) {
+        val items = if (sortAscending) episodes.reversed() else episodes
+        if (items.isEmpty()) {
             listContainer.addView(
                 TextView(this).apply {
                     text = "아직 기록된 회차별 기록이 없습니다"
@@ -98,7 +110,7 @@ class EpisodeArchiveActivity : AppCompatActivity() {
             return
         }
 
-        episodes.forEachIndexed { idx, record ->
+        items.forEachIndexed { idx, record ->
             listContainer.addView(
                 buildCard(record),
                 LinearLayout.LayoutParams(matchParent, wrapContent).apply {
@@ -207,29 +219,124 @@ class EpisodeArchiveActivity : AppCompatActivity() {
         }
     }
 
+    // 좋아요한/최근 본 콘텐츠 화면의 필터 드롭다운과 같은 디자인으로 맞춘다.
     private fun buildSortPill(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(4), dp(4), dp(4))
+            setPadding(dp(12), dp(4), dp(8), dp(4))
             background = GradientDrawable().apply {
-                setColor(Color.argb(51, 59, 59, 62))
+                setColor(Color.argb(77, 59, 59, 62))
                 cornerRadius = dp(32).toFloat()
-                setStroke(dp(1), Color.argb(51, 156, 156, 164))
+                setStroke(1, Color.parseColor("#ABABAB"))
             }
+            isClickable = true
+            isFocusable = true
 
-            addView(TextView(this@EpisodeArchiveActivity).apply {
-                text = "최신순"
+            sortLabel = TextView(this@EpisodeArchiveActivity).apply {
+                text = if (sortAscending) "과거순" else "최신순"
                 setTextColor(Color.parseColor("#E7E7E7"))
                 textSize = 12f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 includeFontPadding = false
-            }, LinearLayout.LayoutParams(wrapContent, wrapContent))
+            }
+            addView(sortLabel, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { rightMargin = dp(4) })
 
             addView(ImageView(this@EpisodeArchiveActivity).apply {
                 setImageResource(R.drawable.ic_arrow_down)
                 setColorFilter(Color.parseColor("#E7E7E7"))
             }, LinearLayout.LayoutParams(dp(24), dp(24)))
+
+            setOnClickListener {
+                if (sortMenuViews != null) dismissSortMenu() else showSortMenu(this)
+            }
         }
+    }
+
+    // 좋아요한/최근 본 콘텐츠 화면의 드롭다운 선택창과 같은 디자인(블러 배경 + #ACACAC 테두리)으로 맞춘다.
+    private fun showSortMenu(anchor: View) {
+        val anchorLoc = IntArray(2)
+        anchor.getLocationInWindow(anchorLoc)
+        val rootLoc = IntArray(2)
+        root.getLocationInWindow(rootLoc)
+        val menuTop = anchorLoc[1] - rootLoc[1] + anchor.height + dp(4)
+
+        val touchBlocker = View(this).apply {
+            isClickable = true
+            setOnClickListener { dismissSortMenu() }
+        }
+
+        val options = listOf("최신순" to false, "과거순" to true)
+        val menu = blurView(8f, Color.argb(51, 59, 59, 62)).apply {
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(12).toFloat())
+                }
+            }
+            clipToOutline = true
+            foreground = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)
+                cornerRadius = dp(12).toFloat()
+                setStroke(1, Color.parseColor("#ACACAC"))
+            }
+            addView(LinearLayout(this@EpisodeArchiveActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                options.forEachIndexed { idx, (label, asc) ->
+                    if (idx > 0) {
+                        addView(View(this@EpisodeArchiveActivity).apply {
+                            setBackgroundColor(Color.parseColor("#ACACAC"))
+                        }, LinearLayout.LayoutParams(matchParent, 1))
+                    }
+                    addView(TextView(this@EpisodeArchiveActivity).apply {
+                        text = label
+                        setTextColor(Color.parseColor("#E7E7E7"))
+                        textSize = 14f
+                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        includeFontPadding = false
+                        gravity = Gravity.CENTER
+                        setOnClickListener {
+                            sortAscending = asc
+                            sortLabel.text = label
+                            dismissSortMenu()
+                            rebuildList()
+                        }
+                    }, LinearLayout.LayoutParams(matchParent, dp(40)))
+                }
+            }, FrameLayout.LayoutParams(matchParent, wrapContent))
+        }
+
+        root.addView(touchBlocker, FrameLayout.LayoutParams(matchParent, matchParent))
+        root.addView(menu, FrameLayout.LayoutParams(dp(100), wrapContent).apply {
+            gravity = Gravity.TOP or Gravity.END
+            topMargin = menuTop
+            rightMargin = dp(16)
+        })
+        sortMenuViews = Pair(touchBlocker, menu)
+    }
+
+    private fun blurView(radius: Float, overlayColor: Int): BlurView {
+        return BlurView(this).apply {
+            doOnAttach {
+                val algorithm: BlurAlgorithm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    RenderEffectBlur()
+                } else {
+                    @Suppress("DEPRECATION")
+                    RenderScriptBlur(this@EpisodeArchiveActivity)
+                }
+                setupWith(root, algorithm)
+                    .setBlurRadius(radius)
+                    .setBlurAutoUpdate(true)
+                    .setOverlayColor(overlayColor)
+            }
+        }
+    }
+
+    private fun dismissSortMenu() {
+        sortMenuViews?.let { (blocker, menu) ->
+            root.removeView(blocker)
+            root.removeView(menu)
+        }
+        sortMenuViews = null
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()

@@ -274,26 +274,32 @@ class SearchActivity : AppCompatActivity() {
                     outline.setRoundRect(0, 0, view.width, view.height, sdp(12).toFloat())
                 }
             }
-            setOnClickListener {
-                val target = if (item.type == ContentType.MOVIE) ContentDetailActivity::class.java
-                             else DramaDetailActivity::class.java
-                startActivity(Intent(this@SearchActivity, target).apply {
-                    putExtra("title", item.title)
-                    putExtra("releaseDate", item.releaseDate)
-                    putExtra("description", item.description)
-                    putStringArrayListExtra("cast", ArrayList(item.cast))
-                    putExtra("posterRes", item.posterRes)
-                    putExtra("posterUrl", item.posterUrl)
-                    putExtra("contentId", item.contentId)
-                })
-            }
+            setOnClickListener { openDetail(item) }
         }
     }
 
+    private fun openDetail(item: SearchItem) {
+        val target = if (item.type == ContentType.MOVIE) ContentDetailActivity::class.java
+                     else DramaDetailActivity::class.java
+        startActivity(Intent(this, target).apply {
+            putExtra("title", item.title)
+            putExtra("releaseDate", item.releaseDate)
+            putExtra("description", item.description)
+            putStringArrayListExtra("cast", ArrayList(item.cast))
+            putExtra("posterRes", item.posterRes)
+            putExtra("posterUrl", item.posterUrl)
+            putExtra("contentId", item.contentId)
+        })
+    }
+
+    // 포스터뿐 아니라 옆 제목·칩을 눌러도 같은 콘텐츠로 이동하도록 행 전체를 클릭 가능하게 둔다.
     private fun contentRow(item: SearchItem): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { openDetail(item) }
 
             addView(posterCard(item), LinearLayout.LayoutParams(sdp(114), sdp(76)).apply { rightMargin = sdp(20) })
             addView(textSection(item), LinearLayout.LayoutParams(0, wrapContent, 1f))

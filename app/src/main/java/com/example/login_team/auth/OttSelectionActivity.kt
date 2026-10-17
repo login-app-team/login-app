@@ -16,46 +16,50 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
 import com.example.login_team.R
-import com.example.login_team.common.UserPreferencesStore
+import com.example.login_team.common.OnboardingFlowState
+import com.example.login_team.common.OnboardingRepository
+import com.example.login_team.common.OttLogos
 import com.example.login_team.home.HomeActivity
+import com.example.login_team.network.OnboardingNamedOption
+import kotlinx.coroutines.launch
 
-// 회원가입 마지막 단계: "어떤 OTT를 이용하시나요?" 다중 선택 후 가입 완료
+// 온보딩 5단계(마지막): "어떤 OTT를 이용하시나요?" — GET /api/onboarding/options의 ottProviders를
+// 보여준다. 신규 가입 흐름에서는 여기서 PUT /api/onboarding으로 5개 필드를 한 번에 저장한다.
 class OttSelectionActivity : AppCompatActivity() {
 
     private lateinit var root: FrameLayout
     private var statusBarInset = 0
     private var navigationBarInset = 0
 
-    private val services = listOf(
-        R.drawable.ott_netflix to "넷플릭스",
-        R.drawable.ott_tving to "티빙",
-        R.drawable.ott_coupangplay to "쿠팡플레이",
-        R.drawable.ott_disneyplus to "디즈니+",
-        R.drawable.ott_watcha to "왓챠",
-        R.drawable.ott_wavve to "웨이브",
-        R.drawable.ott_laftel to "라프텔",
-        R.drawable.ott_appletv to "Apple TV",
-        R.drawable.ott_amazonprime to "아마존 프라임"
+    // 알려진 OTT는 로고를 쓰고, 서버가 모르는 이름이면 이니셜 원형으로 대체한다.
+    // 로고 매핑은 콘텐츠 상세 화면(OTT 시청처 표시)과 공유한다 (OttLogos 참고).
+    private fun logoFor(name: String): Int? = OttLogos.logoFor(name)
+
+    // 서버 응답 전까지 쓰는 자리표시자. id는 실제 선택에 쓰이지 않고(서버 options를 받아야 선택 가능),
+    // 네트워크 실패 시에도 화면이 비어 보이지 않도록 이름만 보여준다.
+    private val fallbackNames = listOf(
+        "넷플릭스", "티빙", "쿠팡플레이", "디즈니+", "왓챠", "웨이브", "라프텔", "Apple TV", "아마존 프라임"
     )
 
-    private val selectedIndices = mutableSetOf<Int>()
-    private val cellViews = mutableMapOf<Int, FrameLayout>()
+    private var ottOptions: List<OnboardingNamedOption> = emptyList()
+    private val selectedIds = mutableSetOf<String>()
+    private val cellViews = mutableMapOf<String, FrameLayout>()
 
     private lateinit var completeButton: TextView
     private val isEditMode: Boolean by lazy { intent.getBooleanExtra(EXTRA_EDIT_MODE, false) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (isEditMode) {
-            val saved = UserPreferencesStore.getOtt(this).toSet()
-            services.forEachIndexed { index, (_, label) -> if (label in saved) selectedIndices.add(index) }
-        }
+        selectedIds.addAll(OnboardingFlowState.ottIds)
+
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -78,7 +82,27 @@ class OttSelectionActivity : AppCompatActivity() {
             }
             insets
         }
+
+        val cached = OnboardingFlowState.options
+        if (cached != null) {
+            ottOptions = cached.ottProviders
+        } else {
+            loadOptions()
+        }
         buildUI()
+    }
+
+    private fun loadOptions() {
+        lifecycleScope.launch {
+            when (val result = OnboardingRepository.getOptions()) {
+                is OnboardingRepository.Result.Success -> {
+                    OnboardingFlowState.options = result.data
+                    ottOptions = result.data.ottProviders
+                    buildUI()
+                }
+                else -> Toast.makeText(this@OttSelectionActivity, "OTT 목록을 불러오지 못했어요", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun buildUI() {
@@ -98,7 +122,16 @@ class OttSelectionActivity : AppCompatActivity() {
         contentCol.addView(headerRow(), lp(matchParent, sdp(24)))
         contentCol.addView(headline(), lp(matchParent, wrapContent).apply { topMargin = sdp(20) })
         contentCol.addView(subcopy(), lp(matchParent, wrapContent).apply { topMargin = sdp(16) })
-        contentCol.addView(serviceGrid(), lp(wrapContent, wrapContent).apply { topMargin = sdp(50) })
+
+        if (ottOptions.isEmpty()) {
+            contentCol.addView(TextView(this).apply {
+                text = fallbackNames.joinToString(", ") + " (목록을 불러오는 중)"
+                setTextColor(Color.parseColor("#9F9FA1"))
+                textSize = ssp(13)
+            }, lp(matchParent, wrapContent).apply { topMargin = sdp(40) })
+        } else {
+            contentCol.addView(serviceGrid(), lp(wrapContent, wrapContent).apply { topMargin = sdp(50) })
+        }
 
         refreshCellStyles()
 
@@ -126,7 +159,9 @@ class OttSelectionActivity : AppCompatActivity() {
                 setOnClickListener { onBackPressedDispatcher.onBackPressed() }
             }, FrameLayout.LayoutParams(sdp(24), sdp(24), Gravity.START or Gravity.CENTER_VERTICAL))
 
-            addView(progressDots(activeIndex = 4, count = 5), FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.CENTER))
+            if (!isEditMode) {
+                addView(progressDots(activeIndex = 4, count = 5), FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.CENTER))
+            }
         }
     }
 
@@ -170,14 +205,13 @@ class OttSelectionActivity : AppCompatActivity() {
     private fun serviceGrid(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            services.chunked(3).forEachIndexed { rowIndex, rowItems ->
+            ottOptions.chunked(3).forEachIndexed { rowIndex, rowItems ->
                 val row = LinearLayout(this@OttSelectionActivity).apply { orientation = LinearLayout.HORIZONTAL }
-                rowItems.forEachIndexed { colIndex, (logoRes, label) ->
-                    val index = rowIndex * 3 + colIndex
-                    val cell = serviceCell(logoRes, label)
-                    cellViews[index] = cell
+                rowItems.forEach { option ->
+                    val cell = serviceCell(option)
+                    cellViews[option.id] = cell
                     row.addView(cell, LinearLayout.LayoutParams(sdp(102), sdp(102)).apply {
-                        if (colIndex > 0) leftMargin = sdp(11)
+                        if (row.childCount > 0) leftMargin = sdp(11)
                     })
                 }
                 addView(row, lp(wrapContent, wrapContent).apply {
@@ -187,8 +221,7 @@ class OttSelectionActivity : AppCompatActivity() {
         }
     }
 
-    private fun serviceCell(logoRes: Int, label: String): FrameLayout {
-        val index = services.indexOfFirst { it.second == label }
+    private fun serviceCell(option: OnboardingNamedOption): FrameLayout {
         return FrameLayout(this).apply {
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
@@ -203,29 +236,47 @@ class OttSelectionActivity : AppCompatActivity() {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_HORIZONTAL
             }
-            col.addView(ImageView(this@OttSelectionActivity).apply {
-                setImageResource(logoRes)
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                clipToOutline = true
-                outlineProvider = object : ViewOutlineProvider() {
-                    override fun getOutline(view: View, outline: Outline) {
-                        outline.setRoundRect(0, 0, view.width, view.height, sdp(8).toFloat())
+            val logoRes = logoFor(option.name)
+            if (logoRes != null) {
+                col.addView(ImageView(this@OttSelectionActivity).apply {
+                    setImageResource(logoRes)
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    clipToOutline = true
+                    outlineProvider = object : ViewOutlineProvider() {
+                        override fun getOutline(view: View, outline: Outline) {
+                            outline.setRoundRect(0, 0, view.width, view.height, sdp(8).toFloat())
+                        }
                     }
-                }
-            }, LinearLayout.LayoutParams(sdp(40), sdp(40)).apply { topMargin = sdp(16) })
+                }, LinearLayout.LayoutParams(sdp(40), sdp(40)).apply { topMargin = sdp(16) })
+            } else {
+                col.addView(FrameLayout(this@OttSelectionActivity).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(Color.parseColor("#58585D"))
+                    }
+                    addView(TextView(this@OttSelectionActivity).apply {
+                        text = option.displayName.take(1)
+                        setTextColor(Color.parseColor("#E7E7E7"))
+                        textSize = ssp(16)
+                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        gravity = Gravity.CENTER
+                    }, FrameLayout.LayoutParams(matchParent, matchParent))
+                }, LinearLayout.LayoutParams(sdp(40), sdp(40)).apply { topMargin = sdp(16) })
+            }
             col.addView(TextView(this@OttSelectionActivity).apply {
-                text = label
+                text = option.displayName
                 setTextColor(Color.parseColor("#E7E7E7"))
                 textSize = ssp(12)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 includeFontPadding = false
                 gravity = Gravity.CENTER
+                maxLines = 1
             }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { topMargin = sdp(12) })
 
             addView(col, FrameLayout.LayoutParams(matchParent, matchParent))
 
             setOnClickListener {
-                if (!selectedIndices.remove(index)) selectedIndices.add(index)
+                if (!selectedIds.remove(option.id)) selectedIds.add(option.id)
                 refreshCellStyles()
                 refreshCompleteButtonState()
             }
@@ -233,8 +284,8 @@ class OttSelectionActivity : AppCompatActivity() {
     }
 
     private fun refreshCellStyles() {
-        cellViews.forEach { (index, cell) ->
-            val selected = selectedIndices.contains(index)
+        cellViews.forEach { (id, cell) ->
+            val selected = selectedIds.contains(id)
             cell.background = GradientDrawable().apply {
                 cornerRadius = sdp(12).toFloat()
                 setColor(Color.parseColor(if (selected) "#6B765B" else "#3B3B3E"))
@@ -243,7 +294,7 @@ class OttSelectionActivity : AppCompatActivity() {
         }
     }
 
-    // ─── 회원가입 완료하기 버튼 ───
+    // ─── 완료 버튼 ───
     private fun completeButtonView(): TextView {
         completeButton = TextView(this).apply {
             text = if (isEditMode) "저장" else "회원가입 완료하기"
@@ -253,31 +304,42 @@ class OttSelectionActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
             setPadding(sdp(10), sdp(16), sdp(10), sdp(16))
             background = GradientDrawable().apply { cornerRadius = sdp(12).toFloat() }
-            setOnClickListener {
-                if (selectedIndices.isNotEmpty()) {
-                    if (isEditMode) {
-                        UserPreferencesStore.saveOtt(this@OttSelectionActivity, selectedIndices.map { services[it].second })
-                        finish()
-                    } else {
-                        completeSignUp()
-                    }
-                }
-            }
+            setOnClickListener { onCompleteClicked() }
         }
         return completeButton
     }
 
-    // 회원가입 완료: 로그인 화면을 거치지 않고 바로 로그인된 상태로 홈 진입, 가입 플로우 백스택은 모두 정리
-    private fun completeSignUp() {
-        UserPreferencesStore.saveOtt(this, selectedIndices.map { services[it].second })
-        val intent = Intent(this, HomeActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+    private fun onCompleteClicked() {
+        if (selectedIds.isEmpty()) return
+        OnboardingFlowState.ottIds.clear()
+        OnboardingFlowState.ottIds.addAll(selectedIds)
+
+        completeButton.isEnabled = false
+        lifecycleScope.launch {
+            when (val result = OnboardingRepository.saveFlowState()) {
+                is OnboardingRepository.Result.Success -> {
+                    if (isEditMode) {
+                        finish()
+                    } else {
+                        startActivity(Intent(this@OttSelectionActivity, HomeActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                        })
+                    }
+                }
+                else -> {
+                    completeButton.isEnabled = true
+                    Toast.makeText(
+                        this@OttSelectionActivity,
+                        "저장에 실패했어요. 잠시 후 다시 시도해주세요.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
         }
-        startActivity(intent)
     }
 
     private fun refreshCompleteButtonState() {
-        val enabled = selectedIndices.isNotEmpty()
+        val enabled = selectedIds.isNotEmpty()
         (completeButton.background as GradientDrawable).setColor(
             Color.parseColor(if (enabled) "#DAFF9E" else "#58585D")
         )

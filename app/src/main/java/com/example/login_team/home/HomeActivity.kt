@@ -31,12 +31,11 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.doOnAttach
 import androidx.lifecycle.lifecycleScope
-import com.example.login_team.common.AuthRepository
+import com.example.login_team.auth.ContentPreferenceActivity
 import com.example.login_team.common.AuthTokenStore
 import com.example.login_team.common.ContentData
 import com.example.login_team.network.ApiClient
-import com.example.login_team.network.ContentSummary
-import com.example.login_team.network.RecordedContentDto
+import com.example.login_team.network.HomeRecentRecord
 import com.example.login_team.home.detail.ContentDetailActivity
 import com.example.login_team.common.ContentType
 import com.example.login_team.home.detail.DramaDetailActivity
@@ -57,12 +56,14 @@ class HomeActivity : AppCompatActivity() {
     private var statusBarInset = 0
     private var navigationBarInset = 0
 
-    // 인사말 닉네임: 로그인 시 캐시된 값으로 먼저 보여주고, onResume에서 /auth/me로 최신화한다.
+    // 인사말 닉네임: 로그인 시 캐시된 값으로 먼저 보여주고, onResume에서 GET /api/home으로 최신화한다.
     private var greetingNickname: String = AuthTokenStore.getNickname().orEmpty()
 
-    // "지난 기록" 카드: GET /api/records/contents의 최신 항목(최초 로드 전까지는 null → 빈 상태 표시).
-    private var latestRecordedContent: RecordedContentDto? = null
-    private var latestRecordedReviewText: String? = null
+    // "지난 기록" 카드: GET /api/home의 recentRecord (최초 로드 전까지는 null → 빈 상태 표시).
+    private var recentRecord: HomeRecentRecord? = null
+
+    // onboardingStatus가 REQUIRED인 동안 홈을 그리면 바로 온보딩으로 다시 보내므로, 중복 이동만 막는다.
+    private var redirectingToOnboarding = false
 
     private val fallbackRecommendRows: List<List<ContentData>> = listOf(
         listOf(
@@ -190,66 +191,45 @@ class HomeActivity : AppCompatActivity() {
             insets
         }
         buildHome()
-        loadRecommendedContents()
-    }
-
-    private fun loadRecommendedContents() {
-        lifecycleScope.launch {
-            try {
-                val movieResponse = ApiClient.service.getContents(contentType = "MOVIE", sort = "latest", size = 8)
-                val dramaResponse = ApiClient.service.getContents(contentType = "DRAMA", sort = "latest", size = 8)
-                val movies = if (movieResponse.isSuccessful) movieResponse.body()?.contents.orEmpty() else emptyList()
-                val dramas = if (dramaResponse.isSuccessful) dramaResponse.body()?.contents.orEmpty() else emptyList()
-
-                val merged = mutableListOf<ContentSummary>()
-                val maxLen = maxOf(movies.size, dramas.size)
-                for (i in 0 until maxLen) {
-                    movies.getOrNull(i)?.let { merged.add(it) }
-                    dramas.getOrNull(i)?.let { merged.add(it) }
-                }
-                val items = merged.map { it.toContentData() }
-                if (items.isNotEmpty()) {
-                    recommendRows = items.chunked(5)
-                    if (::root.isInitialized) buildHome()
-                }
-            } catch (e: Exception) {
-                Log.e("HomeActivity", "contents API error: ${e.message}", e)
-            }
-        }
+        loadHome()
     }
 
     override fun onResume() {
         super.onResume()
         if (::root.isInitialized) buildHome()
-        refreshGreeting()
-        refreshLatestRecord()
+        loadHome()
     }
 
-    // 실패하면 마지막 값(로그인 시 캐시된 닉네임)을 그대로 유지한다.
-    private fun refreshGreeting() {
+    // 인사말·지난 기록·추천·온보딩 상태를 한 번의 호출로 받는다. 실패하면 마지막으로 받았던
+    // 값(또는 최초 fallback 더미)을 그대로 유지한다.
+    private fun loadHome() {
         lifecycleScope.launch {
-            val result = AuthRepository.getMe()
-            if (result is AuthRepository.AuthResult.Success) {
-                result.data.nickname?.takeIf { it.isNotBlank() }?.let {
-                    if (it != greetingNickname) {
-                        greetingNickname = it
-                        if (::root.isInitialized) buildHome()
-                    }
+            try {
+                val response = ApiClient.service.getHome()
+                val data = if (response.isSuccessful) response.body()?.data else null
+                if (data == null) {
+                    Log.e("HomeActivity", "home API error: HTTP ${response.code()}")
+                    return@launch
                 }
-            }
-        }
-    }
 
-    private fun refreshLatestRecord() {
-        lifecycleScope.launch {
-            val latest = RecordRepository.getRecordedContents().maxByOrNull { it.latestRecordAt.orEmpty() }
-            latestRecordedContent = latest
-            latestRecordedReviewText = if (latest != null && latest.overallReviewCount > 0) {
-                RecordRepository.getReviews(latest.contentId, latest.title).firstOrNull()?.reviewText
-            } else {
-                null
+                // 신규/온보딩 미완료 사용자는 온보딩 플로우로 보내고 홈은 그리지 않는다.
+                if (data.onboardingStatus == "REQUIRED" && !redirectingToOnboarding) {
+                    redirectingToOnboarding = true
+                    startActivity(Intent(this@HomeActivity, ContentPreferenceActivity::class.java))
+                    finish()
+                    return@launch
+                }
+
+                data.user?.nickname?.takeIf { it.isNotBlank() }?.let { greetingNickname = it }
+                recentRecord = data.recentRecord
+                val items = (data.recommendedMovies + data.recommendedDramas).map { it.toContentData() }
+                if (items.isNotEmpty()) {
+                    recommendRows = items.chunked(5)
+                }
+                if (::root.isInitialized) buildHome()
+            } catch (e: Exception) {
+                Log.e("HomeActivity", "home API error: ${e.message}", e)
             }
-            if (::root.isInitialized) buildHome()
         }
     }
 
@@ -422,7 +402,7 @@ class HomeActivity : AppCompatActivity() {
                     shape = GradientDrawable.OVAL
                     setColor(Color.parseColor("#DAFF9E"))
                 }
-            }, LinearLayout.LayoutParams(sdp(40), sdp(40)).apply { rightMargin = sdp(20) })
+            }, LinearLayout.LayoutParams(sdp(40), sdp(40)).apply { rightMargin = sdp(12) })
 
             addView(TextView(this@HomeActivity).apply {
                 text = if (greetingNickname.isBlank()) "안녕하세요!" else "안녕하세요, ${greetingNickname}님"
@@ -435,12 +415,12 @@ class HomeActivity : AppCompatActivity() {
     }
 
     // ─── 지난 기록 카드 ───
-    // GET /api/records/contents의 최신 기록 콘텐츠를 보여준다. 아직 못 불러왔거나 기록이
-    // 하나도 없으면 빈 상태 카드를 보여준다 (더미 샘플을 항상 띄우지 않는다).
+    // GET /api/home의 recentRecord를 보여준다. 아직 못 불러왔거나 기록이 하나도 없으면
+    // 빈 상태 카드를 보여준다 (더미 샘플을 항상 띄우지 않는다).
     private fun lastRecordCard(): View {
-        val content = latestRecordedContent ?: return emptyLastRecordCard()
-        val date = RecordRepository.formatSavedAt(content.latestRecordAt)
-        val reviewText = latestRecordedReviewText ?: "명장면·회차 기록을 확인해보세요"
+        val content = recentRecord ?: return emptyLastRecordCard()
+        val date = RecordRepository.formatSavedAt(content.recentRecordAt ?: content.createdAt)
+        val reviewText = content.description.ifBlank { "명장면·회차 기록을 확인해보세요" }
         return FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#3B3B3E"))
@@ -509,7 +489,7 @@ class HomeActivity : AppCompatActivity() {
         }
     }
 
-    private fun goToContentDetail(content: RecordedContentDto) {
+    private fun goToContentDetail(content: HomeRecentRecord) {
         val target = if (content.contentType == "MOVIE") {
             ContentDetailActivity::class.java
         } else {
@@ -529,7 +509,7 @@ class HomeActivity : AppCompatActivity() {
         title: String,
         date: String,
         reviewText: String,
-        content: RecordedContentDto
+        content: HomeRecentRecord
     ): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -571,7 +551,7 @@ class HomeActivity : AppCompatActivity() {
         }
     }
 
-    private fun goRecordButton(content: RecordedContentDto): TextView {
+    private fun goRecordButton(content: HomeRecentRecord): TextView {
         return TextView(this).apply {
             text = "기록 보러가기"
             setTextColor(Color.BLACK)

@@ -6,6 +6,7 @@ import com.example.login_team.network.AuthErrorBody
 import com.example.login_team.network.AuthSessionBody
 import com.example.login_team.network.KakaoLoginRequest
 import com.example.login_team.network.MeUserDto
+import com.example.login_team.network.ProfileUpdateRequest
 import com.example.login_team.network.SocialSignupRequest
 import com.example.login_team.network.TokenRefreshRequest
 import com.google.gson.Gson
@@ -190,6 +191,51 @@ object AuthRepository {
             }
         } catch (e: Exception) {
             Log.e(TAG, "getMe error: ${e.message}", e)
+            AuthResult.NetworkError(e)
+        }
+    }
+
+    // ─── 내 정보 수정 ───
+    suspend fun updateMe(
+        nickname: String? = null,
+        name: String? = null,
+        birthDate: String? = null,
+        gender: String? = null
+    ): AuthResult<MeUserDto> {
+        return try {
+            val response = ApiClient.service.updateMe(
+                ProfileUpdateRequest(nickname = nickname, name = name, birthDate = birthDate, gender = gender)
+            )
+            val user = response.body()?.user
+            when {
+                !response.isSuccessful -> apiError(response)
+                user == null -> AuthResult.ApiError(response.code(), null, "서버 응답 형식이 올바르지 않습니다")
+                else -> {
+                    // 닉네임은 홈/추천 인사말에 즉시 반영되도록 캐시도 갱신한다.
+                    user.nickname?.let { AuthTokenStore.updateNickname(it) }
+                    AuthResult.Success(user)
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "updateMe error: ${e.message}", e)
+            AuthResult.NetworkError(e)
+        }
+    }
+
+    // ─── 회원 탈퇴 ───
+    // 명세: 재인증 없이 바로 처리되므로 호출 전 화면에서 확인을 받아야 한다. 성공하면 서버의
+    // 모든 토큰이 즉시 무효화되므로, 로그아웃과 동일하게 로컬 세션도 바로 지운다.
+    suspend fun deleteAccount(): AuthResult<Unit> {
+        return try {
+            val response = ApiClient.service.deleteMe()
+            if (response.isSuccessful) {
+                clearSession()
+                AuthResult.Success(Unit)
+            } else {
+                apiError(response)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "deleteAccount error: ${e.message}", e)
             AuthResult.NetworkError(e)
         }
     }

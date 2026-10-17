@@ -91,6 +91,7 @@
                     android:layout_marginTop="16dp">
 
                     <ImageView
+                        android:id="@+id/ivRating"
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:src="@drawable/rating_15"
@@ -114,46 +115,15 @@
 
                 </LinearLayout>
 
-                <!-- OTT platform logo placeholders -->
+                <!-- OTT 로고: GET /detail의 ottProviders로 런타임에 채운다 (바인딩은 Kotlin 참고) -->
                 <LinearLayout
+                    android:id="@+id/ottProviderRow"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
-                    android:layout_marginTop="16dp">
-
-                    <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:src="@drawable/netflix"
-                        android:scaleType="fitCenter"
-                        android:layout_marginEnd="8dp"
-                        android:contentDescription="@null"/>
-
-                    <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:src="@drawable/wavve"
-                        android:scaleType="fitCenter"
-                        android:layout_marginEnd="8dp"
-                        android:contentDescription="@null"/>
-
-                    <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:src="@drawable/coupang_play"
-                        android:scaleType="fitCenter"
-                        android:layout_marginEnd="8dp"
-                        android:contentDescription="@null"/>
-
-                    <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:src="@drawable/tving"
-                        android:scaleType="fitCenter"
-                        android:contentDescription="@null"/>
-
-                </LinearLayout>
+                    android:layout_marginTop="16dp"
+                    android:visibility="gone"/>
 
                 <!-- Description (3-line truncated) -->
                 <TextView
@@ -504,6 +474,26 @@
 
                 </FrameLayout>
 
+                <!-- 총평 기록이 없을 때: 명장면 섹션과 가로·세로 완전히 같은 크기(102x68dp)의 + 추가 카드 -->
+                <FrameLayout
+                    android:id="@+id/cardReviewAdd"
+                    android:layout_width="102dp"
+                    android:layout_height="68dp"
+                    android:background="@drawable/shape_card"
+                    android:layout_marginTop="16dp"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:layout_gravity="center"
+                        android:src="@drawable/ic_add"
+                        android:contentDescription="@null"/>
+
+                </FrameLayout>
+
             </LinearLayout>
 
             <!-- 관련 영상 -->
@@ -525,7 +515,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="관련 영상"
+                        android:text="관련 영상 보러가기"
                         android:textColor="#E7E7E7"
                         android:textSize="16sp"
                         android:textStyle="bold"/>
@@ -540,13 +530,16 @@
 
                 <!-- Video item 1 -->
                 <LinearLayout
+                    android:id="@+id/cardVideo1"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:background="@drawable/shape_card"
                     android:padding="8dp"
                     android:gravity="center_vertical"
-                    android:layout_marginTop="16dp">
+                    android:layout_marginTop="16dp"
+                    android:clickable="true"
+                    android:focusable="true">
 
                     <ImageView
                         android:id="@+id/ivVideoThumb1"
@@ -573,6 +566,7 @@
                             android:textStyle="bold"/>
 
                         <TextView
+                            android:id="@+id/tvVideo1Subtitle"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"
@@ -586,13 +580,16 @@
 
                 <!-- Video item 2 -->
                 <LinearLayout
+                    android:id="@+id/cardVideo2"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="horizontal"
                     android:background="@drawable/shape_card"
                     android:padding="8dp"
                     android:gravity="center_vertical"
-                    android:layout_marginTop="8dp">
+                    android:layout_marginTop="8dp"
+                    android:clickable="true"
+                    android:focusable="true">
 
                     <ImageView
                         android:id="@+id/ivVideoThumb2"
@@ -619,6 +616,7 @@
                             android:textStyle="bold"/>
 
                         <TextView
+                            android:id="@+id/tvVideo2Subtitle"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="4dp"

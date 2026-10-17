@@ -1,5 +1,6 @@
 package com.example.login_team.mypage
 
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -14,31 +15,38 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
 import com.example.login_team.R
+import com.example.login_team.auth.LoginActivity
+import com.example.login_team.common.AuthRepository
 import com.example.login_team.common.AuthTokenStore
 import com.example.login_team.common.AvatarHelper
-import com.example.login_team.common.UserPreferencesStore
+import kotlinx.coroutines.launch
 import java.util.Calendar
 
-// 서버에 프로필 수정 API가 아직 없어서(조회만 가능), 여기서 저장하는 이름/성별/연도는
-// 이 기기에만 남고 다른 기기나 /auth/me 응답에는 반영되지 않는다 (formFields()의 안내 문구 참고).
+// PATCH/DELETE /api/auth/me로 실제 서버에 저장되는 내 정보 수정 화면.
 class EditProfileActivity : AppCompatActivity() {
 
     private lateinit var root: FrameLayout
     private var statusBarInset = 0
     private var navigationBarInset = 0
 
-    private lateinit var nameEditText: EditText
+    private lateinit var nicknameEditText: EditText
+    private lateinit var nicknameErrorText: TextView
     private lateinit var genderValueText: TextView
     private lateinit var yearValueText: TextView
-    private var selectedGender = ""
+    private lateinit var doneButton: TextView
+
+    private var selectedGenderLabel = ""
     private var selectedYear = ""
     private var activePicker: View? = null
+    private var isSaving = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,9 +59,6 @@ class EditProfileActivity : AppCompatActivity() {
         }
         window.statusBarColor = Color.TRANSPARENT
         window.navigationBarColor = Color.TRANSPARENT
-
-        selectedGender = UserPreferencesStore.getGender(this, selectedGender)
-        selectedYear = UserPreferencesStore.getBirthYear(this, selectedYear)
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#212121")) }
         setContentView(root)
@@ -68,6 +73,26 @@ class EditProfileActivity : AppCompatActivity() {
             insets
         }
         buildUI()
+        loadProfile()
+    }
+
+    // 서버 값으로 화면을 채운다. 캐시된 닉네임으로 먼저 보이고, 도착하면 전체를 다시 그린다.
+    private fun loadProfile() {
+        lifecycleScope.launch {
+            when (val result = AuthRepository.getMe()) {
+                is AuthRepository.AuthResult.Success -> {
+                    val user = result.data
+                    selectedGenderLabel = when (user.gender) {
+                        "MALE" -> "남"
+                        "FEMALE" -> "여"
+                        else -> ""
+                    }
+                    selectedYear = user.birthDate?.takeIf { it.length >= 4 }?.take(4) ?: ""
+                    buildUI()
+                }
+                else -> { /* 실패하면 캐시된 닉네임만 보이는 상태를 유지 */ }
+            }
+        }
     }
 
     private fun buildUI() {
@@ -96,13 +121,51 @@ class EditProfileActivity : AppCompatActivity() {
     }
 
     private fun saveAndFinish() {
-        val name = nameEditText.text.toString().trim()
-        if (name.isNotEmpty()) {
-            UserPreferencesStore.saveName(this, name)
+        if (isSaving) return
+        val nickname = nicknameEditText.text.toString().trim()
+        if (nickname.isEmpty()) {
+            showNicknameError("이름을 입력해 주세요")
+            return
         }
-        UserPreferencesStore.saveGender(this, selectedGender)
-        UserPreferencesStore.saveBirthYear(this, selectedYear)
-        finish()
+        hideNicknameError()
+        val genderCode = when (selectedGenderLabel) {
+            "여" -> "FEMALE"
+            "남" -> "MALE"
+            else -> null
+        }
+        val birthDate = selectedYear.takeIf { it.length == 4 }?.let { "$it-01-01" }
+
+        isSaving = true
+        doneButton.alpha = 0.5f
+        lifecycleScope.launch {
+            val result = AuthRepository.updateMe(
+                nickname = nickname,
+                birthDate = birthDate,
+                gender = genderCode
+            )
+            isSaving = false
+            doneButton.alpha = 1f
+            when (result) {
+                is AuthRepository.AuthResult.Success -> finish()
+                is AuthRepository.AuthResult.ApiError -> when (result.code) {
+                    "NICKNAME_UNAVAILABLE" -> showNicknameError("이미 사용 중인 이름입니다")
+                    "INVALID_NICKNAME" -> showNicknameError("사용할 수 없는 이름입니다")
+                    else -> Toast.makeText(this@EditProfileActivity, "수정에 실패했어요. 잠시 후 다시 시도해주세요.", Toast.LENGTH_SHORT).show()
+                }
+                is AuthRepository.AuthResult.NetworkError ->
+                    Toast.makeText(this@EditProfileActivity, "네트워크 연결을 확인해 주세요", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun showNicknameError(message: String) {
+        nicknameErrorText.text = message
+        nicknameErrorText.visibility = View.VISIBLE
+    }
+
+    private fun hideNicknameError() {
+        nicknameErrorText.text = ""
+        nicknameErrorText.visibility = View.GONE
     }
 
     private fun header(): FrameLayout {
@@ -124,7 +187,7 @@ class EditProfileActivity : AppCompatActivity() {
                 setOnClickListener { finish() }
             }, FrameLayout.LayoutParams(sdp(24), sdp(24), Gravity.CENTER_VERTICAL or Gravity.START).apply { leftMargin = sdp(16) })
 
-            addView(TextView(this@EditProfileActivity).apply {
+            doneButton = TextView(this@EditProfileActivity).apply {
                 text = "완료"
                 setTextColor(Color.parseColor("#DAFF9E"))
                 textSize = ssp(16)
@@ -133,7 +196,8 @@ class EditProfileActivity : AppCompatActivity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { saveAndFinish() }
-            }, FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.CENTER_VERTICAL or Gravity.END).apply { rightMargin = sdp(16) })
+            }
+            addView(doneButton, FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.CENTER_VERTICAL or Gravity.END).apply { rightMargin = sdp(16) })
         }
     }
 
@@ -160,22 +224,71 @@ class EditProfileActivity : AppCompatActivity() {
     private fun formFields(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(
-                textBoxField(
-                    "이름",
-                    UserPreferencesStore.getName(this@EditProfileActivity, AuthTokenStore.getNickname().orEmpty()),
-                    editable = true
-                ) { nameEditText = it },
-                lp().apply { topMargin = 0 }
-            )
+            addView(nicknameField(), lp().apply { topMargin = 0 })
+            addView(emailField(), lp().apply { topMargin = sdp(24) })
             addView(genderDropdownField(), lp().apply { topMargin = sdp(24) })
             addView(yearDropdownField(), lp().apply { topMargin = sdp(24) })
-            addView(TextView(this@EditProfileActivity).apply {
-                text = "이 정보는 이 기기에만 저장되며, 서버 프로필 수정 기능은 추후 제공됩니다."
-                setTextColor(Color.parseColor("#9F9FA1"))
+        }
+    }
+
+    // 서버 /auth/me에 이메일 필드가 없어서(카카오 로그인은 이메일 동의도 안 받음) 조회·수정이 안 된다.
+    // 디자인상 자리는 유지하되 항상 빈 값("미입력")으로 두고 수정은 불가능하게 한다.
+    private fun emailField(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(fieldLabel("이메일"), lp())
+            addView(FrameLayout(this@EditProfileActivity).apply {
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#3B3B3E"))
+                    cornerRadius = sdp(12).toFloat()
+                }
+                setPadding(sdp(14), sdp(16), sdp(14), sdp(16))
+                addView(TextView(this@EditProfileActivity).apply {
+                    text = "미입력"
+                    setTextColor(Color.parseColor("#B7B7B8"))
+                    textSize = ssp(12)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    includeFontPadding = false
+                }, FrameLayout.LayoutParams(matchParent, wrapContent))
+            }, lp().apply { topMargin = sdp(8) })
+        }
+    }
+
+    // 화면 라벨은 "이름"이지만, 서버 필드는 nickname이다(홈 인사말 등 앱 전체에서 쓰는 값이라
+    // 서버의 별도 name 필드 대신 이걸 수정한다).
+    private fun nicknameField(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(fieldLabel("이름"), lp())
+
+            nicknameEditText = EditText(this@EditProfileActivity).apply {
+                setText(AuthTokenStore.getNickname().orEmpty())
+                setTextColor(Color.parseColor("#B7B7B8"))
+                textSize = ssp(12)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+                background = null
+                setPadding(0, 0, 0, 0)
+                maxLines = 1
+                setSelection(text?.length ?: 0)
+            }
+            addView(FrameLayout(this@EditProfileActivity).apply {
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#3B3B3E"))
+                    cornerRadius = sdp(12).toFloat()
+                }
+                setPadding(sdp(14), sdp(16), sdp(14), sdp(16))
+                addView(nicknameEditText, FrameLayout.LayoutParams(matchParent, wrapContent))
+            }, lp().apply { topMargin = sdp(8) })
+
+            nicknameErrorText = TextView(this@EditProfileActivity).apply {
+                setTextColor(Color.parseColor("#FF7C73"))
                 textSize = ssp(12)
                 includeFontPadding = false
-            }, lp().apply { topMargin = sdp(12) })
+                text = ""
+                visibility = View.GONE
+            }
+            addView(nicknameErrorText, lp().apply { topMargin = sdp(6) })
         }
     }
 
@@ -189,55 +302,13 @@ class EditProfileActivity : AppCompatActivity() {
         }
     }
 
-    private fun textBoxField(
-        label: String,
-        value: String,
-        editable: Boolean,
-        onEditTextCreated: ((EditText) -> Unit)? = null
-    ): LinearLayout {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(fieldLabel(label), lp())
-
-            val fieldView: View = if (editable) {
-                EditText(this@EditProfileActivity).apply {
-                    setText(value)
-                    setTextColor(Color.parseColor("#B7B7B8"))
-                    textSize = ssp(12)
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                    includeFontPadding = false
-                    background = null
-                    setPadding(0, 0, 0, 0)
-                    setSelection(value.length)
-                    onEditTextCreated?.invoke(this)
-                }
-            } else {
-                TextView(this@EditProfileActivity).apply {
-                    text = value
-                    setTextColor(Color.parseColor("#B7B7B8"))
-                    textSize = ssp(12)
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                    includeFontPadding = false
-                }
-            }
-            addView(FrameLayout(this@EditProfileActivity).apply {
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#3B3B3E"))
-                    cornerRadius = sdp(12).toFloat()
-                }
-                setPadding(sdp(14), sdp(16), sdp(14), sdp(16))
-                addView(fieldView, FrameLayout.LayoutParams(matchParent, wrapContent))
-            }, lp().apply { topMargin = sdp(12) })
-        }
-    }
-
     private fun genderDropdownField(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(fieldLabel("성별"), lp())
 
             genderValueText = TextView(this@EditProfileActivity).apply {
-                text = selectedGender.ifEmpty { "선택" }
+                text = selectedGenderLabel.ifEmpty { "선택" }
                 setTextColor(Color.parseColor("#B7B7B8"))
                 textSize = ssp(12)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -260,11 +331,11 @@ class EditProfileActivity : AppCompatActivity() {
                 }, LinearLayout.LayoutParams(sdp(18), sdp(18)))
                 setOnClickListener {
                     showListPicker(listOf("여", "남")) { picked ->
-                        selectedGender = picked
+                        selectedGenderLabel = picked
                         genderValueText.text = picked
                     }
                 }
-            }, lp().apply { topMargin = sdp(12) })
+            }, lp().apply { topMargin = sdp(8) })
         }
     }
 
@@ -303,7 +374,7 @@ class EditProfileActivity : AppCompatActivity() {
                         yearValueText.text = picked
                     }
                 }
-            }, lp().apply { topMargin = sdp(12) })
+            }, lp().apply { topMargin = sdp(8) })
         }
     }
 
@@ -389,6 +460,7 @@ class EditProfileActivity : AppCompatActivity() {
         }
 
         lateinit var dismiss: () -> Unit
+        lateinit var confirmButton: TextView
 
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -428,7 +500,7 @@ class EditProfileActivity : AppCompatActivity() {
             addView(LinearLayout(this@EditProfileActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
 
-                addView(TextView(this@EditProfileActivity).apply {
+                confirmButton = TextView(this@EditProfileActivity).apply {
                     text = "계정 삭제"
                     setTextColor(Color.parseColor("#191919"))
                     textSize = ssp(16)
@@ -442,8 +514,9 @@ class EditProfileActivity : AppCompatActivity() {
                     setPadding(sdp(10), sdp(12), sdp(10), sdp(12))
                     isClickable = true
                     isFocusable = true
-                    setOnClickListener { dismiss() }
-                }, LinearLayout.LayoutParams(0, wrapContent, 1f).apply { rightMargin = sdp(4) })
+                    setOnClickListener { onDeleteAccountConfirmed(confirmButton, dismiss) }
+                }
+                addView(confirmButton, LinearLayout.LayoutParams(0, wrapContent, 1f).apply { rightMargin = sdp(4) })
 
                 addView(TextView(this@EditProfileActivity).apply {
                     text = "취소"
@@ -468,6 +541,25 @@ class EditProfileActivity : AppCompatActivity() {
         root.addView(scrim, FrameLayout.LayoutParams(matchParent, matchParent))
 
         dismiss = { root.removeView(scrim) }
+    }
+
+    // 명세: 재인증 없이 즉시 처리되며, 성공하면 서버의 모든 토큰이 무효화된다.
+    private fun onDeleteAccountConfirmed(button: View, dismiss: () -> Unit) {
+        button.isEnabled = false
+        lifecycleScope.launch {
+            when (AuthRepository.deleteAccount()) {
+                is AuthRepository.AuthResult.Success -> {
+                    startActivity(Intent(this@EditProfileActivity, LoginActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                    })
+                }
+                else -> {
+                    button.isEnabled = true
+                    dismiss()
+                    Toast.makeText(this@EditProfileActivity, "탈퇴에 실패했어요. 잠시 후 다시 시도해주세요.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     private fun lp() = LinearLayout.LayoutParams(matchParent, wrapContent)

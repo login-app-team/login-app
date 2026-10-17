@@ -17,6 +17,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import coil.load
 import com.example.login_team.common.EmotionIcons
+import com.example.login_team.common.GradientBlobView
 import com.example.login_team.common.RecordRepository
 import com.example.login_team.R
 import androidx.lifecycle.lifecycleScope
@@ -85,6 +86,13 @@ class EpisodeDetailActivity : AppCompatActivity() {
     private fun buildUI() {
         root.removeAllViews()
         val headerH = statusBarInset + dp(64)
+
+        // 배경 그라디언트 blob (피그마: 중심 x=calc(41.67%+6px)=156dp, top=-107px, 594x546dp)
+        root.addView(GradientBlobView.create(this), FrameLayout.LayoutParams(dp(594), dp(546)).apply {
+            gravity = Gravity.TOP
+            topMargin = -dp(107)
+            leftMargin = -dp(141)
+        })
 
         val scroll = ScrollView(this).apply {
             clipToPadding = false
@@ -162,15 +170,9 @@ class EpisodeDetailActivity : AppCompatActivity() {
                 if (episode.isNotEmpty()) {
                     addView(TextView(this@EpisodeDetailActivity).apply {
                         text = episode
-                        setTextColor(Color.parseColor("#E7E7E7"))
-                        textSize = 12f
-                        typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                        setTextColor(Color.parseColor("#9F9FA1"))
+                        textSize = 16f
                         includeFontPadding = false
-                        setPadding(dp(12), dp(4), dp(6), dp(4))
-                        background = GradientDrawable().apply {
-                            setColor(Color.parseColor("#58585D"))
-                            cornerRadius = dp(8).toFloat()
-                        }
                     }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
                         topMargin = dp(8)
                     })

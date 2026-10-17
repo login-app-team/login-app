@@ -21,10 +21,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.login_team.common.AuthRepository
-import com.example.login_team.home.HomeActivity
 import kotlinx.coroutines.launch
 
-// 카카오 로그인 결과가 requiresSignup=true일 때 들어오는 닉네임 입력 화면
+// 카카오 로그인 결과가 requiresSignup=true일 때 들어오는 이름(서버 필드명은 nickname) 입력 화면
 // (KAKAO_LOGIN_SIGNUP_API_SPEC.md 4, 5, 11번). 이 화면에 있는 동안은 로그인이 완료된
 // 상태가 아니므로, 뒤로 가기로 홈에 진입하지 않도록 뒤로 가기는 로그인 화면으로 되돌린다.
 class SocialSignupActivity : AppCompatActivity() {
@@ -83,7 +82,7 @@ class SocialSignupActivity : AppCompatActivity() {
 
         root.addView(
             TextView(this).apply {
-                text = "닉네임을 입력해 주세요"
+                text = "이름을 입력해 주세요"
                 setTextColor(Color.parseColor("#E7E7E7"))
                 textSize = ssp(20)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -97,7 +96,7 @@ class SocialSignupActivity : AppCompatActivity() {
 
         root.addView(
             TextView(this).apply {
-                text = "카카오 계정으로 처음 로그인하셨네요. 릿컷에서 사용할 닉네임을 정해주세요."
+                text = "카카오 계정으로 처음 로그인하셨네요.\n릿컷에서 사용할 이름을 정해주세요."
                 setTextColor(Color.parseColor("#B7B7B8"))
                 textSize = ssp(13)
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
@@ -110,7 +109,7 @@ class SocialSignupActivity : AppCompatActivity() {
         )
 
         nicknameInput = EditText(this).apply {
-            hint = "닉네임 (1~100자)"
+            hint = "이름 (1~100자)"
             setHintTextColor(Color.parseColor("#B7B7B8"))
             setTextColor(Color.parseColor("#E7E7E7"))
             textSize = ssp(14)
@@ -175,7 +174,7 @@ class SocialSignupActivity : AppCompatActivity() {
         if (isSubmitting) return
         val nickname = nicknameInput.text?.toString()?.trim().orEmpty()
         if (nickname.isEmpty() || nickname.length > 100) {
-            errorText.text = "닉네임은 1~100자로 입력해 주세요"
+            errorText.text = "이름은 1~100자로 입력해 주세요"
             return
         }
 
@@ -189,11 +188,11 @@ class SocialSignupActivity : AppCompatActivity() {
             submitButton.alpha = 1f
 
             when (result) {
-                is AuthRepository.AuthResult.Success -> goToHome()
+                is AuthRepository.AuthResult.Success -> goToOnboarding()
 
                 is AuthRepository.AuthResult.ApiError -> when (result.code) {
-                    "NICKNAME_UNAVAILABLE" -> errorText.text = "이미 사용 중인 닉네임입니다"
-                    "INVALID_NICKNAME" -> errorText.text = "사용할 수 없는 닉네임입니다"
+                    "NICKNAME_UNAVAILABLE" -> errorText.text = "이미 사용 중인 이름입니다"
+                    "INVALID_NICKNAME" -> errorText.text = "사용할 수 없는 이름입니다"
                     "INVALID_TOKEN", "INVALID_SOCIAL_GRANT" -> {
                         Toast.makeText(
                             this@SocialSignupActivity,
@@ -212,8 +211,11 @@ class SocialSignupActivity : AppCompatActivity() {
         }
     }
 
-    private fun goToHome() {
-        val intent = Intent(this, HomeActivity::class.java).apply {
+    // 방금 가입한 계정은 온보딩을 아직 완료하지 않은 게 확실하므로, HomeActivity를 거쳐
+    // 온보딩으로 리다이렉트되길 기다리지 않고(홈 화면이 잠깐 비쳤다 넘어가는 버그) 바로 온보딩
+    // 첫 화면으로 보낸다.
+    private fun goToOnboarding() {
+        val intent = Intent(this, ContentPreferenceActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
         startActivity(intent)

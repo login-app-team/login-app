@@ -25,6 +25,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.login_team.R
 import androidx.lifecycle.lifecycleScope
+import com.example.login_team.auth.ContentPreferenceActivity
 import com.example.login_team.auth.GenreSelectionActivity
 import com.example.login_team.auth.LoginActivity
 import com.example.login_team.auth.OttSelectionActivity
@@ -33,8 +34,12 @@ import com.example.login_team.common.AuthRepository
 import com.example.login_team.common.AuthTokenStore
 import com.example.login_team.common.AvatarHelper
 import com.example.login_team.common.NavBarHelper
+import com.example.login_team.common.OnboardingFlowState
+import com.example.login_team.common.OnboardingRepository
 import com.example.login_team.common.UserPreferencesStore
+import com.example.login_team.network.OnboardingPreferences
 import kotlinx.coroutines.launch
+import android.widget.Toast
 
 class MyPageActivity : AppCompatActivity() {
 
@@ -52,6 +57,10 @@ class MyPageActivity : AppCompatActivity() {
     private var displayNickname: String = AuthTokenStore.getNickname().orEmpty()
     private var displayGenderLabel: String = UNSET_LABEL
     private var displayBirthYear: String = UNSET_LABEL
+
+    // GET /api/onboarding 응답. null이면 아직 못 불러왔거나(로딩 중) 온보딩을 완료하지 않은 상태.
+    private var onboardingPreferences: OnboardingPreferences? = null
+    private var onboardingLoaded = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -84,6 +93,41 @@ class MyPageActivity : AppCompatActivity() {
         // 정보 수정 화면에서 돌아왔을 때 변경된 닉네임/성별/연도 등을 바로 반영
         buildMyPage()
         refreshMyInfo()
+        refreshOnboardingSummary()
+    }
+
+    // 마이페이지의 선호 장르/분위기/OTT 표시용. id/code를 options의 displayName으로 바꿔서 보여준다.
+    private fun refreshOnboardingSummary() {
+        lifecycleScope.launch {
+            val statusResult = OnboardingRepository.getStatus()
+            onboardingPreferences = (statusResult as? OnboardingRepository.Result.Success)?.data?.preferences
+            if (OnboardingFlowState.options == null) {
+                val optionsResult = OnboardingRepository.getOptions()
+                if (optionsResult is OnboardingRepository.Result.Success) {
+                    OnboardingFlowState.options = optionsResult.data
+                }
+            }
+            onboardingLoaded = true
+            buildMyPage()
+        }
+    }
+
+    // 장르/분위기/OTT 수정 화면은 PUT이 5개 필드를 한 번에 전체 교체하므로, 들어가기 전에
+    // 서버의 현재 선택값을 OnboardingFlowState에 채워 넣어야 다른 카테고리가 날아가지 않는다.
+    private fun openPreferenceEdit(launch: () -> Unit) {
+        if (!onboardingLoaded) {
+            Toast.makeText(this, "잠시만 기다려 주세요", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val preferences = onboardingPreferences
+        if (preferences == null) {
+            // 아직 온보딩을 완료한 적이 없으면(LEGACY_SKIPPED/REQUIRED) 한 항목만 고칠 수 없으니
+            // 전체 온보딩 흐름부터 시작하게 한다.
+            startActivity(Intent(this, ContentPreferenceActivity::class.java))
+            return
+        }
+        OnboardingFlowState.loadFrom(preferences)
+        launch()
     }
 
     // 서버 기준 내 정보(닉네임/성별/생년)를 불러와 화면에 반영한다. 실패하면 마지막으로
@@ -223,9 +267,10 @@ class MyPageActivity : AppCompatActivity() {
         }
     }
 
-    // 이메일·전화번호는 서버 /auth/me 응답에 없는 필드라 보여주지 않는다.
+    // 이메일은 서버 /auth/me 응답에 없는 필드라(카카오 로그인은 이메일 동의도 안 받음) 항상 "미입력"으로 둔다.
     private fun infoList(): LinearLayout {
         val rows = listOf(
+            Triple(R.drawable.ic_mypage_mail, "이메일", UNSET_LABEL),
             Triple(R.drawable.figma_nav_person, "성별", displayGenderLabel),
             Triple(R.drawable.ic_mypage_cake, "태어난 연도", displayBirthYear)
         )
@@ -284,11 +329,24 @@ class MyPageActivity : AppCompatActivity() {
         }
     }
 
-    // 회원가입 설문(장르/분위기/OTT)에서 선택한 항목을 불러와서 보여준다. 각 항목을 누르면 해당 선택 화면이
-    // 수정 모드로 열리고, 저장 후 돌아오면 onResume()에서 buildMyPage()가 다시 그려 변경 내용을 반영한다.
+    // GET /api/onboarding(선택한 id/code)과 GET /api/onboarding/options(id/code→표시명)를 합쳐서 보여준다.
+    // 각 항목을 누르면 해당 선택 화면이 수정 모드로 열리고, 저장 후 돌아오면 onResume()에서 다시 불러온다.
     private fun preferenceList(): LinearLayout {
-        fun format(values: List<String>, emptyText: String) =
-            if (values.isEmpty()) emptyText else values.joinToString(", ")
+        val preferences = onboardingPreferences
+        val options = OnboardingFlowState.options
+
+        val genreLabel = preferences?.genreIds
+            ?.mapNotNull { id -> options?.genres?.find { it.id == id }?.displayName }
+            ?.takeIf { it.isNotEmpty() }?.joinToString(", ")
+            ?: "아직 선택한 장르가 없어요"
+        val moodLabel = preferences?.moodCodes
+            ?.mapNotNull { code -> options?.moodCodes?.find { it.code == code }?.displayName }
+            ?.takeIf { it.isNotEmpty() }?.joinToString(", ")
+            ?: "아직 선택한 분위기가 없어요"
+        val ottLabel = preferences?.ottIds
+            ?.mapNotNull { id -> options?.ottProviders?.find { it.id == id }?.displayName }
+            ?.takeIf { it.isNotEmpty() }?.joinToString(", ")
+            ?: "아직 선택한 OTT가 없어요"
 
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -302,26 +360,23 @@ class MyPageActivity : AppCompatActivity() {
                     outline.setRoundRect(0, 0, view.width, view.height, sdp(12).toFloat())
                 }
             }
-            addView(infoRow(
-                R.drawable.ic_mypage_theater, "선호 장르",
-                format(UserPreferencesStore.getGenres(this@MyPageActivity), "아직 선택한 장르가 없어요")
-            ) {
-                startActivity(Intent(this@MyPageActivity, GenreSelectionActivity::class.java)
-                    .putExtra(GenreSelectionActivity.EXTRA_EDIT_MODE, true))
+            addView(infoRow(R.drawable.ic_mypage_theater, "선호 장르", genreLabel) {
+                openPreferenceEdit {
+                    startActivity(Intent(this@MyPageActivity, GenreSelectionActivity::class.java)
+                        .putExtra(GenreSelectionActivity.EXTRA_EDIT_MODE, true))
+                }
             }, LinearLayout.LayoutParams(matchParent, wrapContent))
-            addView(infoRow(
-                R.drawable.ic_mypage_flare, "선호 분위기",
-                format(UserPreferencesStore.getTastes(this@MyPageActivity), "아직 선택한 분위기가 없어요")
-            ) {
-                startActivity(Intent(this@MyPageActivity, TastePreferenceActivity::class.java)
-                    .putExtra(TastePreferenceActivity.EXTRA_EDIT_MODE, true))
+            addView(infoRow(R.drawable.ic_mypage_flare, "선호 분위기", moodLabel) {
+                openPreferenceEdit {
+                    startActivity(Intent(this@MyPageActivity, TastePreferenceActivity::class.java)
+                        .putExtra(TastePreferenceActivity.EXTRA_EDIT_MODE, true))
+                }
             }, LinearLayout.LayoutParams(matchParent, wrapContent))
-            addView(infoRow(
-                R.drawable.ic_mypage_movie, "이용 중인 OTT",
-                format(UserPreferencesStore.getOtt(this@MyPageActivity), "아직 선택한 OTT가 없어요")
-            ) {
-                startActivity(Intent(this@MyPageActivity, OttSelectionActivity::class.java)
-                    .putExtra(OttSelectionActivity.EXTRA_EDIT_MODE, true))
+            addView(infoRow(R.drawable.ic_mypage_movie, "이용 중인 OTT", ottLabel) {
+                openPreferenceEdit {
+                    startActivity(Intent(this@MyPageActivity, OttSelectionActivity::class.java)
+                        .putExtra(OttSelectionActivity.EXTRA_EDIT_MODE, true))
+                }
             }, LinearLayout.LayoutParams(matchParent, wrapContent))
         }
     }

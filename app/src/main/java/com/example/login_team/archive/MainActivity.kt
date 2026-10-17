@@ -27,6 +27,9 @@ class MainActivity : AppCompatActivity() {
     private var selectedStatus = ArchiveStatus.COMPLETED
 
     private val archiveItems: MutableList<ArchiveItem> = mutableListOf()
+    // 첫 로딩 전엔 목록이 비어있어서 "기록이 없어요" 빈 화면이 잠깐 잘못 보였다(서버 데이터가
+    // 도착하기 전 깜빡임). 로딩이 끝나기 전까진 빈 상태 화면 자체를 보여주지 않는다.
+    private var hasLoadedOnce = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,6 +70,7 @@ class MainActivity : AppCompatActivity() {
             }
             archiveItems.clear()
             archiveItems.addAll(recorded.map { it.toArchiveItem() })
+            hasLoadedOnce = true
             renderArchive()
         }
     }
@@ -89,9 +93,9 @@ class MainActivity : AppCompatActivity() {
         if (!::root.isInitialized) return
         root.removeAllViews()
         val view = if (selectedStatus == ArchiveStatus.COMPLETED) {
-            ArchiveCompletedView(this, selectedType, archiveItems, statusBarInset, navigationBarInset, ::setType, ::setStatus)
+            ArchiveCompletedView(this, selectedType, archiveItems, statusBarInset, navigationBarInset, hasLoadedOnce, ::setType, ::setStatus)
         } else {
-            ArchiveWatchingView(this, selectedType, archiveItems, statusBarInset, navigationBarInset, ::setType, ::setStatus)
+            ArchiveWatchingView(this, selectedType, archiveItems, statusBarInset, navigationBarInset, hasLoadedOnce, ::setType, ::setStatus)
         }
         root.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
     }
