@@ -216,11 +216,12 @@ class SessionExpiryTest {
     }
 
     // 6
+    // 투어/온보딩 웰컴 화면은 더 이상 쓰지 않는다: 세션이 있으면 홈, 없으면 항상 로그인(카카오) 화면.
     @Test
-    fun `시작 분기 - 세션 유무와 투어 완료 여부`() {
+    fun `시작 분기 - 세션이 있으면 홈, 없으면 로그인 화면`() {
         assertEquals(StartDestination.HOME, startDestination(hasSession = true, tourCompleted = true))
         assertEquals(StartDestination.HOME, startDestination(hasSession = true, tourCompleted = false))
-        assertEquals(StartDestination.ONBOARDING, startDestination(hasSession = false, tourCompleted = true))
-        assertEquals(StartDestination.TOUR, startDestination(hasSession = false, tourCompleted = false))
+        assertEquals(StartDestination.LOGIN, startDestination(hasSession = false, tourCompleted = true))
+        assertEquals(StartDestination.LOGIN, startDestination(hasSession = false, tourCompleted = false))
     }
 }

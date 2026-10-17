@@ -3,14 +3,18 @@ package com.example.login_team.home.detail
 import android.app.Dialog
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Outline
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.text.TextUtils
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.Window
 import android.view.WindowManager
 import android.widget.*
@@ -20,7 +24,14 @@ import androidx.core.view.WindowInsetsCompat
 import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.NavBarHelper
 import com.example.login_team.R
+import com.example.login_team.common.OttLogos
+import com.example.login_team.common.RatingBadge
 import com.example.login_team.common.RecordRepository
+import com.example.login_team.network.ApiClient
+import com.example.login_team.network.CastDto
+import com.example.login_team.network.ContentDetailVideoDto
+import com.example.login_team.network.OttProviderDto
+import com.example.login_team.network.UpdateFavoriteRequest
 import coil.load
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -40,6 +51,10 @@ class DramaDetailActivity : AppCompatActivity() {
 
         val rootLayout = findViewById<FrameLayout>(R.id.rootLayout)
         NavBarHelper.attach(rootLayout, 0)
+
+        clipToCircle(findViewById(R.id.ivCast1))
+        clipToCircle(findViewById(R.id.ivCast2))
+        clipToCircle(findViewById(R.id.ivCast3))
 
         ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -97,12 +112,8 @@ class DramaDetailActivity : AppCompatActivity() {
         }
 
         val btnFavorite = findViewById<ImageView>(R.id.btnFavorite)
-        btnFavorite.setOnClickListener {
-            isFavorite = !isFavorite
-            btnFavorite.setImageResource(
-                if (isFavorite) R.drawable.ic_favorite_filled else R.drawable.ic_favorite
-            )
-        }
+        btnFavorite.setOnClickListener { toggleFavorite(btnFavorite) }
+        loadFavoriteState(btnFavorite)
 
         val displayTitle = title.ifEmpty { "사랑의 불시착" }
         findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
@@ -162,6 +173,151 @@ class DramaDetailActivity : AppCompatActivity() {
 
         // FAB
         findViewById<View>(R.id.fabRecord).setOnClickListener { showRecordTypeDialog(displayTitle) }
+
+        loadContentDetail(displayTitle)
+    }
+
+    // GET /contents/{contentType}/{contentId}/detail 하나로 출연진과 예고편을 같이 받는다.
+    // /api/videos(검색 모드)는 서버에서 에러가 나서, 이 응답의 videos(TMDB 연동)를 쓴다.
+    private fun loadContentDetail(contentTitle: String) {
+        if (contentId <= 0) return
+        lifecycleScope.launch {
+            val detail = try {
+                val response = ApiClient.service.getContentDetailPage("DRAMA", contentId)
+                if (response.isSuccessful) response.body() else null
+            } catch (e: Exception) {
+                Log.e("DramaDetailActivity", "content detail error: ${e.message}", e)
+                null
+            }
+
+            // 진입 경로(좋아요한 콘텐츠 등)가 Intent extra로 줄거리·방영일을 안 줘도 항상 API 값으로
+            // 채운다 — 어디서 들어오든 같은 값이 뜨게 하기 위해 여기서 덮어쓴다.
+            detail?.content?.overview?.takeIf { it.isNotBlank() }?.let {
+                findViewById<TextView>(R.id.tvDescription).text = it
+            }
+            detail?.content?.releaseDate?.takeIf { it.isNotBlank() }?.let {
+                releaseDate = it
+                findViewById<TextView>(R.id.tvReleaseDate).text = it
+            }
+
+            val casts = detail?.casts.orEmpty()
+            if (casts.isNotEmpty()) {
+                findViewById<View>(R.id.castSection).visibility = View.VISIBLE
+                bindCast(R.id.ivCast1, R.id.tvCast1, casts.getOrNull(0))
+                bindCast(R.id.ivCast2, R.id.tvCast2, casts.getOrNull(1))
+                bindCast(R.id.ivCast3, R.id.tvCast3, casts.getOrNull(2))
+            }
+
+            val videos = detail?.videos.orEmpty()
+            bindVideoCard(R.id.cardVideo1, R.id.ivVideoThumb1, R.id.tvVideo1Title, R.id.tvVideo1Subtitle, videos.getOrNull(0), contentTitle)
+            bindVideoCard(R.id.cardVideo2, R.id.ivVideoThumb2, R.id.tvVideo2Title, R.id.tvVideo2Subtitle, videos.getOrNull(1), contentTitle)
+
+            val ratingDrawable = RatingBadge.drawableFor(detail?.content?.watchGrade)
+            val ivRating = findViewById<ImageView>(R.id.ivRating)
+            if (ratingDrawable != null) {
+                ivRating.setImageResource(ratingDrawable)
+                ivRating.visibility = View.VISIBLE
+            } else {
+                ivRating.visibility = View.GONE
+            }
+
+            bindOttProviders(detail?.ottProviders.orEmpty())
+
+            if (detail != null) recordView()
+        }
+    }
+
+    // 상세 화면 표시 성공 후 "최근 본 콘텐츠"에 반영되도록 열람 이력을 저장한다. 실패해도
+    // 화면 기능에 영향 없는 부가 기록이라 조용히 무시한다.
+    private fun recordView() {
+        lifecycleScope.launch {
+            try {
+                ApiClient.service.recordContentView(contentId)
+            } catch (e: Exception) {
+                Log.e("DramaDetailActivity", "recordContentView error: ${e.message}", e)
+            }
+        }
+    }
+
+    // 로고는 온보딩 OTT 선택 화면과 같은 로컬 드로어블(OttLogos)을 쓴다. 매핑에 없는 제공처는
+    // 건너뛴다. TMDB가 "Netflix"와 "Netflix Standard with Ads"처럼 같은 서비스를 여러 항목으로
+    // 주기도 해서, 같은 로고로 매핑되면 하나만 보여준다(distinctBy). watchUrl은 항상 null이라
+    // (공식 링크 매핑 없음) fallbackUrl(TMDB 시청 정보 페이지)로 연다.
+    private fun bindOttProviders(providers: List<OttProviderDto>) {
+        val row = findViewById<LinearLayout>(R.id.ottProviderRow)
+        row.removeAllViews()
+        val known = providers.mapNotNull { p -> OttLogos.logoFor(p.name)?.let { p to it } }
+            .distinctBy { it.second }
+        if (known.isEmpty()) {
+            row.visibility = View.GONE
+            return
+        }
+        row.visibility = View.VISIBLE
+        known.forEachIndexed { index, (provider, logoRes) ->
+            val icon = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                contentDescription = provider.name
+                setImageResource(logoRes)
+                clipToOutline = true
+                outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: Outline) {
+                        outline.setRoundRect(0, 0, view.width, view.height, dp(6).toFloat())
+                    }
+                }
+                val link = provider.watchUrl ?: provider.fallbackUrl
+                if (link != null) {
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
+                }
+            }
+            row.addView(icon, LinearLayout.LayoutParams(dp(24), dp(24)).apply {
+                if (index < known.lastIndex) marginEnd = dp(8)
+            })
+        }
+    }
+
+    private fun clipToCircle(view: View) {
+        view.clipToOutline = true
+        view.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(v: View, outline: Outline) {
+                outline.setOval(0, 0, v.width, v.height)
+            }
+        }
+    }
+
+    private fun bindCast(imageId: Int, textId: Int, cast: CastDto?) {
+        if (cast == null) return
+        findViewById<TextView>(textId).text = if (!cast.characterName.isNullOrBlank()) {
+            "${cast.actorName} (${cast.characterName} 역)"
+        } else {
+            cast.actorName
+        }
+        cast.profileUrl?.let { url ->
+            findViewById<ImageView>(imageId).load(url) { crossfade(true); allowHardware(false) }
+        }
+    }
+
+    private fun bindVideoCard(cardId: Int, thumbId: Int, titleId: Int, subtitleId: Int, video: ContentDetailVideoDto?, contentTitle: String) {
+        val card = findViewById<View>(cardId)
+        if (video != null) {
+            findViewById<TextView>(titleId).text = video.title
+            findViewById<TextView>(subtitleId).text = "YouTube"
+            video.thumbnailUrl?.let { url ->
+                findViewById<ImageView>(thumbId).load(url) { crossfade(true); allowHardware(false) }
+            }
+            card.setOnClickListener { openYoutubeVideo(video.videoId) }
+        } else {
+            card.setOnClickListener { openYoutubeSearch("$contentTitle 예고편") }
+        }
+    }
+
+    private fun openYoutubeVideo(videoId: String) {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$videoId")))
+    }
+
+    private fun openYoutubeSearch(query: String) {
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=${Uri.encode(query)}")))
     }
 
     override fun onResume() {
@@ -249,20 +405,59 @@ class DramaDetailActivity : AppCompatActivity() {
         }
     }
 
-    // ── 회차별/총평 카드 (탭에 따라 다르게, 최신 1건만 표시 — 기록이 없으면 카드 자체를 숨김) ──
+    // ── 회차별/총평 카드 (탭에 따라 다르게, 최신 1건만 표시 — 기록이 없으면 명장면 섹션처럼 + 카드를 보여준다) ──
     private suspend fun refreshRecordCards() {
         val container = findViewById<LinearLayout>(R.id.recordCardContainer)
         container.removeAllViews()
 
         if (selectedTab == "episode") {
-            RecordRepository.getEpisodes(contentId, contentTitle).getOrNull(0)?.let { r ->
-                container.addView(buildEpisodeCard(r))
-            }
+            val latest = RecordRepository.getEpisodes(contentId, contentTitle).getOrNull(0)
+            if (latest != null) container.addView(buildEpisodeCard(latest))
+            else container.addView(buildRecordAddCard { openEpisodeRecord() })
         } else {
-            RecordRepository.getReviews(contentId, contentTitle).getOrNull(0)?.let { r ->
-                container.addView(buildReviewCard(r))
-            }
+            val latest = RecordRepository.getReviews(contentId, contentTitle).getOrNull(0)
+            if (latest != null) container.addView(buildReviewCard(latest))
+            else container.addView(buildRecordAddCard { openReviewRecord() })
         }
+    }
+
+    // 명장면 섹션의 + 카드와 가로·세로 완전히 같은 크기(102x68dp)로 맞춘다. 기록이 있을 때
+    // 보이는 174dp짜리 큰 카드(buildRecordMascotCard)는 그대로 두고, 빈 상태일 때만 작게 둔다.
+    private fun buildRecordAddCard(onClick: () -> Unit): FrameLayout {
+        return FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#3B3B3E"))
+                cornerRadius = dp(12).toFloat()
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onClick() }
+            addView(ImageView(this@DramaDetailActivity).apply {
+                setImageResource(R.drawable.ic_add)
+            }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(dp(102), dp(68))
+        }
+    }
+
+    private fun openEpisodeRecord() {
+        startActivity(
+            Intent(this, EpisodeRecordActivity::class.java)
+                .putExtra("title", contentTitle)
+                .putExtra("contentId", contentId)
+                .putExtra("posterUrl", posterUrl)
+        )
+    }
+
+    private fun openReviewRecord() {
+        startActivity(
+            Intent(this, ReviewRecordActivity::class.java)
+                .putExtra("title", contentTitle)
+                .putExtra("releaseDate", releaseDate)
+                .putExtra("contentType", "drama")
+                .putExtra("contentId", contentId)
+                .putExtra("posterUrl", posterUrl)
+        )
     }
 
     private fun buildEpisodeCard(r: RecordRepository.EpisodeRecord): FrameLayout {
@@ -377,6 +572,49 @@ class DramaDetailActivity : AppCompatActivity() {
             tab.background = GradientDrawable().apply {
                 setColor(Color.parseColor("#3B3B3E"))
                 cornerRadius = dp(999).toFloat()
+            }
+        }
+    }
+
+    // GET/PUT /api/contents/{contentId}/user-state
+    // XML의 android:tint가 setImageResource로 바뀐 드로어블 색을 계속 덮어써서 하트가 색이
+    // 안 바뀌어 보였다. 영화 상세화면처럼 setColorFilter로 틴트 자체를 매번 덮어쓴다.
+    private fun loadFavoriteState(heart: ImageView) {
+        if (contentId <= 0) return
+        lifecycleScope.launch {
+            try {
+                val response = ApiClient.service.getUserState(contentId)
+                if (response.isSuccessful) {
+                    isFavorite = response.body()?.isFavorite ?: false
+                    applyFavoriteColor(heart)
+                }
+            } catch (e: Exception) {
+                Log.e("DramaDetailActivity", "getUserState error: ${e.message}", e)
+            }
+        }
+    }
+
+    private fun applyFavoriteColor(heart: ImageView) {
+        heart.setColorFilter(Color.parseColor(if (isFavorite) "#DAFF9E" else "#9F9FA1"))
+    }
+
+    private fun toggleFavorite(heart: ImageView) {
+        if (contentId <= 0) return
+        val next = !isFavorite
+        isFavorite = next
+        applyFavoriteColor(heart)
+        lifecycleScope.launch {
+            try {
+                val response = ApiClient.service.updateUserState(contentId, UpdateFavoriteRequest(next))
+                if (!response.isSuccessful) {
+                    isFavorite = !next
+                    applyFavoriteColor(heart)
+                }
+            } catch (e: Exception) {
+                Log.e("DramaDetailActivity", "updateUserState error: ${e.message}", e)
+                isFavorite = !next
+                applyFavoriteColor(heart)
+                Toast.makeText(this@DramaDetailActivity, "좋아요 저장에 실패했어요", Toast.LENGTH_SHORT).show()
             }
         }
     }

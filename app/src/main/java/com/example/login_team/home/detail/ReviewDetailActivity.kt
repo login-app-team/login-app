@@ -18,6 +18,7 @@ import androidx.core.view.WindowInsetsCompat
 import coil.load
 import com.example.login_team.R
 import com.example.login_team.common.EmotionIcons
+import com.example.login_team.common.GradientBlobView
 import com.example.login_team.common.RecordRepository
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -83,6 +84,14 @@ class ReviewDetailActivity : AppCompatActivity() {
     private fun buildUI() {
         root.removeAllViews()
         val headerH = statusBarInset + dp(64)
+
+        // 배경 그라디언트 blob (피그마: 중심 x=calc(41.67%+6px)=156dp, top=-107px, 594x546dp)
+        // leftMargin = 156 - 594/2 = -141dp (홈 화면과 같은 계산)
+        root.addView(GradientBlobView.create(this), FrameLayout.LayoutParams(dp(594), dp(546)).apply {
+            gravity = Gravity.TOP
+            topMargin = -dp(107)
+            leftMargin = -dp(141)
+        })
 
         // 스크롤 영역
         val scroll = ScrollView(this).apply {

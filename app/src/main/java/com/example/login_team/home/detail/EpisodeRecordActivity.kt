@@ -23,6 +23,7 @@ import androidx.core.view.WindowInsetsCompat
 import coil.load
 import com.example.login_team.R
 import com.example.login_team.common.EmotionIcons
+import com.example.login_team.common.GradientBlobView
 import com.example.login_team.common.RecordRepository
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -93,6 +94,13 @@ class EpisodeRecordActivity : AppCompatActivity() {
         root.removeAllViews()
         val headerH = statusBarInset + dp(64)
         val bottomH = dp(48) + dp(16) + dp(16) + navBarInset
+
+        // 배경 그라디언트 blob (피그마: 중심 x=calc(41.67%+6px)=156dp, top=-107px, 594x546dp)
+        root.addView(GradientBlobView.create(this), FrameLayout.LayoutParams(dp(594), dp(546)).apply {
+            gravity = Gravity.TOP
+            topMargin = -dp(107)
+            leftMargin = -dp(141)
+        })
 
         val scroll = ScrollView(this).apply {
             clipToPadding = false
@@ -466,6 +474,7 @@ class EpisodeRecordActivity : AppCompatActivity() {
             container.addView(TextView(this).apply {
                 text = "${i}화"
                 textSize = 16f
+                gravity = Gravity.CENTER
                 setTextColor(Color.parseColor("#E7E7E7"))
                 setPadding(hPad, vPad, hPad, vPad)
                 setBackgroundColor(
@@ -477,7 +486,7 @@ class EpisodeRecordActivity : AppCompatActivity() {
                     tvEpisode.text = "${i}화"
                     dialog.dismiss()
                 }
-            })
+            }, LinearLayout.LayoutParams(matchParent, wrapContent))
         }
 
         dialog.show()

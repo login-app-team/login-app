@@ -30,6 +30,7 @@ import eightbitlab.com.blurview.RenderScriptBlur
 import com.example.login_team.R
 import com.example.login_team.explore.ExploreActivity
 import com.example.login_team.home.HomeActivity
+import com.example.login_team.mypage.MyPageActivity
 import com.example.login_team.search.SearchActivity
 
 abstract class ArchiveBaseView(
@@ -108,10 +109,15 @@ abstract class ArchiveBaseView(
         }
     }
 
+    // 좋아요한/최근 본 콘텐츠 화면의 드롭다운과 같은 배경·테두리(#ABABAB)로 맞춘다.
     private fun typePill(): View {
         return horizontal().apply {
             gravity = Gravity.CENTER
-            background = rounded("#333335", 32f, strokeColor = "#DAFF9E", strokeWidthDp = 1, strokeAlpha = 140)
+            background = GradientDrawable().apply {
+                setColor(Color.argb(77, 59, 59, 62))
+                cornerRadius = sdp(32).toFloat()
+                setStroke(1, Color.parseColor("#ABABAB"))
+            }
             setPadding(dp(12), 0, dp(10), 0)
             minimumWidth = dp(75)
             addView(text(selectedType.label, 12, "#E7E7E7", false))
@@ -155,11 +161,11 @@ abstract class ArchiveBaseView(
                 }
             }
             clipToOutline = true
-            // 테두리: #DAFF9E, foreground로 클리핑 후 위에 그림
+            // 테두리: 좋아요한/최근 본 콘텐츠 드롭다운과 같은 #ACACAC로 맞춘다(기존 형광 초록이었음)
             foreground = GradientDrawable().apply {
                 setColor(Color.TRANSPARENT)
                 cornerRadius = sdp(12).toFloat()
-                setStroke(dp(1), color("#DAFF9E"))
+                setStroke(dp(1), color("#ACACAC"))
             }
             doOnAttach {
                 setupWith(this@ArchiveBaseView, algorithm)
@@ -378,7 +384,9 @@ abstract class ArchiveBaseView(
                                 3 -> context.startActivity(
                                     Intent(context, ExploreActivity::class.java).addFlags(flags)
                                 )
-                                // 4번 탭은 미구현이므로 클릭만 소비
+                                4 -> context.startActivity(
+                                    Intent(context, MyPageActivity::class.java).addFlags(flags)
+                                )
                             }
                         }
                     }, LinearLayout.LayoutParams(0, match, 1f))

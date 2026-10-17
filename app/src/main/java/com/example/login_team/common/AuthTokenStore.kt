@@ -50,6 +50,11 @@ object AuthTokenStore {
 
     fun getNickname(): String? = nickname
 
+    // 프로필 수정으로 닉네임이 바뀌었을 때, 토큰은 그대로 두고 캐시된 닉네임만 갱신한다.
+    fun updateNickname(newNickname: String) {
+        nickname = newNickname
+    }
+
     fun hasSession(): Boolean = !getRefreshToken().isNullOrBlank()
 
     fun clear() {

@@ -32,10 +32,10 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.doOnLayout
 import com.example.login_team.R
+import com.example.login_team.auth.LoginActivity
 import com.example.login_team.common.AuthTokenStore
 import com.example.login_team.common.UserPreferencesStore
 import com.example.login_team.home.HomeActivity
-import com.example.login_team.onboarding.OnboardingActivity
 import kotlin.math.abs
 
 class TourActivity : AppCompatActivity() {
@@ -51,7 +51,8 @@ class TourActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // 투어는 앱 최초 실행 때만 보여준다. 로그인 세션이 있으면 홈, 없으면 로그인·가입 입구로 보낸다.
+        // 투어/온보딩 웰컴 화면은 더 이상 첫 화면에서 거치지 않는다. 세션이 있으면 홈,
+        // 없으면 바로 카카오 로그인 화면(LoginActivity)으로 보낸다.
         if (page == 0) {
             val destination = startDestination(
                 hasSession = AuthTokenStore.hasSession(),
@@ -557,7 +558,7 @@ class TourActivity : AppCompatActivity() {
     private fun openDestination(destination: StartDestination) {
         val target = when (destination) {
             StartDestination.HOME -> HomeActivity::class.java
-            StartDestination.ONBOARDING -> OnboardingActivity::class.java
+            StartDestination.LOGIN -> LoginActivity::class.java
             StartDestination.TOUR -> return
         }
         startActivity(Intent(this, target))
@@ -586,12 +587,12 @@ class TourActivity : AppCompatActivity() {
     }
 }
 
-enum class StartDestination { HOME, ONBOARDING, TOUR }
+enum class StartDestination { HOME, LOGIN, TOUR }
 
 // 앱 시작 분기. access token은 메모리에만 있으므로 세션 유무는 refresh token 기준이다.
 // refresh token이 있으면 바로 홈으로 가고, 첫 보호 API 호출에서 TokenAuthenticator가 세션을 복구한다.
+// 투어/온보딩 웰컴 화면은 더 이상 쓰지 않아 항상 건너뛴다(tourCompleted는 호환을 위해 남겨둠).
 internal fun startDestination(hasSession: Boolean, tourCompleted: Boolean): StartDestination = when {
     hasSession -> StartDestination.HOME
-    tourCompleted -> StartDestination.ONBOARDING
-    else -> StartDestination.TOUR
+    else -> StartDestination.LOGIN
 }

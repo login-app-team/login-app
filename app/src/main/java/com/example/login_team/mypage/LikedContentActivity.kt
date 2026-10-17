@@ -1,11 +1,13 @@
 package com.example.login_team.mypage
 
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -22,26 +24,44 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.doOnAttach
+import androidx.lifecycle.lifecycleScope
+import coil.load
 import com.example.login_team.R
 import com.example.login_team.common.ContentType
 import com.example.login_team.common.NavBarHelper
+import com.example.login_team.home.detail.ContentDetailActivity
+import com.example.login_team.home.detail.DramaDetailActivity
+import com.example.login_team.network.ApiClient
 import eightbitlab.com.blurview.BlurAlgorithm
 import eightbitlab.com.blurview.BlurView
 import eightbitlab.com.blurview.RenderEffectBlur
 import eightbitlab.com.blurview.RenderScriptBlur
+import kotlinx.coroutines.launch
 
 class LikedContentActivity : AppCompatActivity() {
 
-    private data class LikedItem(val posterRes: Int, val height: Int, val type: ContentType)
+    private data class LikedItem(
+        val contentId: Int,
+        val title: String,
+        val posterUrl: String?,
+        val height: Int,
+        val type: ContentType
+    )
 
-    private val allItems = emptyList<LikedItem>()
+    // "최근 본 콘텐츠"는 GET /api/recent-contents, "좋아요한 콘텐츠"는 GET /api/favorites로
+    // onCreate에서 받아온다.
+    private var allItems: List<LikedItem> = emptyList()
 
     private var selectedFilter: ContentType? = null
     private var dropdownOpen: Pair<View, View>? = null
+    // 로딩이 끝나기 전엔(hasLoaded==false) 빈 상태 화면을 보여주지 않는다 — 서버 데이터가
+    // 도착하기 전 "아직 없어요" 화면이 잠깐 잘못 보이는 깜빡임을 막기 위해서다.
+    private var hasLoaded = false
 
     private val screenTitle: String by lazy { intent.getStringExtra("title") ?: "좋아요한 콘텐츠" }
+    private val isRecentlyViewed: Boolean by lazy { screenTitle.contains("최근 본") }
     private val emptyMessage: String by lazy {
-        if (screenTitle.contains("최근 본")) "아직 최근 본\n콘텐츠가 없어요" else "아직 좋아요한\n콘텐츠가 없어요"
+        if (isRecentlyViewed) "아직 최근 본\n콘텐츠가 없어요" else "아직 좋아요한\n콘텐츠가 없어요"
     }
 
     private lateinit var root: FrameLayout
@@ -75,13 +95,65 @@ class LikedContentActivity : AppCompatActivity() {
             insets
         }
         buildUI()
+        if (isRecentlyViewed) loadRecentlyViewed() else loadFavorites()
+    }
+
+    private fun loadFavorites() {
+        lifecycleScope.launch {
+            try {
+                val response = ApiClient.service.getFavorites()
+                val contents = if (response.isSuccessful) response.body()?.contents.orEmpty() else emptyList()
+                allItems = contents.map {
+                    LikedItem(
+                        contentId = it.contentId,
+                        title = it.title,
+                        posterUrl = it.posterUrl,
+                        height = 150,
+                        type = if (it.contentType == "MOVIE") ContentType.MOVIE else ContentType.TV
+                    )
+                }
+                hasLoaded = true
+                buildUI()
+            } catch (e: Exception) {
+                Log.e("LikedContentActivity", "getFavorites error: ${e.message}", e)
+                hasLoaded = true
+                buildUI()
+            }
+        }
+    }
+
+    // RECENT_CONTENT_ENABLED가 서버에서 꺼져 있으면 503(RECENT_CONTENT_DISABLED)일 수 있어서,
+    // 실패해도 조용히 빈 목록(빈 상태 화면)으로 둔다.
+    private fun loadRecentlyViewed() {
+        lifecycleScope.launch {
+            try {
+                val response = ApiClient.service.getRecentContents()
+                val contents = if (response.isSuccessful) response.body()?.contents.orEmpty() else emptyList()
+                allItems = contents.mapNotNull { dto ->
+                    val id = dto.contentId.toIntOrNull() ?: return@mapNotNull null
+                    LikedItem(
+                        contentId = id,
+                        title = dto.title,
+                        posterUrl = dto.posterUrl,
+                        height = 150,
+                        type = if (dto.contentType == "MOVIE") ContentType.MOVIE else ContentType.TV
+                    )
+                }
+                hasLoaded = true
+                buildUI()
+            } catch (e: Exception) {
+                Log.e("LikedContentActivity", "getRecentContents error: ${e.message}", e)
+                hasLoaded = true
+                buildUI()
+            }
+        }
     }
 
     private fun buildUI() {
         root.removeAllViews()
         dropdownOpen = null
 
-        val isEmpty = allItems.isEmpty()
+        val isEmpty = hasLoaded && allItems.isEmpty()
         val headerTop = statusBarInset + sdp(12)
         val headerHeight = sdp(56)
         val filterRowTop = headerTop + headerHeight
@@ -97,7 +169,7 @@ class LikedContentActivity : AppCompatActivity() {
             }
             gridContainer = FrameLayout(this).apply {
                 setPadding(sdp(15), 0, sdp(15), 0)
-                addView(grid(allItems), FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+                addView(grid(allItems), FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.TOP or Gravity.START))
             }
             scroll.addView(gridContainer, ViewGroup.LayoutParams(matchParent, wrapContent))
             root.addView(scroll, FrameLayout.LayoutParams(matchParent, matchParent))
@@ -291,7 +363,7 @@ class LikedContentActivity : AppCompatActivity() {
     private fun applyFilter() {
         val filtered = selectedFilter?.let { f -> allItems.filter { it.type == f } } ?: allItems
         gridContainer.removeAllViews()
-        gridContainer.addView(grid(filtered), FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+        gridContainer.addView(grid(filtered), FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.TOP or Gravity.START))
     }
 
     private fun grid(items: List<LikedItem>): LinearLayout {
@@ -304,13 +376,17 @@ class LikedContentActivity : AppCompatActivity() {
                     row.forEachIndexed { colIdx, item ->
                         addView(ImageView(this@LikedContentActivity).apply {
                             scaleType = ImageView.ScaleType.CENTER_CROP
-                            setImageResource(item.posterRes)
+                            background = GradientDrawable().apply { setColor(Color.parseColor("#303033")) }
+                            item.posterUrl?.let { url -> load(url) { crossfade(true); allowHardware(false) } }
                             clipToOutline = true
                             outlineProvider = object : ViewOutlineProvider() {
                                 override fun getOutline(view: View, outline: Outline) {
                                     outline.setRoundRect(0, 0, view.width, view.height, sdp(12).toFloat())
                                 }
                             }
+                            isClickable = true
+                            isFocusable = true
+                            setOnClickListener { goToContentDetail(item) }
                         }, LinearLayout.LayoutParams(sdp(102), sdp(item.height)).apply {
                             if (colIdx > 0) leftMargin = sdp(12)
                         })
@@ -320,6 +396,17 @@ class LikedContentActivity : AppCompatActivity() {
                 })
             }
         }
+    }
+
+    private fun goToContentDetail(item: LikedItem) {
+        val target = if (item.type == ContentType.MOVIE) ContentDetailActivity::class.java else DramaDetailActivity::class.java
+        startActivity(
+            Intent(this, target).apply {
+                putExtra("title", item.title)
+                putExtra("contentId", item.contentId)
+                putExtra("posterUrl", item.posterUrl)
+            }
+        )
     }
 
     private fun blurView(radius: Float, overlayColor: Int, autoUpdate: Boolean = true): BlurView {

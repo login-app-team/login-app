@@ -19,22 +19,33 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
 import com.example.login_team.R
+import com.example.login_team.common.OnboardingFlowState
+import com.example.login_team.common.OnboardingRepository
+import kotlinx.coroutines.launch
 
-// 회원가입 마지막 단계(태어난 연도 선택) 다음에 뜨는 "어떤 콘텐츠를 주로 보시나요?" 선택 화면
+// 온보딩 1단계(진입점): "어떤 콘텐츠를 주로 보시나요?" — GET /api/onboarding/options로 받은
+// preferredContentTypes를 보여준다. 이 화면이 플로우의 시작이라 OnboardingFlowState를 초기화한다.
 class ContentPreferenceActivity : AppCompatActivity() {
 
     private lateinit var root: FrameLayout
     private var statusBarInset = 0
     private var navigationBarInset = 0
 
-    private var selectedOption: String? = null
+    // 서버 응답 전까지 쓰는 자리표시자 (code는 실제 서버 값과 동일해야 선택이 유효하다).
+    private val fallbackOptions = listOf("DRAMA" to "드라마", "MOVIE" to "영화", "BOTH" to "둘 다 즐겨봐요")
+    private var contentTypeOptions: List<Pair<String, String>> = fallbackOptions
+
+    private var selectedCode: String? = null
     private val optionCards = mutableMapOf<String, Pair<LinearLayout, TextView>>()
 
     private lateinit var nextButton: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        OnboardingFlowState.reset()
+
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -58,6 +69,24 @@ class ContentPreferenceActivity : AppCompatActivity() {
             insets
         }
         buildUI()
+        loadOptions()
+    }
+
+    // 이 화면이 플로우 시작이므로 여기서 한 번만 옵션을 받아 OnboardingFlowState에 캐시해 두고,
+    // 뒤 단계 화면들은 다시 요청하지 않고 이 캐시를 읽는다.
+    private fun loadOptions() {
+        lifecycleScope.launch {
+            when (val result = OnboardingRepository.getOptions()) {
+                is OnboardingRepository.Result.Success -> {
+                    OnboardingFlowState.options = result.data
+                    if (result.data.preferredContentTypes.isNotEmpty()) {
+                        contentTypeOptions = result.data.preferredContentTypes.map { it.code to it.displayName }
+                    }
+                    buildUI()
+                }
+                else -> { /* 실패하면 fallbackOptions로 계속 진행 (아래 화면들도 각자 fallback을 쓴다) */ }
+            }
+        }
     }
 
     private fun buildUI() {
@@ -78,10 +107,9 @@ class ContentPreferenceActivity : AppCompatActivity() {
         contentCol.addView(headline(), lp(matchParent, wrapContent).apply { topMargin = sdp(20) })
         contentCol.addView(subcopy(), lp(matchParent, wrapContent).apply { topMargin = sdp(16) })
 
-        val options = listOf("드라마", "영화", "둘 다 즐겨봐요")
-        options.forEachIndexed { index, label ->
-            val (card, text) = optionCard(label)
-            optionCards[label] = card to text
+        contentTypeOptions.forEachIndexed { index, (code, label) ->
+            val (card, text) = optionCard(code, label)
+            optionCards[code] = card to text
             contentCol.addView(card, lp(matchParent, wrapContent).apply {
                 topMargin = if (index == 0) sdp(50) else sdp(27)
             })
@@ -154,7 +182,7 @@ class ContentPreferenceActivity : AppCompatActivity() {
     }
 
     // ─── 선택 카드 ───
-    private fun optionCard(label: String): Pair<LinearLayout, TextView> {
+    private fun optionCard(code: String, label: String): Pair<LinearLayout, TextView> {
         lateinit var text: TextView
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -170,7 +198,7 @@ class ContentPreferenceActivity : AppCompatActivity() {
             }
             addView(text, LinearLayout.LayoutParams(wrapContent, wrapContent))
             setOnClickListener {
-                selectedOption = label
+                selectedCode = code
                 refreshOptionStyles()
                 refreshNextButtonState()
             }
@@ -179,9 +207,9 @@ class ContentPreferenceActivity : AppCompatActivity() {
     }
 
     private fun refreshOptionStyles() {
-        optionCards.forEach { (label, pair) ->
+        optionCards.forEach { (code, pair) ->
             val (card, text) = pair
-            val selected = label == selectedOption
+            val selected = code == selectedCode
             card.background = GradientDrawable().apply {
                 cornerRadius = sdp(12).toFloat()
                 setColor(Color.parseColor(if (selected) "#6B765B" else "#3B3B3E"))
@@ -202,7 +230,9 @@ class ContentPreferenceActivity : AppCompatActivity() {
             setPadding(sdp(10), sdp(16), sdp(10), sdp(16))
             background = GradientDrawable().apply { cornerRadius = sdp(12).toFloat() }
             setOnClickListener {
-                if (selectedOption != null) {
+                val code = selectedCode
+                if (code != null) {
+                    OnboardingFlowState.preferredContentType = code
                     startActivity(Intent(this@ContentPreferenceActivity, GenreSelectionActivity::class.java))
                 }
             }
@@ -211,7 +241,7 @@ class ContentPreferenceActivity : AppCompatActivity() {
     }
 
     private fun refreshNextButtonState() {
-        val enabled = selectedOption != null
+        val enabled = selectedCode != null
         (nextButton.background as GradientDrawable).setColor(
             Color.parseColor(if (enabled) "#DAFF9E" else "#58585D")
         )

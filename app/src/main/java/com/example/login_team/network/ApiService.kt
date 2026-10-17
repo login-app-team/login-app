@@ -7,6 +7,7 @@ import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -38,6 +39,35 @@ interface ApiService {
     @GET("auth/me")
     suspend fun getMe(): Response<MeResponse>
 
+    @PATCH("auth/me")
+    suspend fun updateMe(
+        @Body body: ProfileUpdateRequest
+    ): Response<MeResponse>
+
+    @DELETE("auth/me")
+    suspend fun deleteMe(): Response<SuccessResponse>
+
+    // ─── 홈 ───
+    @GET("home")
+    suspend fun getHome(): Response<HomeResponse>
+
+    // ─── 온보딩 ───
+    @GET("onboarding")
+    suspend fun getOnboarding(): Response<OnboardingStateResponse>
+
+    @PUT("onboarding")
+    suspend fun putOnboarding(
+        @Body body: OnboardingPreferences
+    ): Response<OnboardingStateResponse>
+
+    @GET("onboarding/options")
+    suspend fun getOnboardingOptions(
+        @Query("contentQuery") contentQuery: String? = null,
+        @Query("contentType") contentType: String? = null,
+        @Query("page") page: Int? = null,
+        @Query("size") size: Int? = null
+    ): Response<OnboardingOptionsResponse>
+
     @GET("contents")
     suspend fun getContents(
         @Query("query") query: String? = null,
@@ -48,6 +78,38 @@ interface ApiService {
         @Query("genre") genre: String? = null,
         @Query("platform") platform: String? = null
     ): Response<ContentsResponse>
+
+    // ─── 좋아요 ───
+    @GET("favorites")
+    suspend fun getFavorites(): Response<FavoritesResponse>
+
+    @GET("contents/{contentId}/user-state")
+    suspend fun getUserState(
+        @Path("contentId") contentId: Int
+    ): Response<UserStateResponse>
+
+    @PUT("contents/{contentId}/user-state")
+    suspend fun updateUserState(
+        @Path("contentId") contentId: Int,
+        @Body body: UpdateFavoriteRequest
+    ): Response<UserStateResponse>
+
+    // ─── 콘텐츠 상세(출연진 등, 인증 불필요) ───
+    // contentId는 내부 DB ID를 우선 조회하고, 없으면 TMDB ID로 해석한다.
+    @GET("contents/{contentType}/{contentId}/detail")
+    suspend fun getContentDetailPage(
+        @Path("contentType") contentType: String,
+        @Path("contentId") contentId: Int
+    ): Response<ContentDetailPageResponse>
+
+    // ─── 최근 본 콘텐츠 ───
+    // RECENT_CONTENT_ENABLED가 서버에서 꺼져 있으면 503(RECENT_CONTENT_DISABLED)일 수 있다.
+    @GET("recent-contents")
+    suspend fun getRecentContents(@Query("limit") limit: Int? = null): Response<RecentContentsResponse>
+
+    // 상세 화면 표시 성공 후 호출. 본문 없음(additionalProperties:false, maxProperties:0).
+    @PUT("contents/{contentId}/view-history")
+    suspend fun recordContentView(@Path("contentId") contentId: Int): Response<ViewHistoryResponse>
 
     // ─── 감정 chip 옵션 ───
     @GET("emotions")

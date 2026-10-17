@@ -13,6 +13,7 @@ import android.view.ViewOutlineProvider
 import android.view.Window
 import android.view.WindowManager
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -20,11 +21,13 @@ import android.widget.Toast
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import coil.load
 import com.example.login_team.R
+import com.example.login_team.common.GradientBlobView
 import com.example.login_team.common.RecordRepository
 import java.io.File
 import androidx.lifecycle.lifecycleScope
@@ -65,6 +68,19 @@ class HighlightRecordActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_highlight_record)
+
+        val rootLayout = findViewById<ConstraintLayout>(R.id.rootLayout)
+        // 배경 그라디언트 blob (피그마 "총평/명장면 기록" 공통 배경, ReviewDetailActivity와 동일 계산)
+        rootLayout.addView(
+            GradientBlobView.create(this),
+            0,
+            ConstraintLayout.LayoutParams(dp(594), dp(546)).apply {
+                topToTop = ConstraintLayout.LayoutParams.PARENT_ID
+                startToStart = ConstraintLayout.LayoutParams.PARENT_ID
+                topMargin = -dp(107)
+                leftMargin = -dp(141)
+            }
+        )
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.rootLayout)) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())

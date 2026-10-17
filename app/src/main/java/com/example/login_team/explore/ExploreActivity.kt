@@ -90,10 +90,22 @@ private class SnapHorizontalScrollView(context: Context) : HorizontalScrollView(
         val clamped = index.coerceIn(0, centers.size - 1)
         val changed = clamped != currentIndex
         currentIndex = clamped
-        val maxScroll = ((getChildAt(0)?.width ?: 0) - width).coerceAtLeast(0)
-        val target = (centers[clamped] - width / 2).coerceIn(0, maxScroll)
-        if (animate) smoothScrollTo(target, 0) else scrollTo(target, 0)
+        scrollToCenter(clamped, animate)
         if (changed || !animate) onIndexChanged?.invoke(clamped)
+    }
+
+    // 포커스된 포스터가 실제로 커져서(centers) 레이아웃이 바뀐 뒤 스크롤 위치만 다시 맞춘다.
+    // currentIndex를 바꾸지 않고 콜백도 부르지 않아서, onIndexChanged 안에서 호출해도
+    // 재귀/중복 호출이 생기지 않는다.
+    fun recenterOnCurrent(animate: Boolean) {
+        if (centers.isEmpty()) return
+        scrollToCenter(currentIndex, animate)
+    }
+
+    private fun scrollToCenter(index: Int, animate: Boolean) {
+        val maxScroll = ((getChildAt(0)?.width ?: 0) - width).coerceAtLeast(0)
+        val target = (centers[index] - width / 2).coerceIn(0, maxScroll)
+        if (animate) smoothScrollTo(target, 0) else scrollTo(target, 0)
     }
 }
 
@@ -102,9 +114,10 @@ class ExploreActivity : AppCompatActivity() {
     private data class PosterItem(val posterRes: Int, val width: Int, val height: Int, val posterUrl: String? = null)
 
     // API 응답이 없거나 실패할 때 쓰는 더미 데이터
+    // 포커스된(가운데로 스냅된) 포스터만 posterRow에서 스케일을 키워 보여준다(크기 자체는 모두 동일).
     private val heroRowFallback = listOf(
         PosterItem(R.drawable.archive_poster_04, 232, 332),
-        PosterItem(R.drawable.archive_poster_05, 264, 378),
+        PosterItem(R.drawable.archive_poster_05, 232, 332),
         PosterItem(R.drawable.archive_poster_06, 232, 332)
     )
     private val subRowFallback = listOf(
@@ -188,14 +201,8 @@ class ExploreActivity : AppCompatActivity() {
                 val subContents = if (subResponse.isSuccessful) subResponse.body()?.contents.orEmpty() else emptyList()
 
                 if (heroContents.isNotEmpty()) {
-                    heroRow = heroContents.mapIndexed { idx, c ->
-                        val featured = idx == 1 || (heroContents.size == 1 && idx == 0)
-                        PosterItem(
-                            posterRes = 0,
-                            width = if (featured) 264 else 232,
-                            height = if (featured) 378 else 332,
-                            posterUrl = c.posterUrl
-                        )
+                    heroRow = heroContents.map { c ->
+                        PosterItem(posterRes = 0, width = 232, height = 332, posterUrl = c.posterUrl)
                     }
                 }
                 if (subContents.isNotEmpty()) {
@@ -570,6 +577,7 @@ class ExploreActivity : AppCompatActivity() {
     ): HorizontalScrollView {
         lateinit var row: LinearLayout
         val scrollView = if (snap) SnapHorizontalScrollView(this) else HorizontalScrollView(this)
+        val childViews = mutableListOf<ImageView>()
         scrollView.apply {
             isHorizontalScrollBarEnabled = false
             clipToPadding = false
@@ -578,7 +586,7 @@ class ExploreActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             items.forEachIndexed { idx, item ->
-                row.addView(ImageView(this@ExploreActivity).apply {
+                val iv = ImageView(this@ExploreActivity).apply {
                     val radius = sdp(if (item.width >= 200) 18 else 12).toFloat()
                     background = GradientDrawable().apply {
                         setColor(Color.parseColor("#303033"))
@@ -596,15 +604,45 @@ class ExploreActivity : AppCompatActivity() {
                             outline.setRoundRect(0, 0, view.width, view.height, radius)
                         }
                     }
-                }, LinearLayout.LayoutParams(sdp(item.width), sdp(item.height)).apply {
+                }
+                childViews.add(iv)
+                row.addView(iv, LinearLayout.LayoutParams(sdp(item.width), sdp(item.height)).apply {
                     if (idx > 0) leftMargin = sdp(if (item.width >= 200) 16 else 12)
                 })
             }
             addView(row, ViewGroup.LayoutParams(wrapContent, wrapContent))
         }
 
+        // 가운데로 스냅된 포스터만 피그마 크기(+32/+46dp)로 실제로 커지고 나머지는 원래
+        // 크기로 돌아간다. 스케일 변환이 아니라 실제 레이아웃 크기를 바꾸는 거라(그래야 피그마처럼
+        // 옆 포스터와 겹치지 않는다), 바뀐 뒤 스냅 좌표(centers)를 다시 계산하고 스크롤 위치도
+        // 다시 맞춰야 한다.
+        var isFirstFocus = true
+        fun applyFocusSize(focusedIndex: Int) {
+            items.forEachIndexed { i, item ->
+                val featured = i == focusedIndex
+                val lp = childViews[i].layoutParams as LinearLayout.LayoutParams
+                lp.width = sdp(if (featured) item.width + 32 else item.width)
+                lp.height = sdp(if (featured) item.height + 46 else item.height)
+                childViews[i].layoutParams = lp
+            }
+            row.requestLayout()
+            row.post {
+                val sv = scrollView as SnapHorizontalScrollView
+                sv.centers = (0 until row.childCount).map { i ->
+                    val child = row.getChildAt(i)
+                    child.left + child.width / 2
+                }
+                sv.recenterOnCurrent(animate = !isFirstFocus)
+                isFirstFocus = false
+            }
+        }
+
         if (scrollView is SnapHorizontalScrollView) {
-            scrollView.onIndexChanged = { idx -> onFocusChange?.invoke(items[idx]) }
+            scrollView.onIndexChanged = { idx ->
+                applyFocusSize(idx)
+                onFocusChange?.invoke(items[idx])
+            }
             row.post {
                 scrollView.centers = (0 until row.childCount).map { i ->
                     val child = row.getChildAt(i)
