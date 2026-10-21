@@ -57,6 +57,12 @@ class HomeActivity : AppCompatActivity() {
     private var statusBarInset = 0
     private var navigationBarInset = 0
 
+    // setBlurAutoUpdate(true)는 root의 ViewTreeObserver에 붙어서, 화면에 떠 있는 동안 매 프레임
+    // 블러를 다시 계산한다. onPause 없이 두면 다른 화면(추천/마이페이지 등)으로 나가는 전환
+    // 애니메이션이 재생되는 동안에도 이 재계산이 계속 돌아 메인 스레드를 잡아먹는다 — 홈에서
+    // 나갈 때만 버벅이던 원인. onPause에서 꺼서 전환 중 불필요한 작업을 막는다.
+    private var blurOverlay: BlurView? = null
+
     // 인사말 닉네임: 로그인 시 캐시된 값으로 먼저 보여주고, onResume에서 GET /api/home으로 최신화한다.
     private var greetingNickname: String = AuthTokenStore.getNickname().orEmpty()
 
@@ -66,106 +72,9 @@ class HomeActivity : AppCompatActivity() {
     // onboardingStatus가 REQUIRED인 동안 홈을 그리면 바로 온보딩으로 다시 보내므로, 중복 이동만 막는다.
     private var redirectingToOnboarding = false
 
-    private val fallbackRecommendRows: List<List<ContentData>> = listOf(
-        listOf(
-            ContentData(
-                "웰컴투 삼달리", "2023.12.02",
-                "서울에서 성공한 사진작가 조삼달이 예상치 못한 사건으로 고향 제주 삼달리로 내려오며, 20년 전 자신을 위해 제주에 남은 첫사랑 엄용필과 다시 마주하게 되는 이야기",
-                listOf("신혜선 (조삼달 역)", "지창욱 (엄용필 역)", "이봉련 (조영주 역)"),
-                R.drawable.archive_watching_01, ContentType.TV
-            ),
-            ContentData(
-                "구르미 그린 달빛", "2016.08.22",
-                "여자의 몸으로 궁에 들어가 남장 내시가 된 홍라온이 세자 이영을 만나 금지된 사랑에 빠지는 달콤한 로맨스",
-                listOf("박보검 (세자 이영 역)", "김유정 (홍라온 역)", "진영 (김윤성 역)"),
-                R.drawable.archive_poster_04, ContentType.TV
-            ),
-            ContentData(
-                "뷰티 인사이드", "2018.10.01",
-                "매일 아침 자고 일어나면 나이·성별·국적이 모두 다른 사람으로 바뀌는 한세계가, 언제나 같은 얼굴로 자신을 알아봐 주는 노주한을 사랑하게 되는 이야기",
-                listOf("이민기 (한세계 역)", "서현진 (노주한 역)", "이다희 (강사라 역)"),
-                R.drawable.archive_watching_03, ContentType.TV
-            ),
-            ContentData(
-                "웰컴투 삼달리", "2023.12.02",
-                "서울에서 성공한 사진작가 조삼달이 예상치 못한 사건으로 고향 제주 삼달리로 내려오며, 20년 전 자신을 위해 제주에 남은 첫사랑 엄용필과 다시 마주하게 되는 이야기",
-                listOf("신혜선 (조삼달 역)", "지창욱 (엄용필 역)", "이봉련 (조영주 역)"),
-                R.drawable.archive_poster_01, ContentType.TV
-            ),
-            ContentData(
-                "치즈인더트랩", "2016.01.04",
-                "평범한 대학생 홍설과 완벽해 보이지만 알 수 없는 선배 유정의 달콤쌉싸름한 연애 이야기",
-                listOf("박해진 (유정 역)", "김고은 (홍설 역)", "서강준 (백인호 역)"),
-                R.drawable.archive_poster_06, ContentType.TV
-            )
-        ),
-        listOf(
-            ContentData(
-                "도깨비", "2016.12.02",
-                "죽지 못해 고통받는 도깨비와 죽었다가 살아난 신부, 기억을 잃은 저승사자의 기구하고 낭만적인 이야기",
-                listOf("공유 (도깨비 역)", "김고은 (지은탁 역)", "이동욱 (저승사자 역)"),
-                R.drawable.archive_poster_02, ContentType.TV
-            ),
-            ContentData(
-                "무빙", "2023.08.09",
-                "자신의 능력을 숨기고 살아온 초능력자 부모 밑에서 태어난 아이들의 성장과 사랑, 그 배경에 숨겨진 비밀",
-                listOf("조인성 (장주원 역)", "한효주 (이미현 역)", "류승룡 (Frank 역)"),
-                R.drawable.archive_poster_05, ContentType.TV
-            ),
-            ContentData(
-                "왕과사는남자", "2026.03.04",
-                "\"나는 이제 어디로 갑니까…\" 계유정난이 조선을 뒤흔들고 어린 왕 이홍위는 왕위에서 쫓겨나 유배길에 오른다. 한편, 강원도 영월 산골 마을 광천골의 촌장 엄흥도는 마을 사람들을 위해 노력하지만, 부푼 꿈으로 맞이한 이는 왕위에서 쫓겨난 이홍위였다. 1457년 청령포, 역사가 지우려 했던 이야기.",
-                listOf("박지훈 (이홍위 역)", "유해진 (엄흥도 역)", "유지태 (한명회 역)"),
-                R.drawable.poster_wanggwa_sanun_namja, ContentType.MOVIE
-            ),
-            ContentData(
-                "이태원 클라쓰", "2020.01.31",
-                "전과자 신분으로 이태원에 포차를 열고 복수와 성공을 향해 달려가는 청년의 뜨거운 반란 이야기",
-                listOf("박서준 (박새로이 역)", "김다미 (조이서 역)", "유재명 (장가 역)"),
-                R.drawable.archive_poster_11, ContentType.TV
-            ),
-            ContentData(
-                "무빙", "2023.08.09",
-                "자신의 능력을 숨기고 살아온 초능력자 부모 밑에서 태어난 아이들의 성장과 사랑, 그 배경에 숨겨진 비밀",
-                listOf("조인성 (장주원 역)", "한효주 (이미현 역)", "류승룡 (Frank 역)"),
-                R.drawable.archive_watching_02, ContentType.TV
-            )
-        ),
-        listOf(
-            ContentData(
-                "뷰티 인사이드", "2018.10.01",
-                "매일 아침 자고 일어나면 나이·성별·국적이 모두 다른 사람으로 바뀌는 한세계가, 언제나 같은 얼굴로 자신을 알아봐 주는 노주한을 사랑하게 되는 이야기",
-                listOf("이민기 (한세계 역)", "서현진 (노주한 역)", "이다희 (강사라 역)"),
-                R.drawable.archive_poster_07, ContentType.TV
-            ),
-            ContentData(
-                "도도솔솔라라솔", "2020.09.28",
-                "재능 있는 피아니스트와 낙천적인 청년의 웃고 울게 만드는 사랑 이야기",
-                listOf("고아라 (구라라 역)", "이재욱 (선우준 역)", "김주헌 (최재필 역)"),
-                R.drawable.archive_watching_04, ContentType.TV
-            ),
-            ContentData(
-                "사랑의 불시착", "2019.12.14",
-                "패러글라이딩 사고로 북한에 불시착한 재벌 상속녀와 그녀를 지키려다 사랑하게 된 북한 장교의 사랑이야기",
-                listOf("현빈 (리정혁 역)", "손예진 (윤세리 역)", "서지혜 (서단 역)"),
-                R.drawable.archive_poster_10, ContentType.TV
-            ),
-            ContentData(
-                "옷소매 붉은 끝동", "2021.11.12",
-                "궁녀로서 자신만의 삶을 살고자 했던 성덕임과, 그녀를 사랑한 조선의 임금 정조의 애달프고 아름다운 사랑 이야기",
-                listOf("이준호 (이산/정조 역)", "이세영 (성덕임 역)", "강훈 (오대환 역)"),
-                R.drawable.archive_poster_08, ContentType.TV
-            ),
-            ContentData(
-                "사랑의 불시착", "2019.12.14",
-                "패러글라이딩 사고로 북한에 불시착한 재벌 상속녀와 그녀를 지키려다 사랑하게 된 북한 장교의 사랑이야기",
-                listOf("현빈 (리정혁 역)", "손예진 (윤세리 역)", "서지혜 (서단 역)"),
-                R.drawable.archive_watching_05, ContentType.TV
-            )
-        )
-    )
-
-    private var recommendRows: List<List<ContentData>> = fallbackRecommendRows
+    // GET /api/home의 recommendedMovies/recommendedDramas. 최초 로드 전까지는 비어있고,
+    // buildHome()이 이 상태를 "아직 추천 작품이 없어요" 빈 상태로 그린다(더미 포스터로 채우지 않음).
+    private var recommendRows: List<List<ContentData>> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -201,6 +110,12 @@ class HomeActivity : AppCompatActivity() {
         loadHome()
     }
 
+    override fun onPause() {
+        super.onPause()
+        // 다른 화면으로 넘어가는 전환 애니메이션 동안 블러 재계산이 계속 돌지 않도록 끈다.
+        blurOverlay?.setBlurEnabled(false)
+    }
+
     // 인사말·지난 기록·추천·온보딩 상태를 한 번의 호출로 받는다. 실패하면 마지막으로 받았던
     // 값(또는 최초 fallback 더미)을 그대로 유지한다.
     private fun loadHome() {
@@ -224,9 +139,7 @@ class HomeActivity : AppCompatActivity() {
                 data.user?.nickname?.takeIf { it.isNotBlank() }?.let { greetingNickname = it }
                 recentRecord = data.recentRecord
                 val items = (data.recommendedMovies + data.recommendedDramas).map { it.toContentData() }
-                if (items.isNotEmpty()) {
-                    recommendRows = items.chunked(5)
-                }
+                recommendRows = items.chunked(5)
                 if (::root.isInitialized) buildHome()
             } catch (e: Exception) {
                 Log.e("HomeActivity", "home API error: ${e.message}", e)
@@ -268,15 +181,26 @@ class HomeActivity : AppCompatActivity() {
             lpVertical(matchParent, sdp(181)).apply { topMargin = sdp(16) }
         )
 
-        recommendRows.forEachIndexed { rowIndex, row ->
+        if (recommendRows.isEmpty()) {
             contentCol.addView(
                 sectionLabel("추천 콘텐츠", 16),
                 lpVertical(matchParent, wrapContent).apply { topMargin = sdp(24) }
             )
             contentCol.addView(
-                recommendRow(row, hasNavigation = true),
-                lpVertical(matchParent, wrapContent).apply { topMargin = sdp(8) }
+                emptyRecommendSection(),
+                lpVertical(matchParent, sdp(120)).apply { topMargin = sdp(8) }
             )
+        } else {
+            recommendRows.forEachIndexed { rowIndex, row ->
+                contentCol.addView(
+                    sectionLabel("추천 콘텐츠", 16),
+                    lpVertical(matchParent, wrapContent).apply { topMargin = sdp(24) }
+                )
+                contentCol.addView(
+                    recommendRow(row, hasNavigation = true),
+                    lpVertical(matchParent, wrapContent).apply { topMargin = sdp(8) }
+                )
+            }
         }
         scroll.addView(contentCol, ViewGroup.LayoutParams(matchParent, wrapContent))
         root.addView(scroll, FrameLayout.LayoutParams(matchParent, matchParent))
@@ -284,10 +208,10 @@ class HomeActivity : AppCompatActivity() {
         // 블러 오버레이: 상태바 + 프로필 헤더 높이 전체
         // 기본은 INVISIBLE → 스크롤 시에만 등장 (1023-3030 디자인)
         val blurHeight = statusBarInset + sdp(9) + sdp(56)
-        val blurOverlay = statusBlurOverlay()
-        blurOverlay.visibility = View.INVISIBLE
+        val overlay = statusBlurOverlay().apply { visibility = View.INVISIBLE }
+        blurOverlay = overlay
         root.addView(
-            blurOverlay,
+            overlay,
             FrameLayout.LayoutParams(matchParent, blurHeight).apply {
                 gravity = Gravity.TOP
             }
@@ -307,7 +231,7 @@ class HomeActivity : AppCompatActivity() {
         // 스크롤 감지: 스크롤 시작 시 블러 표시, 최상단 복귀 시 숨김
         val scrollThreshold = sdp(8)
         scroll.viewTreeObserver.addOnScrollChangedListener {
-            blurOverlay.visibility =
+            overlay.visibility =
                 if (scroll.scrollY > scrollThreshold) View.VISIBLE else View.INVISIBLE
         }
 
@@ -538,6 +462,53 @@ class HomeActivity : AppCompatActivity() {
             }, FrameLayout.LayoutParams(wrapContent, wrapContent).apply {
                 leftMargin = sdp(24)
                 topMargin = sdp(124)
+            })
+        }
+    }
+
+    // TMDB·DB 추천이 모두 실패해 recommendedMovies/recommendedDramas가 둘 다 비어 온 경우에만
+    // 보인다(정상 상황에서는 국내 인기작 폴백 덕분에 거의 발생하지 않음). emptyLastRecordCard()와
+    // 같은 톤으로 맞춘다.
+    private fun emptyRecommendSection(): View {
+        return FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#3B3B3E"))
+                cornerRadius = sdp(16).toFloat()
+            }
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, sdp(16).toFloat())
+                }
+            }
+            clipToOutline = true
+
+            addView(ImageView(this@HomeActivity).apply {
+                setImageResource(R.drawable.home_empty_record_ghost)
+            }, FrameLayout.LayoutParams(sdp(110), sdp(112)).apply {
+                gravity = Gravity.END
+                rightMargin = sdp(8)
+            })
+
+            addView(TextView(this@HomeActivity).apply {
+                text = "아직 추천할 작품이 없어요"
+                setTextColor(Color.parseColor("#FEFEFE"))
+                textSize = ssp(16)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+            }, FrameLayout.LayoutParams(wrapContent, wrapContent).apply {
+                leftMargin = sdp(24)
+                topMargin = sdp(24)
+            })
+
+            addView(TextView(this@HomeActivity).apply {
+                text = "곧 취향에 맞는 작품을 준비할게요"
+                setTextColor(Color.parseColor("#E7E7E7"))
+                textSize = ssp(12)
+                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                includeFontPadding = false
+            }, FrameLayout.LayoutParams(wrapContent, wrapContent).apply {
+                leftMargin = sdp(24)
+                topMargin = sdp(56)
             })
         }
     }

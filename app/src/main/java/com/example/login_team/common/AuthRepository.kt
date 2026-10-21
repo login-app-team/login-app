@@ -187,7 +187,10 @@ object AuthRepository {
             when {
                 !response.isSuccessful -> apiError(response)
                 user == null -> AuthResult.ApiError(response.code(), null, "서버 응답 형식이 올바르지 않습니다")
-                else -> AuthResult.Success(user)
+                else -> {
+                    AuthTokenStore.updateProfile(user.nickname, user.gender, user.birthDate, user.email)
+                    AuthResult.Success(user)
+                }
             }
         } catch (e: Exception) {
             Log.e(TAG, "getMe error: ${e.message}", e)
@@ -211,8 +214,9 @@ object AuthRepository {
                 !response.isSuccessful -> apiError(response)
                 user == null -> AuthResult.ApiError(response.code(), null, "서버 응답 형식이 올바르지 않습니다")
                 else -> {
-                    // 닉네임은 홈/추천 인사말에 즉시 반영되도록 캐시도 갱신한다.
-                    user.nickname?.let { AuthTokenStore.updateNickname(it) }
+                    // 홈/추천 인사말, 마이페이지 등 다른 화면이 서버 재조회 없이도 바로 최신 값을
+                    // 보여줄 수 있도록 프로필 전체를 캐시에 반영한다.
+                    AuthTokenStore.updateProfile(user.nickname, user.gender, user.birthDate, user.email)
                     AuthResult.Success(user)
                 }
             }

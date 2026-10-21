@@ -52,9 +52,14 @@ class MyPageActivity : AppCompatActivity() {
     private var statusBarInset = 0
     private var navigationBarInset = 0
 
-    // GET /api/auth/me 응답으로 갱신된다. 응답이 오기 전까지는 로그인 시 받은 캐시값(닉네임)이나
-    // "미입력"을 보여주고, 조회에 실패하면 마지막으로 성공했던 값을 그대로 유지한다.
+    // GET /api/auth/me 응답으로 갱신된다. 응답이 오기 전까지는 AuthTokenStore에 캐시된 값(다른
+    // 화면에서 이미 불러왔거나 방금 수정해서 저장된 값)으로 먼저 보여주므로, 수정 후 돌아왔을 때
+    // 재조회가 끝나기 전까지 예전 값이 잠깐 보이는 문제가 없다. 캐시도 없으면 "미입력".
+    // (SharedPreferences를 쓰는 UserPreferencesStore 폴백은 Context가 필요해 onCreate 이후에만
+    // 안전하므로, 여기 초기값은 AuthTokenStore만 보고 onCreate에서 genderLabel/birthYearLabel로
+    // 다시 채운다.)
     private var displayNickname: String = AuthTokenStore.getNickname().orEmpty()
+    private var displayEmail: String = AuthTokenStore.getEmail()?.takeIf { it.isNotBlank() } ?: UNSET_LABEL
     private var displayGenderLabel: String = UNSET_LABEL
     private var displayBirthYear: String = UNSET_LABEL
 
@@ -64,6 +69,10 @@ class MyPageActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // AuthTokenStore 캐시로 초기값을 채운다(UserPreferencesStore 폴백은 Context가 필요해
+        // super.onCreate() 이후인 여기서만 안전하게 호출할 수 있다).
+        displayGenderLabel = genderLabel(AuthTokenStore.getGender())
+        displayBirthYear = birthYearLabel(AuthTokenStore.getBirthDate())
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -138,10 +147,9 @@ class MyPageActivity : AppCompatActivity() {
                 is AuthRepository.AuthResult.Success -> {
                     val user = result.data
                     user.nickname?.takeIf { it.isNotBlank() }?.let { displayNickname = it }
+                    displayEmail = user.email?.takeIf { it.isNotBlank() } ?: UNSET_LABEL
                     displayGenderLabel = genderLabel(user.gender)
-                    // 서버에 아직 생년이 없으면(프로필 수정 API 전까지) 이 기기에 저장된 값을 보여준다.
-                    displayBirthYear = user.birthDate?.takeIf { it.length >= 4 }?.take(4)
-                        ?: UserPreferencesStore.getBirthYear(this@MyPageActivity, "").ifBlank { UNSET_LABEL }
+                    displayBirthYear = birthYearLabel(user.birthDate)
                     buildMyPage()
                 }
                 is AuthRepository.AuthResult.ApiError ->
@@ -159,6 +167,11 @@ class MyPageActivity : AppCompatActivity() {
         "OTHER" -> "기타"
         else -> UserPreferencesStore.getGender(this, "").ifBlank { UNSET_LABEL }
     }
+
+    // 서버에 아직 생년이 없으면(프로필 수정 API 전까지) 이 기기에 저장된 값을 보여준다.
+    private fun birthYearLabel(birthDate: String?): String =
+        birthDate?.takeIf { it.length >= 4 }?.take(4)
+            ?: UserPreferencesStore.getBirthYear(this, "").ifBlank { UNSET_LABEL }
 
     private fun buildMyPage() {
         root.removeAllViews()
@@ -267,10 +280,9 @@ class MyPageActivity : AppCompatActivity() {
         }
     }
 
-    // 이메일은 서버 /auth/me 응답에 없는 필드라(카카오 로그인은 이메일 동의도 안 받음) 항상 "미입력"으로 둔다.
     private fun infoList(): LinearLayout {
         val rows = listOf(
-            Triple(R.drawable.ic_mypage_mail, "이메일", UNSET_LABEL),
+            Triple(R.drawable.ic_mypage_mail, "이메일", displayEmail),
             Triple(R.drawable.figma_nav_person, "성별", displayGenderLabel),
             Triple(R.drawable.ic_mypage_cake, "태어난 연도", displayBirthYear)
         )

@@ -95,16 +95,6 @@ class ChatbotActivity : AppCompatActivity() {
             leftMargin = sdp(156) - sdp(297)
         })
 
-        root.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_back)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { finish() }
-        }, FrameLayout.LayoutParams(sdp(24), sdp(24)).apply {
-            leftMargin = sdp(16)
-            topMargin = statusBarInset + sdp(16)
-        })
-
         val query = selectedQuery
         if (query == null) {
             // 키보드가 올라오면 살짝 위로 올라와서 겹치지 않게 (applyKeyboardInset에서 조정)
@@ -117,6 +107,18 @@ class ChatbotActivity : AppCompatActivity() {
                 topMargin = statusBarInset + sdp(66)
             })
         }
+
+        // 뒤로가기 버튼은 introScroll/resultContent보다 나중에 추가해야 한다 — 먼저 추가하면(이전
+        // 코드) 전체 화면 크기인 introScroll이 위에 그려지면서 터치를 가로채 버튼이 눌리지 않았다.
+        root.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_back)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { finish() }
+        }, FrameLayout.LayoutParams(sdp(24), sdp(24)).apply {
+            leftMargin = sdp(16)
+            topMargin = statusBarInset + sdp(16)
+        })
 
         inputRowView = inputRow()
         root.addView(inputRowView, FrameLayout.LayoutParams(matchParent, wrapContent, Gravity.BOTTOM).apply {

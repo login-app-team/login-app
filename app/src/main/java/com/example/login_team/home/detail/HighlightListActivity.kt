@@ -98,15 +98,41 @@ class HighlightListActivity : AppCompatActivity() {
     private fun rebuildList() {
         listContainer.removeAllViews()
         val items = if (sortAscending) highlights.reversed() else highlights
+        if (items.isEmpty()) {
+            listContainer.addView(
+                TextView(this).apply {
+                    text = "아직 기록된 명장면이 없습니다."
+                    setTextColor(Color.parseColor("#9F9FA1"))
+                    textSize = 14f
+                    gravity = Gravity.CENTER
+                },
+                LinearLayout.LayoutParams(matchParent, wrapContent).apply { topMargin = dp(40) }
+            )
+            return
+        }
+
         items.forEachIndexed { idx, record ->
             listContainer.addView(
                 buildCard(record),
                 LinearLayout.LayoutParams(matchParent, dp(88)).apply { if (idx > 0) topMargin = dp(12) }
             )
         }
-        listContainer.addView(
-            buildAddCard(),
-            LinearLayout.LayoutParams(matchParent, dp(88)).apply { if (items.isNotEmpty()) topMargin = dp(12) }
+    }
+
+    private fun openRecord(record: RecordRepository.HighlightRecord) {
+        startActivity(
+            Intent(this@HighlightListActivity, HighlightRecordActivity::class.java)
+                .putExtra("title", contentTitle)
+                .putExtra("contentType", contentType)
+                .putExtra("contentId", contentId)
+                .putExtra("editMode", true)
+                .putExtra("editRecordId", record.id)
+                .putExtra("editSceneName", record.sceneName)
+                .putExtra("editTimeRange", record.timeRange)
+                .putExtra("editComment", record.comment)
+                .putExtra("editEpisode", record.episode)
+                .putExtra("editSavedAt", record.savedAt)
+                .putExtra("editPhotoUri", record.photoUri)
         )
     }
 
@@ -118,22 +144,7 @@ class HighlightListActivity : AppCompatActivity() {
             }
             isClickable = true
             isFocusable = true
-            setOnClickListener {
-                startActivity(
-                    Intent(this@HighlightListActivity, HighlightRecordActivity::class.java)
-                        .putExtra("title", contentTitle)
-                        .putExtra("contentType", contentType)
-                        .putExtra("contentId", contentId)
-                        .putExtra("editMode", true)
-                        .putExtra("editRecordId", record.id)
-                        .putExtra("editSceneName", record.sceneName)
-                        .putExtra("editTimeRange", record.timeRange)
-                        .putExtra("editComment", record.comment)
-                        .putExtra("editEpisode", record.episode)
-                        .putExtra("editSavedAt", record.savedAt)
-                        .putExtra("editPhotoUri", record.photoUri)
-                )
-            }
+            setOnClickListener { openRecord(record) }
 
             addView(LinearLayout(this@HighlightListActivity).apply {
                 orientation = LinearLayout.VERTICAL
@@ -156,8 +167,13 @@ class HighlightListActivity : AppCompatActivity() {
                 topMargin = dp(20)
             })
 
+            // 점 6개(드래그 핸들 모양) 아이콘도 카드와 같은 동작: 눌러서 기록으로 이동한다.
             addView(ImageView(this@HighlightListActivity).apply {
                 setImageResource(R.drawable.ic_drag_indicator)
+                contentDescription = "기록으로 이동"
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { openRecord(record) }
             }, FrameLayout.LayoutParams(dp(24), dp(24)).apply {
                 gravity = Gravity.CENTER_VERTICAL or Gravity.END
                 rightMargin = dp(12)
@@ -179,45 +195,6 @@ class HighlightListActivity : AppCompatActivity() {
             setTextColor(Color.parseColor("#B7B7B8"))
             textSize = 16f
             includeFontPadding = false
-        }
-    }
-
-    private fun buildAddCard(): FrameLayout {
-        return FrameLayout(this).apply {
-            background = GradientDrawable().apply {
-                setColor(Color.TRANSPARENT)
-                cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), Color.parseColor("#878789"), dp(6).toFloat(), dp(4).toFloat())
-            }
-            setLayerType(View.LAYER_TYPE_SOFTWARE, null)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener {
-                startActivity(
-                    Intent(this@HighlightListActivity, HighlightRecordActivity::class.java)
-                        .putExtra("title", contentTitle)
-                        .putExtra("contentType", contentType)
-                        .putExtra("contentId", contentId)
-                )
-            }
-
-            addView(LinearLayout(this@HighlightListActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-
-                addView(TextView(this@HighlightListActivity).apply {
-                    text = "명장면 기록 추가하기"
-                    setTextColor(Color.parseColor("#878789"))
-                    textSize = 16f
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                    includeFontPadding = false
-                }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { rightMargin = dp(8) })
-
-                addView(ImageView(this@HighlightListActivity).apply {
-                    setImageResource(R.drawable.ic_add)
-                    setColorFilter(Color.parseColor("#878789"))
-                }, LinearLayout.LayoutParams(dp(20), dp(20)))
-            }, FrameLayout.LayoutParams(wrapContent, wrapContent).apply { gravity = Gravity.CENTER })
         }
     }
 

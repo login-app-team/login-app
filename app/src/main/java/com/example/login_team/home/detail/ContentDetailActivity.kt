@@ -1,6 +1,7 @@
 package com.example.login_team.home.detail
 
 import android.app.Dialog
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Outline
@@ -153,8 +154,15 @@ class ContentDetailActivity : AppCompatActivity() {
 
             // 진입 경로(좋아요한 콘텐츠 등)가 Intent extra로 줄거리·방영일을 안 줘도 항상 API 값으로
             // 채운다 — 어디서 들어오든 같은 값이 뜨게 하기 위해 여기서 덮어쓴다.
-            detail?.content?.overview?.takeIf { it.isNotBlank() }?.let {
-                findViewById<TextView>(R.id.tvDescription).text = it
+            val overview = detail?.content?.overview
+            if (detail != null && overview.isNullOrBlank()) {
+                findViewById<TextView>(R.id.tvDescription).text = "등록된 줄거리가 없어요"
+                findViewById<View>(R.id.tvMoreDescription).visibility = View.GONE
+                findViewById<View>(R.id.tvCollapseDescription).visibility = View.GONE
+            } else {
+                overview?.takeIf { it.isNotBlank() }?.let {
+                    findViewById<TextView>(R.id.tvDescription).text = it
+                }
             }
             detail?.content?.releaseDate?.takeIf { it.isNotBlank() }?.let {
                 releaseDate = it
@@ -174,7 +182,7 @@ class ContentDetailActivity : AppCompatActivity() {
             bindVideoCard(R.id.cardVideo1, R.id.ivVideoThumb1, R.id.tvVideo1Title, R.id.tvVideo1Subtitle, videos.getOrNull(0))
             bindVideoCard(R.id.cardVideo2, R.id.ivVideoThumb2, R.id.tvVideo2Title, R.id.tvVideo2Subtitle, videos.getOrNull(1))
 
-            val ratingDrawable = RatingBadge.drawableFor(detail?.content?.watchGrade)
+            val ratingDrawable = RatingBadge.drawableFor(detail?.content?.ageRating?.code)
             val ivRating = findViewById<ImageView>(R.id.ivRating)
             if (ratingDrawable != null) {
                 ivRating.setImageResource(ratingDrawable)
@@ -206,6 +214,11 @@ class ContentDetailActivity : AppCompatActivity() {
     // Standard with Ads"처럼 같은 서비스를 여러 항목으로 주기도 해서, 같은 로고로 매핑되면
     // 하나만 보여준다(distinctBy). watchUrl은 항상 null이라(공식 링크 매핑 없음) fallbackUrl
     // (TMDB 시청 정보 페이지)로 연다.
+    //
+    // 왓챠/애플TV처럼 로고 배경이 거의 검정인 아이콘은 앱의 어두운 배경에 묻혀서 테두리가 안 보여
+    // 다른(배경이 밝은 색인) 아이콘보다 작아 보인다(실제 픽셀 크기는 전부 24dp로 동일 — 에셋을
+    // 픽셀 단위로 측정해서 확인함). 아이콘 바깥에 얇은 테두리를 둘러서 배경색과 무관하게 항상
+    // 같은 경계가 보이게 한다.
     private fun bindOttProviders(providers: List<OttProviderDto>) {
         val row = findViewById<LinearLayout>(R.id.ottProviderRow)
         row.removeAllViews()
@@ -217,15 +230,11 @@ class ContentDetailActivity : AppCompatActivity() {
         }
         row.visibility = View.VISIBLE
         known.forEachIndexed { index, (provider, logoRes) ->
-            val icon = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                contentDescription = provider.name
-                setImageResource(logoRes)
-                clipToOutline = true
-                outlineProvider = object : ViewOutlineProvider() {
-                    override fun getOutline(view: View, outline: Outline) {
-                        outline.setRoundRect(0, 0, view.width, view.height, dp(6).toFloat())
-                    }
+            val chip = FrameLayout(this).apply {
+                background = GradientDrawable().apply {
+                    setColor(Color.TRANSPARENT)
+                    cornerRadius = dp(6).toFloat()
+                    setStroke(dp(1), Color.parseColor("#6F6F73"))
                 }
                 val link = provider.watchUrl ?: provider.fallbackUrl
                 if (link != null) {
@@ -233,8 +242,19 @@ class ContentDetailActivity : AppCompatActivity() {
                     isFocusable = true
                     setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
                 }
+                addView(ImageView(this@ContentDetailActivity).apply {
+                    contentDescription = provider.name
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    setImageResource(logoRes)
+                    clipToOutline = true
+                    outlineProvider = object : ViewOutlineProvider() {
+                        override fun getOutline(view: View, outline: Outline) {
+                            outline.setRoundRect(0, 0, view.width, view.height, dp(5).toFloat())
+                        }
+                    }
+                }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
             }
-            row.addView(icon, LinearLayout.LayoutParams(dp(24), dp(24)).apply {
+            row.addView(chip, LinearLayout.LayoutParams(dp(24), dp(24)).apply {
                 if (index < known.lastIndex) marginEnd = dp(8)
             })
         }
@@ -263,14 +283,21 @@ class ContentDetailActivity : AppCompatActivity() {
             video.thumbnailUrl?.let { url ->
                 findViewById<ImageView>(thumbId).load(url) { crossfade(true); allowHardware(false) }
             }
-            card.setOnClickListener { openYoutubeVideo(video.videoId) }
+            card.setOnClickListener { openYoutubeVideo(video) }
         } else {
             card.visibility = View.GONE
         }
     }
 
-    private fun openYoutubeVideo(videoId: String) {
-        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$videoId")))
+    // YouTube 앱(vnd.youtube:{key})으로 먼저 열고, 앱이 없으면 webUrl(App Link라 앱이 있으면
+    // 앱으로, 없으면 브라우저로 열린다)로 연다.
+    private fun openYoutubeVideo(video: ContentDetailVideoDto) {
+        val web = video.webUrl ?: "https://www.youtube.com/watch?v=${video.videoId}"
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(video.appUrlAndroid ?: "vnd.youtube:${video.videoId}")))
+        } catch (e: ActivityNotFoundException) {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(web)))
+        }
     }
 
     override fun onResume() {
@@ -292,7 +319,7 @@ class ContentDetailActivity : AppCompatActivity() {
                 findViewById<TextView>(R.id.tvReview1Date).text = r.savedAt
                 findViewById<TextView>(R.id.tvReview1Text).text = r.reviewText
                 findViewById<ImageView>(R.id.ivReviewMascot).setImageResource(EmotionIcons.resFor(r.emotionIndex))
-                rCard1.setOnClickListener {
+                findViewById<View>(R.id.btnReview1Arrow).setOnClickListener {
                     startActivity(
                         Intent(this@ContentDetailActivity, ReviewDetailActivity::class.java)
                             .putExtra("contentTitle", contentTitle)

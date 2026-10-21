@@ -16,6 +16,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import coil.load
+import com.example.login_team.common.DeleteRecordDialog
 import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.GradientBlobView
 import com.example.login_team.common.RecordRepository
@@ -153,7 +154,25 @@ class EpisodeDetailActivity : AppCompatActivity() {
                     }
                 }
             }
-            addView(posterView, LinearLayout.LayoutParams(dp(80), dp(120)))
+
+            // 감정 이모지를 포스터 오른쪽 아래 모서리에 배지처럼 겹쳐 올린다(피그마 총평/회차
+            // 기록 상세). posterStack 자체 크기는 포스터와 같게 유지하고, clipChildren = false로
+            // 배지가 그 경계 밖으로 튀어나오게 그린다.
+            val emotionRes = emotionDrawables.getOrNull(emotionIndex)
+            val posterStack = FrameLayout(this@EpisodeDetailActivity).apply {
+                clipChildren = false
+                addView(posterView, FrameLayout.LayoutParams(dp(80), dp(120)))
+                if (emotionRes != null) {
+                    addView(ImageView(this@EpisodeDetailActivity).apply {
+                        setImageResource(emotionRes)
+                        elevation = dp(4).toFloat()
+                    }, FrameLayout.LayoutParams(dp(52), dp(52)).apply {
+                        leftMargin = dp(56)
+                        topMargin = dp(81)
+                    })
+                }
+            }
+            addView(posterStack, LinearLayout.LayoutParams(dp(80), dp(120)))
 
             // 제목 + 회차 + 날짜
             addView(LinearLayout(this@EpisodeDetailActivity).apply {
@@ -191,14 +210,6 @@ class EpisodeDetailActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(0, wrapContent, 1f).apply {
                 leftMargin = dp(20)
             })
-
-            // 선택된 감정 이모지 (1개만, 읽기 전용)
-            val emotionRes = emotionDrawables.getOrNull(emotionIndex)
-            if (emotionRes != null) {
-                addView(ImageView(this@EpisodeDetailActivity).apply {
-                    setImageResource(emotionRes)
-                }, LinearLayout.LayoutParams(dp(52), dp(52)))
-            }
         }
     }
 
@@ -264,6 +275,32 @@ class EpisodeDetailActivity : AppCompatActivity() {
             }, FrameLayout.LayoutParams(matchParent, dp(56)).apply {
                 gravity = Gravity.BOTTOM
             })
+
+            addView(ImageView(this@EpisodeDetailActivity).apply {
+                setImageResource(R.drawable.ic_delete)
+                contentDescription = "기록 삭제"
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { showDeleteDialog() }
+            }, FrameLayout.LayoutParams(dp(24), dp(24)).apply {
+                gravity = Gravity.END or Gravity.BOTTOM
+                rightMargin = dp(16)
+                bottomMargin = dp(16)
+            })
+        }
+    }
+
+    private fun showDeleteDialog() {
+        DeleteRecordDialog.show(this) { dismiss ->
+            lifecycleScope.launch {
+                val ok = RecordRepository.deleteEpisode(editRecordId)
+                dismiss()
+                if (ok) {
+                    finish()
+                } else {
+                    Toast.makeText(this@EpisodeDetailActivity, "삭제에 실패했어요. 다시 시도해주세요.", Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 
