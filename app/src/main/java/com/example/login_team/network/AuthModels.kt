@@ -44,6 +44,7 @@ data class LogoutResponse(
 data class MeUserDto(
     val id: String,
     val nickname: String? = null,
+    val email: String? = null,
     val name: String? = null,
     val birthDate: String? = null,
     val gender: String? = null,

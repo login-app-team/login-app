@@ -52,7 +52,7 @@ object RecordRepository {
     private fun episodeNumberToLabel(episodeNumber: Int?): String =
         if (episodeNumber == null) "" else "${episodeNumber}화"
 
-    // "00:12 ~ 01:34" 중 시작 시간만 초 단위로 변환 (서버는 시작 시간 하나만 저장, 종료 시간 필드 없음)
+    // "00:12 ~ 01:34" 중 시작 시간만 초 단위로 변환
     private fun startTimeToSeconds(timeRange: String): Int {
         val startPart = timeRange.split(Regex(" [~\\-] ")).firstOrNull() ?: return 0
         val parts = startPart.split(":")
@@ -61,11 +61,19 @@ object RecordRepository {
         return min * 60 + sec
     }
 
-    // 서버는 시작 시간만 주므로 범위가 아닌 단일 "MM:SS" 표기로 재구성
-    private fun sceneTimeToLabel(sceneTime: Int): String {
-        val min = sceneTime / 60
-        val sec = sceneTime % 60
-        return "%02d:%02d".format(min, sec)
+    // "00:12 ~ 01:34" 중 종료 시간을 초 단위로 변환. 종료 구간이 없으면(단일 "MM:SS") null.
+    private fun endTimeToSeconds(timeRange: String): Int? {
+        val endPart = timeRange.split(Regex(" [~\\-] ")).getOrNull(1) ?: return null
+        val parts = endPart.split(":")
+        val min = parts.getOrNull(0)?.toIntOrNull() ?: return null
+        val sec = parts.getOrNull(1)?.toIntOrNull() ?: return null
+        return min * 60 + sec
+    }
+
+    // 종료 시간이 있으면 "MM:SS ~ MM:SS", 없으면(기존에 저장된 명장면) 단일 "MM:SS" 표기.
+    private fun sceneTimeToLabel(start: Int, end: Int?): String {
+        fun fmt(v: Int) = "%02d:%02d".format(v / 60, v % 60)
+        return if (end != null) "${fmt(start)} ~ ${fmt(end)}" else fmt(start)
     }
 
     data class HighlightRecord(
@@ -106,6 +114,7 @@ object RecordRepository {
                     episodeNumber = episodeLabelToNumber(r.episode),
                     sceneTitle = r.sceneName,
                     sceneTime = startTimeToSeconds(r.timeRange),
+                    sceneEndTime = endTimeToSeconds(r.timeRange),
                     imageUrl = r.photoUri.ifBlank { null },
                     oneLineReview = r.comment.ifBlank { null }
                 )
@@ -127,7 +136,7 @@ object RecordRepository {
                     id = dto.sceneRecordId,
                     contentTitle = contentTitle,
                     sceneName = dto.sceneTitle,
-                    timeRange = sceneTimeToLabel(dto.sceneTime),
+                    timeRange = sceneTimeToLabel(dto.sceneTime, dto.sceneEndTime),
                     comment = dto.oneLineReview ?: "",
                     episode = episodeNumberToLabel(dto.episodeNumber),
                     savedAt = formatSavedAt(dto.createdAt),
@@ -148,6 +157,7 @@ object RecordRepository {
                     episodeNumber = episodeLabelToNumber(updated.episode),
                     sceneTitle = updated.sceneName,
                     sceneTime = startTimeToSeconds(updated.timeRange),
+                    sceneEndTime = endTimeToSeconds(updated.timeRange),
                     imageUrl = updated.photoUri.ifBlank { null },
                     oneLineReview = updated.comment.ifBlank { null }
                 )
@@ -155,6 +165,16 @@ object RecordRepository {
             response.isSuccessful
         } catch (e: Exception) {
             Log.e(TAG, "updateHighlight error: ${e.message}", e)
+            false
+        }
+    }
+
+    suspend fun deleteHighlight(sceneRecordId: Int): Boolean {
+        return try {
+            val response = ApiClient.service.deleteSceneRecord(sceneRecordId)
+            response.isSuccessful
+        } catch (e: Exception) {
+            Log.e(TAG, "deleteHighlight error: ${e.message}", e)
             false
         }
     }
@@ -217,6 +237,16 @@ object RecordRepository {
         }
     }
 
+    suspend fun deleteReview(overallReviewId: Int): Boolean {
+        return try {
+            val response = ApiClient.service.deleteOverallReview(overallReviewId)
+            response.isSuccessful
+        } catch (e: Exception) {
+            Log.e(TAG, "deleteReview error: ${e.message}", e)
+            false
+        }
+    }
+
     // ─── 회차별 기록 ───
 
     suspend fun saveEpisode(contentId: Int, r: EpisodeRecord): Boolean {
@@ -272,6 +302,16 @@ object RecordRepository {
             response.isSuccessful
         } catch (e: Exception) {
             Log.e(TAG, "updateEpisode error: ${e.message}", e)
+            false
+        }
+    }
+
+    suspend fun deleteEpisode(episodeRecordId: Int): Boolean {
+        return try {
+            val response = ApiClient.service.deleteEpisodeRecord(episodeRecordId)
+            response.isSuccessful
+        } catch (e: Exception) {
+            Log.e(TAG, "deleteEpisode error: ${e.message}", e)
             false
         }
     }

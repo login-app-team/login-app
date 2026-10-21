@@ -20,6 +20,7 @@ data class SceneRecordDto(
     val episodeNumber: Int? = null,
     val sceneTitle: String,
     val sceneTime: Int,
+    val sceneEndTime: Int? = null,
     val imageUrl: String? = null,
     val oneLineReview: String? = null,
     val createdAt: String? = null,
@@ -31,6 +32,7 @@ data class SceneRecordCreateRequest(
     val episodeNumber: Int? = null,
     val sceneTitle: String,
     val sceneTime: Int,
+    val sceneEndTime: Int? = null,
     val imageUrl: String? = null,
     val oneLineReview: String? = null
 )
@@ -39,6 +41,7 @@ data class SceneRecordUpdateRequest(
     val episodeNumber: Int? = null,
     val sceneTitle: String? = null,
     val sceneTime: Int? = null,
+    val sceneEndTime: Int? = null,
     val imageUrl: String? = null,
     val oneLineReview: String? = null
 )

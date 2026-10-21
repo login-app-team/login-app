@@ -458,11 +458,14 @@
                         android:textStyle="bold"/>
 
                     <FrameLayout
+                        android:id="@+id/btnReview1Arrow"
                         android:layout_width="32dp"
                         android:layout_height="32dp"
                         android:layout_marginStart="20dp"
                         android:layout_marginTop="114dp"
-                        android:background="@drawable/shape_circle_white">
+                        android:background="@drawable/shape_circle_white"
+                        android:clickable="true"
+                        android:focusable="true">
 
                         <ImageView
                             android:layout_width="20dp"

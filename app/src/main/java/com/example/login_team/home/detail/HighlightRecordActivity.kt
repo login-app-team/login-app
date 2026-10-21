@@ -27,8 +27,12 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import coil.load
 import com.example.login_team.R
+import com.example.login_team.common.DeleteRecordDialog
+import com.example.login_team.common.EpisodeNumbering
 import com.example.login_team.common.GradientBlobView
 import com.example.login_team.common.RecordRepository
+import com.example.login_team.network.ApiClient
+import com.example.login_team.network.SeasonDto
 import java.io.File
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -47,6 +51,8 @@ class HighlightRecordActivity : AppCompatActivity() {
     private var editRecordId = 0
     private var scenePhotoUri: Uri? = null
     private var pendingCameraUri: Uri? = null
+    private var totalEpisodes: Int? = null
+    private var seasons: List<SeasonDto> = emptyList()
 
     // 편집 모드 원본 데이터
     private var isEditMode = false
@@ -111,6 +117,7 @@ class HighlightRecordActivity : AppCompatActivity() {
         val isDrama = intent.getStringExtra("contentType") == "drama"
         findViewById<View>(R.id.episodeChipRow).visibility =
             if (isDrama) View.VISIBLE else View.GONE
+        if (isDrama && contentId > 0) loadEpisodeInfo()
 
         // 편집 모드: 기존 데이터 pre-fill
         isEditMode = intent.getBooleanExtra("editMode", false)
@@ -129,12 +136,12 @@ class HighlightRecordActivity : AppCompatActivity() {
             findViewById<EditText>(R.id.etSceneName).setText(originalSceneName)
             findViewById<EditText>(R.id.etComment).setText(originalComment)
 
-            // 시간 파싱: "00:00 ~ 00:00" 또는 "00:00 - 00:00" 형식 모두 처리
+            // 시간 파싱: "00:00 ~ 00:00"/"00:00 - 00:00"(시작+종료) 또는 "00:00"(시작만, 종료 시간
+            // 없이 저장된 기존 명장면) 모두 처리. 시작만 있을 때도 시작 칸은 채워야 저장 시 0으로
+            // 덮어쓰지 않는다(종료 시간 없는 기록을 열었을 때 생기던 초기화 버그).
             val parts = originalTimeRange.split(Regex(" [~\\-] "))
-            if (parts.size == 2) {
-                parts[0].split(":").let { if (it.size == 2) { tvStartMin.text = it[0]; tvStartSec.text = it[1] } }
-                parts[1].split(":").let { if (it.size == 2) { tvEndMin.text = it[0]; tvEndSec.text = it[1] } }
-            }
+            parts.getOrNull(0)?.split(":")?.let { if (it.size == 2) { tvStartMin.text = it[0]; tvStartSec.text = it[1] } }
+            parts.getOrNull(1)?.split(":")?.let { if (it.size == 2) { tvEndMin.text = it[0]; tvEndSec.text = it[1] } }
 
             // 화수 복원
             if (originalEpisode.isNotEmpty()) {
@@ -144,6 +151,10 @@ class HighlightRecordActivity : AppCompatActivity() {
             }
 
             findViewById<TextView>(R.id.btnSave).text = "수정"
+            findViewById<View>(R.id.btnDelete).apply {
+                visibility = View.VISIBLE
+                setOnClickListener { showDeleteDialog() }
+            }
         }
 
         tvStartMin.setOnClickListener { showTimeInputDialog(tvStartMin) }
@@ -267,7 +278,29 @@ class HighlightRecordActivity : AppCompatActivity() {
         target.paintFlags = target.paintFlags or Paint.UNDERLINE_TEXT_FLAG
     }
 
+    // 드라마일 때만 호출. 서버가 12시간 캐시하므로 화면 진입 때마다 불러도 부담이 작다.
+    private fun loadEpisodeInfo() {
+        lifecycleScope.launch {
+            try {
+                val response = ApiClient.service.getContentDetailPage("DRAMA", contentId)
+                if (response.isSuccessful) {
+                    val content = response.body()?.content
+                    totalEpisodes = content?.totalEpisodes
+                    seasons = content?.seasons.orEmpty()
+                }
+            } catch (e: Exception) {
+                // 실패하면 totalEpisodes가 null로 남아 팝업에서 "회차 정보가 없어요"로 처리된다.
+            }
+        }
+    }
+
     private fun showEpisodePopup(anchor: View) {
+        val total = totalEpisodes
+        if (total == null || total <= 0) {
+            Toast.makeText(this, "회차 정보가 없어요", Toast.LENGTH_SHORT).show()
+            return
+        }
+
         val density = resources.displayMetrics.density
         val hPad = (16 * density).toInt()
         val vPad = (8 * density).toInt()
@@ -285,9 +318,13 @@ class HighlightRecordActivity : AppCompatActivity() {
         }
 
         val container = dialog.findViewById<LinearLayout>(R.id.episodeContainer)
-        for (i in 1..16) {
+        // 수정 모드에서 기존 선택값이 totalEpisodes 범위 밖이면(과거에 16화 기준으로 저장된 기록)
+        // 그 값도 목록 끝에 남겨 선택이 사라지지 않게 한다.
+        val lastEpisode = maxOf(total, selectedEpisode)
+        for (i in 1..lastEpisode) {
+            val label = EpisodeNumbering.seasonLabel(i, seasons)?.let { "$it (통산 ${i}화)" } ?: "${i}화"
             container.addView(TextView(this).apply {
-                text = "${i}화"
+                text = label
                 textSize = 16f
                 setTextColor(Color.parseColor("#E7E7E7"))
                 setPadding(hPad, vPad, hPad, vPad)
@@ -304,6 +341,20 @@ class HighlightRecordActivity : AppCompatActivity() {
         }
 
         dialog.show()
+    }
+
+    private fun showDeleteDialog() {
+        DeleteRecordDialog.show(this) { dismiss ->
+            lifecycleScope.launch {
+                val ok = RecordRepository.deleteHighlight(editRecordId)
+                dismiss()
+                if (ok) {
+                    finish()
+                } else {
+                    Toast.makeText(this@HighlightRecordActivity, "삭제에 실패했어요. 다시 시도해주세요.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     private fun showPhotoSourceDialog() {

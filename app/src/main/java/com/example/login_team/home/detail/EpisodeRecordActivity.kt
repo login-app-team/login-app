@@ -23,8 +23,11 @@ import androidx.core.view.WindowInsetsCompat
 import coil.load
 import com.example.login_team.R
 import com.example.login_team.common.EmotionIcons
+import com.example.login_team.common.EpisodeNumbering
 import com.example.login_team.common.GradientBlobView
 import com.example.login_team.common.RecordRepository
+import com.example.login_team.network.ApiClient
+import com.example.login_team.network.SeasonDto
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
@@ -43,6 +46,8 @@ class EpisodeRecordActivity : AppCompatActivity() {
     private var editRecordId = 0
     private var selectedEpisode = 1
     private var posterUrl: String? = null
+    private var totalEpisodes: Int? = null
+    private var seasons: List<SeasonDto> = emptyList()
 
     private var isEditMode = false
     private var originalEpisode = ""
@@ -88,6 +93,23 @@ class EpisodeRecordActivity : AppCompatActivity() {
             insets
         }
         buildUI()
+        if (contentId > 0) loadEpisodeInfo()
+    }
+
+    // 서버가 12시간 캐시하므로 화면 진입 때마다 불러도 부담이 작다.
+    private fun loadEpisodeInfo() {
+        lifecycleScope.launch {
+            try {
+                val response = ApiClient.service.getContentDetailPage("DRAMA", contentId)
+                if (response.isSuccessful) {
+                    val content = response.body()?.content
+                    totalEpisodes = content?.totalEpisodes
+                    seasons = content?.seasons.orEmpty()
+                }
+            } catch (e: Exception) {
+                // 실패하면 totalEpisodes가 null로 남아 팝업에서 "회차 정보가 없어요"로 처리된다.
+            }
+        }
     }
 
     private fun buildUI() {
@@ -453,6 +475,12 @@ class EpisodeRecordActivity : AppCompatActivity() {
     }
 
     private fun showEpisodePopup(anchor: View) {
+        val total = totalEpisodes
+        if (total == null || total <= 0) {
+            Toast.makeText(this, "회차 정보가 없어요", Toast.LENGTH_SHORT).show()
+            return
+        }
+
         val density = resources.displayMetrics.density
         val hPad = (16 * density).toInt()
         val vPad = (8 * density).toInt()
@@ -470,9 +498,13 @@ class EpisodeRecordActivity : AppCompatActivity() {
         }
 
         val container = dialog.findViewById<LinearLayout>(R.id.episodeContainer)
-        for (i in 1..16) {
+        // 수정 모드에서 기존 선택값이 totalEpisodes 범위 밖이면(과거에 16화 기준으로 저장된 기록)
+        // 그 값도 목록 끝에 남겨 선택이 사라지지 않게 한다.
+        val lastEpisode = maxOf(total, selectedEpisode)
+        for (i in 1..lastEpisode) {
+            val label = EpisodeNumbering.seasonLabel(i, seasons)?.let { "$it (통산 ${i}화)" } ?: "${i}화"
             container.addView(TextView(this).apply {
-                text = "${i}화"
+                text = label
                 textSize = 16f
                 gravity = Gravity.CENTER
                 setTextColor(Color.parseColor("#E7E7E7"))

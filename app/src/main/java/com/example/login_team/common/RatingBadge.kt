@@ -2,15 +2,15 @@ package com.example.login_team.common
 
 import com.example.login_team.R
 
-// GET /detail의 content.watchGrade는 국내 등급("ALL"/"12"/"15"/"19")과 해외 등급
-// ("R"/"NC-17"/"TV-14"/"NR" 등)이 섞여 내려온다. 디자인에 맞는 배지 4종만 있으므로
-// 알려진 값만 매핑하고, 모르는 값/null이면 배지를 아예 숨긴다(잘못된 등급 표시 방지).
+// GET /detail의 content.ageRating.code는 백엔드가 KR→US 순으로 이미 확정해서 내려주는
+// 내부 코드값("ALL"/"12"/"15"/"19"/"UNKNOWN")이다. 원본 등급 문자열(watchGrade/ageRating.raw)을
+// Android에서 직접 매핑하지 않고 이 code만 보고 배지를 고른다. UNKNOWN/null이면 배지를 숨긴다.
 object RatingBadge {
-    fun drawableFor(watchGrade: String?): Int? = when (watchGrade?.trim()?.uppercase()) {
-        "ALL", "G", "TV-G", "TV-Y", "TV-Y7" -> R.drawable.rating_all
-        "12", "PG", "PG-13" -> R.drawable.rating_12
-        "15", "TV-14" -> R.drawable.rating_15
-        "18", "19", "R", "NC-17", "TV-MA" -> R.drawable.rating_19
+    fun drawableFor(code: String?): Int? = when (code?.trim()?.uppercase()) {
+        "ALL" -> R.drawable.rating_all
+        "12" -> R.drawable.rating_12
+        "15" -> R.drawable.rating_15
+        "19" -> R.drawable.rating_19
         else -> null
     }
 }

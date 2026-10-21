@@ -49,6 +49,18 @@
                     android:clickable="true"
                     android:focusable="true"/>
 
+                <ImageView
+                    android:id="@+id/btnDelete"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center_vertical|end"
+                    android:layout_marginEnd="16dp"
+                    android:src="@drawable/ic_delete"
+                    android:contentDescription="기록 삭제"
+                    android:visibility="gone"
+                    android:clickable="true"
+                    android:focusable="true"/>
+
             </FrameLayout>
 
             <!-- ── 회차 선택 ── -->

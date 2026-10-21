@@ -45,6 +45,7 @@ class EditProfileActivity : AppCompatActivity() {
 
     private var selectedGenderLabel = ""
     private var selectedYear = ""
+    private var displayEmail = "미입력"
     private var activePicker: View? = null
     private var isSaving = false
 
@@ -82,6 +83,7 @@ class EditProfileActivity : AppCompatActivity() {
             when (val result = AuthRepository.getMe()) {
                 is AuthRepository.AuthResult.Success -> {
                     val user = result.data
+                    displayEmail = user.email?.takeIf { it.isNotBlank() } ?: "미입력"
                     selectedGenderLabel = when (user.gender) {
                         "MALE" -> "남"
                         "FEMALE" -> "여"
@@ -231,8 +233,8 @@ class EditProfileActivity : AppCompatActivity() {
         }
     }
 
-    // 서버 /auth/me에 이메일 필드가 없어서(카카오 로그인은 이메일 동의도 안 받음) 조회·수정이 안 된다.
-    // 디자인상 자리는 유지하되 항상 빈 값("미입력")으로 두고 수정은 불가능하게 한다.
+    // 카카오 로그인 시 이메일 동의를 받았으면 GET /api/auth/me의 email로 채워진다. 이메일은
+    // PATCH /api/auth/me로 수정할 수 없는 필드라 읽기 전용으로만 보여준다.
     private fun emailField(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -244,7 +246,7 @@ class EditProfileActivity : AppCompatActivity() {
                 }
                 setPadding(sdp(14), sdp(16), sdp(14), sdp(16))
                 addView(TextView(this@EditProfileActivity).apply {
-                    text = "미입력"
+                    text = displayEmail
                     setTextColor(Color.parseColor("#B7B7B8"))
                     textSize = ssp(12)
                     typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)

@@ -18,6 +18,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
 import com.example.login_team.R
+import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.RecordRepository
 import androidx.lifecycle.lifecycleScope
 import eightbitlab.com.blurview.BlurAlgorithm
@@ -100,7 +101,7 @@ class EpisodeArchiveActivity : AppCompatActivity() {
         if (items.isEmpty()) {
             listContainer.addView(
                 TextView(this).apply {
-                    text = "아직 기록된 회차별 기록이 없습니다"
+                    text = "아직 기록된 회차별 기록이 없습니다."
                     setTextColor(Color.parseColor("#9F9FA1"))
                     textSize = 14f
                     gravity = Gravity.CENTER
@@ -120,14 +121,16 @@ class EpisodeArchiveActivity : AppCompatActivity() {
         }
     }
 
-    private fun buildCard(record: RecordRepository.EpisodeRecord): LinearLayout {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+    // 피그마(node 2020:5346) 기준: 왼쪽은 노트 2줄 + 날짜ㆍ화수 + 흰 원형 화살표 버튼을 세로로
+    // 쌓고, 오른쪽에 감정 마스코트(90x90)를 크게 둔다. DramaDetailActivity의 회차 카드와 같은
+    // 마스코트를 쓰되, 여기서는 리스트 전용 레이아웃이라 별도로 구성한다.
+    private fun buildCard(record: RecordRepository.EpisodeRecord): FrameLayout {
+        return FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#3B3B3E"))
                 cornerRadius = dp(12).toFloat()
             }
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            setPadding(dp(20), dp(28), dp(20), dp(28))
             isClickable = true
             isFocusable = true
             setOnClickListener {
@@ -145,49 +148,50 @@ class EpisodeArchiveActivity : AppCompatActivity() {
                 )
             }
 
-            // 날짜·화수 뱃지
-            addView(buildDateBadge("${record.savedAt}ㆍ${record.episode}"),
-                LinearLayout.LayoutParams(wrapContent, wrapContent))
-
-            // 노트 텍스트 + 화살표
             addView(LinearLayout(this@EpisodeArchiveActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
+                orientation = LinearLayout.VERTICAL
 
                 addView(TextView(this@EpisodeArchiveActivity).apply {
                     text = record.note
                     setTextColor(Color.parseColor("#E7E7E7"))
-                    textSize = 12f
+                    textSize = 16f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     includeFontPadding = false
                     maxLines = 2
                     ellipsize = android.text.TextUtils.TruncateAt.END
-                }, LinearLayout.LayoutParams(0, wrapContent, 1f))
+                }, LinearLayout.LayoutParams(dp(170), wrapContent))
 
-                addView(ImageView(this@EpisodeArchiveActivity).apply {
-                    setImageResource(R.drawable.ic_chevron_right)
-                    setColorFilter(Color.parseColor("#9F9FA1"))
-                }, LinearLayout.LayoutParams(dp(20), dp(20)).apply {
-                    leftMargin = dp(8)
+                addView(TextView(this@EpisodeArchiveActivity).apply {
+                    text = "${record.savedAt}ㆍ${record.episode}"
+                    setTextColor(Color.parseColor("#E7E7E7"))
+                    textSize = 14f
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    includeFontPadding = false
+                }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
+                    topMargin = dp(8)
                 })
-            }, LinearLayout.LayoutParams(matchParent, wrapContent).apply {
-                topMargin = dp(10)
-            })
-        }
-    }
 
-    private fun buildDateBadge(text: String): View {
-        return TextView(this).apply {
-            this.text = text
-            setTextColor(Color.parseColor("#3B3B3E"))
-            textSize = 12f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            setLineSpacing(0f, 1.5f)
-            includeFontPadding = false
-            setPadding(dp(8), dp(2), dp(8), dp(2))
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#DAFF9E"))
-                cornerRadius = dp(999).toFloat()
-            }
+                addView(FrameLayout(this@EpisodeArchiveActivity).apply {
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(Color.parseColor("#FEFEFE"))
+                    }
+                    addView(ImageView(this@EpisodeArchiveActivity).apply {
+                        setImageResource(R.drawable.ic_arrow_forward)
+                    }, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+                }, LinearLayout.LayoutParams(dp(32), dp(32)).apply {
+                    topMargin = dp(24)
+                })
+            }, FrameLayout.LayoutParams(wrapContent, wrapContent).apply {
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+            })
+
+            addView(ImageView(this@EpisodeArchiveActivity).apply {
+                setImageResource(EmotionIcons.resFor(record.emotionIndex))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }, FrameLayout.LayoutParams(dp(90), dp(90)).apply {
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            })
         }
     }
 

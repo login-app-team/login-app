@@ -17,6 +17,9 @@ object AuthTokenStore {
     @Volatile private var accessToken: String? = null
     @Volatile private var userId: String? = null
     @Volatile private var nickname: String? = null
+    @Volatile private var gender: String? = null
+    @Volatile private var birthDate: String? = null
+    @Volatile private var email: String? = null
     @Volatile private var refreshTokenCache: String? = null
 
     @Volatile private var prefs: SharedPreferences? = null
@@ -49,10 +52,19 @@ object AuthTokenStore {
     fun getUserId(): String? = userId
 
     fun getNickname(): String? = nickname
+    fun getGender(): String? = gender
+    fun getBirthDate(): String? = birthDate
+    fun getEmail(): String? = email
 
-    // 프로필 수정으로 닉네임이 바뀌었을 때, 토큰은 그대로 두고 캐시된 닉네임만 갱신한다.
-    fun updateNickname(newNickname: String) {
-        nickname = newNickname
+    // GET/PATCH /api/auth/me 응답을 받을 때마다 호출해 화면 간 공유 캐시를 최신 상태로 둔다.
+    // 토큰은 그대로 두고 프로필 필드만 갱신한다(서버 응답이 항상 전체 스냅샷이므로 null도 그대로 덮어쓴다).
+    // 예: 내 정보 수정 화면에서 저장 직후 마이페이지로 돌아오면, 마이페이지가 서버 재조회를
+    // 끝내기 전에도 이 캐시 덕분에 방금 수정한 값을 바로 보여준다(이전엔 닉네임만 이렇게 캐시됐음).
+    fun updateProfile(nickname: String?, gender: String?, birthDate: String?, email: String?) {
+        this.nickname = nickname
+        this.gender = gender
+        this.birthDate = birthDate
+        this.email = email
     }
 
     fun hasSession(): Boolean = !getRefreshToken().isNullOrBlank()
@@ -61,6 +73,9 @@ object AuthTokenStore {
         accessToken = null
         userId = null
         nickname = null
+        gender = null
+        birthDate = null
+        email = null
         refreshTokenCache = null
         prefs?.edit()?.remove(KEY_REFRESH_TOKEN)?.apply()
     }

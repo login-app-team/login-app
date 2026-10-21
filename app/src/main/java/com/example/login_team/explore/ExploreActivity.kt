@@ -42,12 +42,17 @@ import com.example.login_team.common.AuthRepository
 import com.example.login_team.common.AuthTokenStore
 import com.example.login_team.common.NavBarHelper
 import com.example.login_team.home.ChatbotActivity
+import com.example.login_team.home.detail.ContentDetailActivity
+import com.example.login_team.home.detail.DramaDetailActivity
 import com.example.login_team.network.ApiClient
+import com.example.login_team.network.ContentSummary
+import com.example.login_team.network.toFormattedReleaseDate
 import eightbitlab.com.blurview.BlurAlgorithm
 import eightbitlab.com.blurview.BlurView
 import eightbitlab.com.blurview.RenderEffectBlur
 import eightbitlab.com.blurview.RenderScriptBlur
 import kotlin.math.abs
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 // 한 번에 한 칸씩만 넘어가는 스냅 캐러셀 (기본 HorizontalScrollView의 관성 스크롤을 끄고
@@ -111,7 +116,29 @@ private class SnapHorizontalScrollView(context: Context) : HorizontalScrollView(
 
 class ExploreActivity : AppCompatActivity() {
 
-    private data class PosterItem(val posterRes: Int, val width: Int, val height: Int, val posterUrl: String? = null)
+    private data class PosterItem(
+        val posterRes: Int,
+        val width: Int,
+        val height: Int,
+        val posterUrl: String? = null,
+        val contentId: Int = 0,
+        val contentType: String? = null,
+        val title: String = "",
+        val releaseDate: String = "",
+        val description: String = ""
+    )
+
+    private fun ContentSummary.toPosterItem(width: Int, height: Int) = PosterItem(
+        posterRes = 0,
+        width = width,
+        height = height,
+        posterUrl = posterUrl,
+        contentId = contentId,
+        contentType = contentType,
+        title = title,
+        releaseDate = toFormattedReleaseDate(),
+        description = overview ?: ""
+    )
 
     // API 응답이 없거나 실패할 때 쓰는 더미 데이터
     // 포커스된(가운데로 스냅된) 포스터만 posterRow에서 스케일을 키워 보여준다(크기 자체는 모두 동일).
@@ -198,18 +225,22 @@ class ExploreActivity : AppCompatActivity() {
             try {
                 // "색감 예쁜 드라마" / "서브병 유발"은 실제 필터가 없는 분위기성 제목이라
                 // 인기순 드라마 / 평점순 전체 콘텐츠로 임시 매핑했습니다.
-                val heroResponse = ApiClient.service.getContents(contentType = "DRAMA", sort = "popularity", size = 3)
-                val subResponse = ApiClient.service.getContents(sort = "rating", size = 4)
+                // 두 요청은 서로 의존하지 않으므로 병렬로 보내 왕복 시간을 절반으로 줄인다
+                // (순차로 기다리면 포스터가 뜨기까지 두 요청 지연시간이 그대로 더해졌다).
+                val heroDeferred = async { ApiClient.service.getContents(contentType = "DRAMA", sort = "popularity", size = 3) }
+                val subDeferred = async { ApiClient.service.getContents(sort = "rating", size = 4) }
+                val heroResponse = heroDeferred.await()
+                val subResponse = subDeferred.await()
                 val heroContents = if (heroResponse.isSuccessful) heroResponse.body()?.contents.orEmpty() else emptyList()
                 val subContents = if (subResponse.isSuccessful) subResponse.body()?.contents.orEmpty() else emptyList()
 
                 heroRow = if (heroContents.isNotEmpty()) {
-                    heroContents.map { c -> PosterItem(posterRes = 0, width = 232, height = 332, posterUrl = c.posterUrl) }
+                    heroContents.map { it.toPosterItem(width = 232, height = 332) }
                 } else {
                     heroRowFallback
                 }
                 subRow = if (subContents.isNotEmpty()) {
-                    subContents.map { PosterItem(posterRes = 0, width = 102, height = 153, posterUrl = it.posterUrl) }
+                    subContents.map { it.toPosterItem(width = 102, height = 153) }
                 } else {
                     subRowFallback
                 }
@@ -576,6 +607,19 @@ class ExploreActivity : AppCompatActivity() {
         }
     }
 
+    private fun openContentDetail(item: PosterItem) {
+        val target = if (item.contentType == "MOVIE") ContentDetailActivity::class.java else DramaDetailActivity::class.java
+        startActivity(
+            Intent(this, target).apply {
+                putExtra("title", item.title)
+                putExtra("releaseDate", item.releaseDate)
+                putExtra("description", item.description)
+                putExtra("posterUrl", item.posterUrl)
+                putExtra("contentId", item.contentId)
+            }
+        )
+    }
+
     private fun posterRow(
         items: List<PosterItem>,
         snap: Boolean = false,
@@ -610,6 +654,11 @@ class ExploreActivity : AppCompatActivity() {
                         override fun getOutline(view: View, outline: Outline) {
                             outline.setRoundRect(0, 0, view.width, view.height, radius)
                         }
+                    }
+                    if (item.contentId > 0) {
+                        isClickable = true
+                        isFocusable = true
+                        setOnClickListener { openContentDetail(item) }
                     }
                 }
                 childViews.add(iv)

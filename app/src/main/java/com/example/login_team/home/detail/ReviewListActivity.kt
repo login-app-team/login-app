@@ -105,7 +105,7 @@ class ReviewListActivity : AppCompatActivity() {
         if (items.isEmpty()) {
             listContainer.addView(
                 TextView(this).apply {
-                    text = "아직 기록된 총평이 없습니다"
+                    text = "아직 기록된 총평이 없습니다."
                     setTextColor(Color.parseColor("#9F9FA1"))
                     textSize = 14f
                     gravity = Gravity.CENTER
