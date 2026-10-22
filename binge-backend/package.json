@@ -4,6 +4,7 @@
   "main": "app.js",
   "scripts": {
     "start": "node app.js",
+    "demo:hybrid": "node scripts/hybrid-demo.js",
     "test": "node --test --test-isolation=none",
     "docs:openapi": "node scripts/generate-openapi.js"
   },
