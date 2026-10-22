@@ -132,51 +132,34 @@ class ReviewDetailActivity : AppCompatActivity() {
 
     private val emotionDrawables = EmotionIcons.drawables
 
-    private fun buildPosterSection(): LinearLayout {
-        return LinearLayout(this).apply {
+    private fun buildPosterSection(): FrameLayout {
+        val posterView: View = if (!posterUrl.isNullOrBlank()) {
+            ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                clipToOutline = true
+                outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(v: View, outline: Outline) {
+                        outline.setRoundRect(0, 0, v.width, v.height, dp(8).toFloat())
+                    }
+                }
+                elevation = dp(4).toFloat()
+                load(posterUrl) { crossfade(true); allowHardware(false) }
+            }
+        } else {
+            FrameLayout(this).apply {
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#3B3B3E"))
+                    cornerRadius = dp(8).toFloat()
+                }
+            }
+        }
+
+        val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), 0, dp(16), 0)
 
-            val posterView: View = if (!posterUrl.isNullOrBlank()) {
-                ImageView(this@ReviewDetailActivity).apply {
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                    clipToOutline = true
-                    outlineProvider = object : ViewOutlineProvider() {
-                        override fun getOutline(v: View, outline: Outline) {
-                            outline.setRoundRect(0, 0, v.width, v.height, dp(8).toFloat())
-                        }
-                    }
-                    elevation = dp(4).toFloat()
-                    load(posterUrl) { crossfade(true); allowHardware(false) }
-                }
-            } else {
-                FrameLayout(this@ReviewDetailActivity).apply {
-                    background = GradientDrawable().apply {
-                        setColor(Color.parseColor("#3B3B3E"))
-                        cornerRadius = dp(8).toFloat()
-                    }
-                }
-            }
-
-            // 감정 이모지를 포스터 오른쪽 아래 모서리에 배지처럼 겹쳐 올린다(피그마 총평/회차
-            // 기록 상세). posterStack 자체 크기는 포스터와 같게 유지하고, clipChildren = false로
-            // 배지가 그 경계 밖으로 튀어나오게 그린다.
-            val emotionRes = emotionDrawables.getOrNull(emotionIndex)
-            val posterStack = FrameLayout(this@ReviewDetailActivity).apply {
-                clipChildren = false
-                addView(posterView, FrameLayout.LayoutParams(dp(80), dp(120)))
-                if (emotionRes != null) {
-                    addView(ImageView(this@ReviewDetailActivity).apply {
-                        setImageResource(emotionRes)
-                        elevation = dp(4).toFloat()
-                    }, FrameLayout.LayoutParams(dp(52), dp(52)).apply {
-                        leftMargin = dp(56)
-                        topMargin = dp(81)
-                    })
-                }
-            }
-            addView(posterStack, LinearLayout.LayoutParams(dp(80), dp(120)))
+            addView(posterView, LinearLayout.LayoutParams(dp(80), dp(120)))
 
             // 제목 + 날짜
             addView(LinearLayout(this@ReviewDetailActivity).apply {
@@ -203,6 +186,25 @@ class ReviewDetailActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(0, wrapContent, 1f).apply {
                 leftMargin = dp(20)
             })
+        }
+
+        // 감정 이모지를 포스터 오른쪽 아래 모서리에 배지처럼 겹쳐 올린다(피그마 총평/회차
+        // 기록 상세). row를 감싸는 이 FrameLayout은 badge의 margin까지 포함해 wrap_content
+        // 높이를 계산하므로(133dp = 포스터 120dp보다 큼), clipChildren 설정 없이도 배지 전체가
+        // 잘리지 않고 그려진다.
+        return FrameLayout(this).apply {
+            addView(row, FrameLayout.LayoutParams(matchParent, wrapContent))
+
+            val emotionRes = emotionDrawables.getOrNull(emotionIndex)
+            if (emotionRes != null) {
+                addView(ImageView(this@ReviewDetailActivity).apply {
+                    setImageResource(emotionRes)
+                    elevation = dp(4).toFloat()
+                }, FrameLayout.LayoutParams(dp(52), dp(52)).apply {
+                    leftMargin = dp(16 + 56)
+                    topMargin = dp(81)
+                })
+            }
         }
     }
 
