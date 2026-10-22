@@ -128,51 +128,34 @@ class EpisodeDetailActivity : AppCompatActivity() {
         })
     }
 
-    private fun buildPosterSection(): LinearLayout {
-        return LinearLayout(this).apply {
+    private fun buildPosterSection(): FrameLayout {
+        val posterView: View = if (!posterUrl.isNullOrBlank()) {
+            ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                clipToOutline = true
+                outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(v: View, outline: Outline) {
+                        outline.setRoundRect(0, 0, v.width, v.height, dp(8).toFloat())
+                    }
+                }
+                elevation = dp(4).toFloat()
+                load(posterUrl) { crossfade(true); allowHardware(false) }
+            }
+        } else {
+            FrameLayout(this).apply {
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#3B3B3E"))
+                    cornerRadius = dp(8).toFloat()
+                }
+            }
+        }
+
+        val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16), 0, dp(16), 0)
 
-            val posterView: View = if (!posterUrl.isNullOrBlank()) {
-                ImageView(this@EpisodeDetailActivity).apply {
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                    clipToOutline = true
-                    outlineProvider = object : ViewOutlineProvider() {
-                        override fun getOutline(v: View, outline: Outline) {
-                            outline.setRoundRect(0, 0, v.width, v.height, dp(8).toFloat())
-                        }
-                    }
-                    elevation = dp(4).toFloat()
-                    load(posterUrl) { crossfade(true); allowHardware(false) }
-                }
-            } else {
-                FrameLayout(this@EpisodeDetailActivity).apply {
-                    background = GradientDrawable().apply {
-                        setColor(Color.parseColor("#3B3B3E"))
-                        cornerRadius = dp(8).toFloat()
-                    }
-                }
-            }
-
-            // 감정 이모지를 포스터 오른쪽 아래 모서리에 배지처럼 겹쳐 올린다(피그마 총평/회차
-            // 기록 상세). posterStack 자체 크기는 포스터와 같게 유지하고, clipChildren = false로
-            // 배지가 그 경계 밖으로 튀어나오게 그린다.
-            val emotionRes = emotionDrawables.getOrNull(emotionIndex)
-            val posterStack = FrameLayout(this@EpisodeDetailActivity).apply {
-                clipChildren = false
-                addView(posterView, FrameLayout.LayoutParams(dp(80), dp(120)))
-                if (emotionRes != null) {
-                    addView(ImageView(this@EpisodeDetailActivity).apply {
-                        setImageResource(emotionRes)
-                        elevation = dp(4).toFloat()
-                    }, FrameLayout.LayoutParams(dp(52), dp(52)).apply {
-                        leftMargin = dp(56)
-                        topMargin = dp(81)
-                    })
-                }
-            }
-            addView(posterStack, LinearLayout.LayoutParams(dp(80), dp(120)))
+            addView(posterView, LinearLayout.LayoutParams(dp(80), dp(120)))
 
             // 제목 + 회차 + 날짜
             addView(LinearLayout(this@EpisodeDetailActivity).apply {
@@ -210,6 +193,25 @@ class EpisodeDetailActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(0, wrapContent, 1f).apply {
                 leftMargin = dp(20)
             })
+        }
+
+        // 감정 이모지를 포스터 오른쪽 아래 모서리에 배지처럼 겹쳐 올린다(피그마 총평/회차
+        // 기록 상세와 동일한 위치: 포스터 기준 left=56, top=81). 회차별 화면은 회차 줄이 하나
+        // 더 있어 총평과 같은 52dp 크기면 날짜 텍스트(제목 왼쪽 x=116부터 시작)와 겹치므로,
+        // 같은 자리에서 40dp로 살짝 줄여 텍스트 영역과 안 겹치게 한다.
+        return FrameLayout(this).apply {
+            addView(row, FrameLayout.LayoutParams(matchParent, wrapContent))
+
+            val emotionRes = emotionDrawables.getOrNull(emotionIndex)
+            if (emotionRes != null) {
+                addView(ImageView(this@EpisodeDetailActivity).apply {
+                    setImageResource(emotionRes)
+                    elevation = dp(4).toFloat()
+                }, FrameLayout.LayoutParams(dp(40), dp(40)).apply {
+                    leftMargin = dp(16 + 56)
+                    topMargin = dp(81)
+                })
+            }
         }
     }
 
