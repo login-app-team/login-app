@@ -17,6 +17,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import coil.load
 import com.example.login_team.R
+import com.example.login_team.common.expandTouchArea
 import com.example.login_team.common.DeleteRecordDialog
 import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.GradientBlobView
@@ -202,7 +203,7 @@ class ReviewDetailActivity : AppCompatActivity() {
                     elevation = dp(4).toFloat()
                 }, FrameLayout.LayoutParams(dp(52), dp(52)).apply {
                     leftMargin = dp(16 + 56)
-                    topMargin = dp(81)
+                    topMargin = dp(85)
                 })
             }
         }
@@ -254,6 +255,7 @@ class ReviewDetailActivity : AppCompatActivity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { finish() }
+                expandTouchArea()
             }, FrameLayout.LayoutParams(dp(24), dp(24)).apply {
                 gravity = Gravity.START or Gravity.BOTTOM
                 leftMargin = dp(16)

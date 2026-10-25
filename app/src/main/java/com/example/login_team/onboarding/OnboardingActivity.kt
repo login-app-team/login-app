@@ -9,26 +9,44 @@ import android.text.Spannable
 import android.text.SpannableString
 import android.text.style.ForegroundColorSpan
 import android.text.style.StyleSpan
+import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.widget.FrameLayout
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
+import com.example.login_team.LoginApp
 import com.example.login_team.R
 import com.example.login_team.auth.LoginActivity
 import com.example.login_team.auth.SignUpActivity
+import com.example.login_team.auth.SocialSignupActivity
+import com.example.login_team.common.AuthRepository
+import com.example.login_team.home.HomeActivity
+import com.kakao.sdk.auth.model.OAuthToken
+import com.kakao.sdk.common.model.ClientError
+import com.kakao.sdk.common.model.ClientErrorCause
+import com.kakao.sdk.user.UserApiClient
+import kotlinx.coroutines.launch
 
 class OnboardingActivity : AppCompatActivity() {
 
+    companion object {
+        private const val TAG = "OnboardingActivity"
+    }
+
     private lateinit var root: FrameLayout
     private var navigationBarInset = 0
+    private var kakaoLoginInProgress = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -93,10 +111,10 @@ class OnboardingActivity : AppCompatActivity() {
             }
         )
 
-        // 로그인 화면이 아직 없어 "기존계정으로 로그인"은 임시로 홈으로 이동
+        // 피그마 node 1788:3521: 소셜 로그인 4종 버튼
         root.addView(
-            startButton(),
-            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, sdp(49), Gravity.BOTTOM).apply {
+            socialButtonsColumn(),
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM).apply {
                 leftMargin = sdp(17)
                 rightMargin = sdp(17)
                 bottomMargin = sdp(76) + navigationBarInset
@@ -133,19 +151,131 @@ class OnboardingActivity : AppCompatActivity() {
         }
     }
 
-    private fun startButton(): TextView {
-        return TextView(this).apply {
-            text = "시작하기"
-            setTextColor(Color.parseColor("#212121"))
-            textSize = ssp(14)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            includeFontPadding = false
+    private fun socialButtonsColumn(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+
+            addView(
+                socialButton("카카오로 시작하기", "#FEE500", Color.parseColor("#1C1C1C"), R.drawable.ic_kakao_logo, sdp(15)) {
+                    onKakaoLoginClicked()
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, sdp(44))
+            )
+            addView(
+                socialButton("네이버로 시작하기", "#03C75A", Color.WHITE, R.drawable.ic_naver_logo, sdp(13)) {
+                    Toast.makeText(this@OnboardingActivity, "준비 중인 기능이에요", Toast.LENGTH_SHORT).show()
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, sdp(44)).apply { topMargin = sdp(10) }
+            )
+            addView(
+                // login_entry_google.png는 G 마크 둘레에 흰 원 여백이 넓게 들어있어, 다른 로고와
+                // 비슷한 "눈에 보이는 크기"로 맞추려면 아이콘 박스 자체를 더 키워야 한다(버튼
+                // 배경이 같은 흰색이라 원 테두리는 어차피 티가 안 난다).
+                socialButton("Google로 시작하기", "#FEFEFE", Color.parseColor("#1C1C1C"), R.drawable.login_entry_google, sdp(26)) {
+                    Toast.makeText(this@OnboardingActivity, "준비 중인 기능이에요", Toast.LENGTH_SHORT).show()
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, sdp(44)).apply { topMargin = sdp(10) }
+            )
+            addView(
+                socialButton("이메일로 시작하기", "#3B3B3E", Color.parseColor("#CFCFD0"), null, 0) {
+                    goToSignUp()
+                },
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, sdp(44)).apply { topMargin = sdp(10) }
+            )
+        }
+    }
+
+    private fun socialButton(label: String, bgColor: String, textColor: Int, iconRes: Int?, iconSize: Int, onClick: () -> Unit): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#DAFF9E"))
+                setColor(Color.parseColor(bgColor))
                 cornerRadius = sdp(12).toFloat()
             }
-            setOnClickListener { goToSignUp() }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onClick() }
+
+            if (iconRes != null) {
+                addView(ImageView(this@OnboardingActivity).apply {
+                    setImageResource(iconRes)
+                }, LinearLayout.LayoutParams(iconSize, iconSize).apply { rightMargin = sdp(8) })
+            }
+            addView(TextView(this@OnboardingActivity).apply {
+                text = label
+                setTextColor(textColor)
+                textSize = ssp(15)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        }
+    }
+
+    // ─── 카카오 로그인 (LoginActivity와 동일한 흐름) ───
+    private fun onKakaoLoginClicked() {
+        if (!LoginApp.isKakaoConfigured()) {
+            Toast.makeText(this, "카카오 앱 키가 설정되지 않았습니다 (local.properties)", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (kakaoLoginInProgress) return
+        kakaoLoginInProgress = true
+
+        val accountCallback: (OAuthToken?, Throwable?) -> Unit = { token, error ->
+            onKakaoSdkResult(token, error)
+        }
+        val client = UserApiClient.instance
+        if (client.isKakaoTalkLoginAvailable(this)) {
+            client.loginWithKakaoTalk(this) { token, error ->
+                when {
+                    error is ClientError && error.reason == ClientErrorCause.Cancelled ->
+                        onKakaoSdkResult(null, error)
+                    error != null ->
+                        client.loginWithKakaoAccount(this, callback = accountCallback)
+                    else -> onKakaoSdkResult(token, null)
+                }
+            }
+        } else {
+            client.loginWithKakaoAccount(this, callback = accountCallback)
+        }
+    }
+
+    private fun onKakaoSdkResult(token: OAuthToken?, error: Throwable?) {
+        if (token != null) {
+            handleKakaoAccessToken(token.accessToken)
+            return
+        }
+        kakaoLoginInProgress = false
+        val cancelled = error is ClientError && error.reason == ClientErrorCause.Cancelled
+        if (!cancelled) {
+            Log.w(TAG, "Kakao SDK login failed: ${error?.javaClass?.simpleName}")
+            Toast.makeText(this, "카카오 로그인에 실패했습니다", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun handleKakaoAccessToken(kakaoAccessToken: String) {
+        lifecycleScope.launch {
+            val result = AuthRepository.kakaoLogin(kakaoAccessToken)
+            kakaoLoginInProgress = false
+            when (result) {
+                is AuthRepository.AuthResult.Success -> when (val outcome = result.data) {
+                    is AuthRepository.KakaoLoginOutcome.LoggedIn ->
+                        startActivity(Intent(this@OnboardingActivity, HomeActivity::class.java).apply {
+                            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                        })
+                    is AuthRepository.KakaoLoginOutcome.NeedsSignup ->
+                        startActivity(Intent(this@OnboardingActivity, SocialSignupActivity::class.java).apply {
+                            putExtra(SocialSignupActivity.EXTRA_SOCIAL_SIGNUP_TOKEN, outcome.info.socialSignupToken)
+                            putExtra(SocialSignupActivity.EXTRA_EXPIRES_IN, outcome.info.expiresIn)
+                        })
+                }
+                is AuthRepository.AuthResult.ApiError -> Toast.makeText(
+                    this@OnboardingActivity, result.message ?: "로그인에 실패했습니다", Toast.LENGTH_SHORT
+                ).show()
+                is AuthRepository.AuthResult.NetworkError -> Toast.makeText(
+                    this@OnboardingActivity, "네트워크 연결을 확인해 주세요", Toast.LENGTH_SHORT
+                ).show()
+            }
         }
     }
 

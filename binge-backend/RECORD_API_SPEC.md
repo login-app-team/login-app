@@ -314,6 +314,9 @@ Response:
 GET /api/contents/{contentId}/scene-records
 ```
 
+Rows are ordered by `displayOrder` (ascending, nulls last) first, then by `createdAt` descending. Use
+`PATCH /api/scene-records/{sceneRecordId}` with `displayOrder` to persist a manual drag-to-reorder.
+
 ### Query Parameters
 
 | Name | Type | Required | Default | Description |
@@ -389,6 +392,7 @@ Nullable fields can be cleared by sending `null` or an empty string.
 | `sceneTime` | number | No | Scene time in seconds. |
 | `imageUrl` | string | Yes | Scene image URL. |
 | `oneLineReview` | string | Yes | Short scene review. |
+| `displayOrder` | number | Yes | Manual sort position within the content (lower shows first). Used for the drag-to-reorder list. A request containing only `displayOrder` does **not** bump `updated_at`, so reordering alone never changes which record shows up as the home screen's "recent record". |
 
 ### Request Example
 

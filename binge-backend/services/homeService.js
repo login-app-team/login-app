@@ -38,6 +38,8 @@ const toRecentRecord = (row) => {
     contentType: row.content_type,
     description: truncateText(row.description),
     detailPath: `/api/contents/${row.content_type}/${row.content_id}/detail`,
+    recordId: row.record_id != null ? String(row.record_id) : null,
+    recordType: row.record_type || null,
   };
 };
 

@@ -233,7 +233,7 @@ const getContentRecords = async (req, res) => {
       WHERE content_id = ?
         AND user_id = ?
         AND deleted_at IS NULL
-      ORDER BY created_at DESC, scene_record_id DESC
+      ORDER BY (display_order IS NULL), display_order ASC, created_at DESC, scene_record_id DESC
       LIMIT ?
     `;
 
@@ -471,7 +471,7 @@ const getSceneRecords = async (req, res) => {
         updated_at AS updatedAt
       FROM scene_record
       WHERE ${where.join(' AND ')}
-      ORDER BY created_at DESC, scene_record_id DESC
+      ORDER BY (display_order IS NULL), display_order ASC, created_at DESC, scene_record_id DESC
       LIMIT ? OFFSET ?
     `;
 
@@ -548,6 +548,23 @@ const updateSceneRecord = async (req, res) => {
     params.push(isBlank(req.body.oneLineReview) ? null : req.body.oneLineReview);
   }
 
+  // 순서 변경(displayOrder)만 들어온 요청은 "최근 기록"에 반영되는 updated_at을 건드리지
+  // 않는다 — 드래그로 순서만 바꿨을 뿐인데 홈 화면 "최근 기록"이 그 명장면으로 바뀌어 버리면
+  // 사용자가 실제로 내용을 수정한 것처럼 보여 혼란을 준다.
+  const touchesContent = updates.length > 0;
+
+  if (hasOwn(req.body, 'displayOrder')) {
+    const { displayOrder } = req.body;
+    const parsedDisplayOrder = isBlank(displayOrder) ? null : Number(displayOrder);
+
+    if (!isBlank(displayOrder) && !Number.isInteger(parsedDisplayOrder)) {
+      return errorResponse(res, 400, 'INVALID_REQUEST', 'displayOrder must be an integer.');
+    }
+
+    updates.push('display_order = ?');
+    params.push(parsedDisplayOrder);
+  }
+
   if (updates.length === 0) {
     return errorResponse(res, 400, 'INVALID_REQUEST', 'At least one field is required.');
   }
@@ -557,8 +574,8 @@ const updateSceneRecord = async (req, res) => {
       `
         UPDATE scene_record
         SET
-          ${updates.join(',\n          ')},
-          updated_at = CURRENT_TIMESTAMP
+          ${updates.join(',\n          ')}
+          ${touchesContent ? ', updated_at = CURRENT_TIMESTAMP' : ''}
         WHERE scene_record_id = ?
           AND deleted_at IS NULL
       `,

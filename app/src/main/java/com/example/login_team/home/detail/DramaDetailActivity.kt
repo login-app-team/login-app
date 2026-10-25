@@ -28,6 +28,7 @@ import com.example.login_team.R
 import com.example.login_team.common.OttLogos
 import com.example.login_team.common.RatingBadge
 import com.example.login_team.common.RecordRepository
+import com.example.login_team.common.expandTouchArea
 import com.example.login_team.network.ApiClient
 import com.example.login_team.network.CastDto
 import com.example.login_team.network.ContentDetailVideoDto
@@ -38,6 +39,11 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
 class DramaDetailActivity : AppCompatActivity() {
+
+    companion object {
+        private const val EPISODE_TAB_COLOR = "#DAFF9E"
+        private const val REVIEW_TAB_COLOR = "#C9E6FF"
+    }
 
     private var isFavorite = false
     private var contentTitle = ""
@@ -114,7 +120,7 @@ class DramaDetailActivity : AppCompatActivity() {
         loadFavoriteState(btnFavorite)
 
         val displayTitle = title.ifEmpty { "사랑의 불시착" }
-        findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
+        findViewById<View>(R.id.btnBack).apply { setOnClickListener { finish() }; expandTouchArea() }
 
         // 명장면 더보기
         findViewById<View>(R.id.btnHighlightMore).setOnClickListener {
@@ -155,16 +161,16 @@ class DramaDetailActivity : AppCompatActivity() {
         tabEpisode.setOnClickListener {
             if (selectedTab != "episode") {
                 selectedTab = "episode"
-                applyTabStyle(tabEpisode, true)
-                applyTabStyle(tabReview, false)
+                applyTabStyle(tabEpisode, true, EPISODE_TAB_COLOR)
+                applyTabStyle(tabReview, false, REVIEW_TAB_COLOR)
                 lifecycleScope.launch { refreshRecordCards() }
             }
         }
         tabReview.setOnClickListener {
             if (selectedTab != "review") {
                 selectedTab = "review"
-                applyTabStyle(tabEpisode, false)
-                applyTabStyle(tabReview, true)
+                applyTabStyle(tabEpisode, false, EPISODE_TAB_COLOR)
+                applyTabStyle(tabReview, true, REVIEW_TAB_COLOR)
                 lifecycleScope.launch { refreshRecordCards() }
             }
         }
@@ -192,7 +198,7 @@ class DramaDetailActivity : AppCompatActivity() {
             // 채운다 — 어디서 들어오든 같은 값이 뜨게 하기 위해 여기서 덮어쓴다.
             val overview = detail?.content?.overview
             if (detail != null && overview.isNullOrBlank()) {
-                findViewById<TextView>(R.id.tvDescription).text = "등록된 줄거리가 없어요"
+                findViewById<View>(R.id.tvDescription).visibility = View.GONE
                 findViewById<View>(R.id.tvMoreDescription).visibility = View.GONE
                 findViewById<View>(R.id.tvCollapseDescription).visibility = View.GONE
             } else {
@@ -214,7 +220,7 @@ class DramaDetailActivity : AppCompatActivity() {
             }
 
             val videos = detail?.videos.orEmpty()
-            findViewById<View>(R.id.relatedVideoSection).visibility = if (videos.isEmpty()) View.GONE else View.VISIBLE
+            findViewById<View>(R.id.emptyVideoPlaceholder).visibility = if (videos.isEmpty()) View.VISIBLE else View.GONE
             bindVideoCard(R.id.cardVideo1, R.id.ivVideoThumb1, R.id.tvVideo1Title, R.id.tvVideo1Subtitle, videos.getOrNull(0))
             bindVideoCard(R.id.cardVideo2, R.id.ivVideoThumb2, R.id.tvVideo2Title, R.id.tvVideo2Subtitle, videos.getOrNull(1))
 
@@ -287,10 +293,10 @@ class DramaDetailActivity : AppCompatActivity() {
                             outline.setRoundRect(0, 0, view.width, view.height, dp(5).toFloat())
                         }
                     }
-                }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+                }, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER))
             }
-            row.addView(chip, LinearLayout.LayoutParams(dp(24), dp(24)).apply {
-                if (index < known.lastIndex) marginEnd = dp(8)
+            row.addView(chip, LinearLayout.LayoutParams(dp(30), dp(30)).apply {
+                if (index < known.lastIndex) marginEnd = dp(12)
             })
         }
     }
@@ -437,30 +443,75 @@ class DramaDetailActivity : AppCompatActivity() {
         if (selectedTab == "episode") {
             val latest = RecordRepository.getEpisodes(contentId, contentTitle).getOrNull(0)
             if (latest != null) container.addView(buildEpisodeCard(latest))
-            else container.addView(buildRecordAddCard { openEpisodeRecord() })
+            else container.addView(buildEmptyRecordCard { openEpisodeRecord() })
         } else {
             val latest = RecordRepository.getReviews(contentId, contentTitle).getOrNull(0)
             if (latest != null) container.addView(buildReviewCard(latest))
-            else container.addView(buildRecordAddCard { openReviewRecord() })
+            else container.addView(buildEmptyRecordCard { openReviewRecord() })
         }
     }
 
-    // 명장면 섹션의 + 카드와 가로·세로 완전히 같은 크기(102x68dp)로 맞춘다. 기록이 있을 때
-    // 보이는 174dp짜리 큰 카드(buildRecordMascotCard)는 그대로 두고, 빈 상태일 때만 작게 둔다.
-    private fun buildRecordAddCard(onClick: () -> Unit): FrameLayout {
+    // 기록이 없을 때 — 피그마 node 2404:10667. 기록이 있을 때 보이는 174dp짜리 카드
+    // (buildRecordMascotCard)와 같은 크기로 맞추고, 홈 화면과 같은 고스트 일러스트를 쓴다.
+    private fun buildEmptyRecordCard(onClick: () -> Unit): FrameLayout {
         return FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#3B3B3E"))
                 cornerRadius = dp(12).toFloat()
             }
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, dp(12).toFloat())
+                }
+            }
             isClickable = true
             isFocusable = true
             setOnClickListener { onClick() }
+
             addView(ImageView(this@DramaDetailActivity).apply {
-                setImageResource(R.drawable.ic_add)
-            }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+                setImageResource(R.drawable.home_empty_record_ghost)
+            }, FrameLayout.LayoutParams(dp(200), dp(203)).apply {
+                gravity = Gravity.TOP or Gravity.END
+                topMargin = dp(-11)
+                rightMargin = dp(-56)
+            })
+
+            addView(TextView(this@DramaDetailActivity).apply {
+                text = "아직 기록이 없어요"
+                setTextColor(Color.parseColor("#FEFEFE"))
+                textSize = 18f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                leftMargin = dp(20)
+                topMargin = dp(28)
+            })
+
+            addView(TextView(this@DramaDetailActivity).apply {
+                text = "새로운 기록을 남겨보세요"
+                setTextColor(Color.parseColor("#E7E7E7"))
+                textSize = 12f
+                includeFontPadding = false
+            }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                leftMargin = dp(20)
+                topMargin = dp(59)
+            })
+
+            addView(FrameLayout(this@DramaDetailActivity).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor("#FEFEFE"))
+                }
+                addView(ImageView(this@DramaDetailActivity).apply {
+                    setImageResource(R.drawable.ic_arrow_forward)
+                }, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
+            }, FrameLayout.LayoutParams(dp(32), dp(32)).apply {
+                leftMargin = dp(20)
+                topMargin = dp(110)
+            })
         }.apply {
-            layoutParams = LinearLayout.LayoutParams(dp(102), dp(68))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(174))
         }
     }
 
@@ -488,7 +539,8 @@ class DramaDetailActivity : AppCompatActivity() {
         return buildRecordMascotCard(
             mainText = r.note,
             metaText = "${r.savedAt}ㆍ${r.episode}",
-            mascotRes = EmotionIcons.resFor(r.emotionIndex)
+            mascotRes = EmotionIcons.resFor(r.emotionIndex),
+            borderColor = EPISODE_TAB_COLOR
         ) {
             startActivity(
                 Intent(this@DramaDetailActivity, EpisodeDetailActivity::class.java)
@@ -509,7 +561,8 @@ class DramaDetailActivity : AppCompatActivity() {
         return buildRecordMascotCard(
             mainText = r.reviewText,
             metaText = r.savedAt,
-            mascotRes = EmotionIcons.resFor(r.emotionIndex)
+            mascotRes = EmotionIcons.resFor(r.emotionIndex),
+            borderColor = REVIEW_TAB_COLOR
         ) {
             startActivity(
                 Intent(this@DramaDetailActivity, ReviewDetailActivity::class.java)
@@ -526,11 +579,12 @@ class DramaDetailActivity : AppCompatActivity() {
         }
     }
 
-    private fun buildRecordMascotCard(mainText: String, metaText: String, mascotRes: Int, onClick: () -> Unit): FrameLayout {
+    private fun buildRecordMascotCard(mainText: String, metaText: String, mascotRes: Int, borderColor: String, onClick: () -> Unit): FrameLayout {
         return FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#3B3B3E"))
                 cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), Color.parseColor(borderColor))
             }
 
             addView(ImageView(this@DramaDetailActivity).apply {
@@ -584,11 +638,12 @@ class DramaDetailActivity : AppCompatActivity() {
         }
     }
 
-    private fun applyTabStyle(tab: TextView, active: Boolean) {
+    // 탭별로 색을 구분한다(회차별=라임, 총평=블루) — 피그마 node 2022:6378 / 2455:5617
+    private fun applyTabStyle(tab: TextView, active: Boolean, activeColor: String) {
         if (active) {
             tab.setTextColor(Color.parseColor("#3B3B3E"))
             tab.background = GradientDrawable().apply {
-                setColor(Color.parseColor("#DAFF9E"))
+                setColor(Color.parseColor(activeColor))
                 cornerRadius = dp(999).toFloat()
             }
         } else {

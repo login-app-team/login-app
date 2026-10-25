@@ -18,6 +18,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
 import com.example.login_team.R
+import com.example.login_team.common.expandTouchArea
 import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.RecordRepository
 import androidx.lifecycle.lifecycleScope
@@ -79,7 +80,7 @@ class EpisodeArchiveActivity : AppCompatActivity() {
         val scroll = ScrollView(this).apply {
             clipToPadding = false
             isVerticalScrollBarEnabled = false
-            setPadding(dp(16), scrollPadTop, dp(16), dp(80))
+            setPadding(dp(16), scrollPadTop, dp(16), dp(156))
         }
         listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         rebuildList()
@@ -93,6 +94,48 @@ class EpisodeArchiveActivity : AppCompatActivity() {
             topMargin = headerH
             rightMargin = dp(16)
         })
+
+        root.addView(buildRecordButton { openEpisodeRecord() }, FrameLayout.LayoutParams(wrapContent, dp(44)).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            bottomMargin = dp(96)
+        })
+    }
+
+    private fun openEpisodeRecord() {
+        startActivity(
+            Intent(this, EpisodeRecordActivity::class.java)
+                .putExtra("title", contentTitle)
+                .putExtra("contentId", contentId)
+                .putExtra("posterUrl", posterUrl)
+        )
+    }
+
+    // 피그마 node 2020:5346 하단 "기록하기" 버튼
+    private fun buildRecordButton(onClick: () -> Unit): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#DAFF9E"))
+                cornerRadius = dp(999).toFloat()
+            }
+            setPadding(dp(16), 0, dp(16), 0)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onClick() }
+
+            addView(ImageView(this@EpisodeArchiveActivity).apply {
+                setImageResource(R.drawable.ic_edit)
+            }, LinearLayout.LayoutParams(dp(20), dp(20)))
+
+            addView(TextView(this@EpisodeArchiveActivity).apply {
+                text = "기록하기"
+                setTextColor(Color.parseColor("#191919"))
+                textSize = 14f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+            }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { leftMargin = dp(4) })
+        }
     }
 
     private fun rebuildList() {
@@ -111,9 +154,10 @@ class EpisodeArchiveActivity : AppCompatActivity() {
             return
         }
 
+        val latestId = episodes.firstOrNull()?.id
         items.forEachIndexed { idx, record ->
             listContainer.addView(
-                buildCard(record),
+                buildCard(record, isLatest = record.id == latestId),
                 LinearLayout.LayoutParams(matchParent, wrapContent).apply {
                     if (idx > 0) topMargin = dp(8)
                 }
@@ -124,11 +168,12 @@ class EpisodeArchiveActivity : AppCompatActivity() {
     // 피그마(node 2020:5346) 기준: 왼쪽은 노트 2줄 + 날짜ㆍ화수 + 흰 원형 화살표 버튼을 세로로
     // 쌓고, 오른쪽에 감정 마스코트(90x90)를 크게 둔다. DramaDetailActivity의 회차 카드와 같은
     // 마스코트를 쓰되, 여기서는 리스트 전용 레이아웃이라 별도로 구성한다.
-    private fun buildCard(record: RecordRepository.EpisodeRecord): FrameLayout {
+    private fun buildCard(record: RecordRepository.EpisodeRecord, isLatest: Boolean): FrameLayout {
         return FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#3B3B3E"))
                 cornerRadius = dp(12).toFloat()
+                if (isLatest) setStroke(dp(1), Color.parseColor("#DAFF9E"))
             }
             setPadding(dp(20), dp(28), dp(20), dp(28))
             isClickable = true
@@ -204,6 +249,7 @@ class EpisodeArchiveActivity : AppCompatActivity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { finish() }
+                expandTouchArea()
             }, FrameLayout.LayoutParams(dp(24), dp(24)).apply {
                 gravity = Gravity.START or Gravity.BOTTOM
                 leftMargin = dp(16)

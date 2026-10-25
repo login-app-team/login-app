@@ -21,6 +21,7 @@ import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.GradientBlobView
 import com.example.login_team.common.RecordRepository
 import com.example.login_team.R
+import com.example.login_team.common.expandTouchArea
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
@@ -209,7 +210,7 @@ class EpisodeDetailActivity : AppCompatActivity() {
                     elevation = dp(4).toFloat()
                 }, FrameLayout.LayoutParams(dp(40), dp(40)).apply {
                     leftMargin = dp(16 + 56)
-                    topMargin = dp(81)
+                    topMargin = dp(85)
                 })
             }
         }
@@ -261,6 +262,7 @@ class EpisodeDetailActivity : AppCompatActivity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { finish() }
+                expandTouchArea()
             }, FrameLayout.LayoutParams(dp(24), dp(24)).apply {
                 gravity = Gravity.START or Gravity.BOTTOM
                 leftMargin = dp(16)

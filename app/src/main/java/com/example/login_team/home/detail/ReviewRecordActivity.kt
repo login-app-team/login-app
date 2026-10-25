@@ -18,6 +18,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import coil.load
 import com.example.login_team.R
+import com.example.login_team.common.expandTouchArea
 import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.GradientBlobView
 import com.example.login_team.common.RecordRepository
@@ -28,6 +29,7 @@ class ReviewRecordActivity : AppCompatActivity() {
 
     private lateinit var root: FrameLayout
     private lateinit var etReview: EditText
+    private lateinit var btnSave: TextView
 
     private var statusBarInset = 0
     private var navBarInset = 0
@@ -61,7 +63,8 @@ class ReviewRecordActivity : AppCompatActivity() {
             originalReviewText = intent.getStringExtra("editReviewText") ?: ""
             originalSavedAt    = intent.getStringExtra("editSavedAt") ?: ""
             originalEmotionIndex = intent.getIntExtra("editEmotionIndex", -1)
-            selectedEmotionIndex = originalEmotionIndex
+            // 피그마 node 2222:7017: 수정 화면은 이모지를 비워둔 채로 시작해서 5개 중 다시
+            // 고르게 한다(selectedEmotionIndex는 기본값 -1 그대로 둔다).
         }
 
         root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#212121")) }
@@ -239,6 +242,7 @@ class ReviewRecordActivity : AppCompatActivity() {
             }
             icon.requestLayout()
         }
+        refreshSaveButtonState()
     }
 
     private fun buildReviewSection(): LinearLayout {
@@ -284,6 +288,11 @@ class ReviewRecordActivity : AppCompatActivity() {
                     setText(originalReviewText)
                     setSelection(originalReviewText.length)
                 }
+                addTextChangedListener(object : android.text.TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                    override fun afterTextChanged(s: android.text.Editable?) { refreshSaveButtonState() }
+                })
                 setOnTouchListener { v, event ->
                     v.parent.requestDisallowInterceptTouchEvent(true)
                     if (event.action == android.view.MotionEvent.ACTION_UP) {
@@ -305,6 +314,7 @@ class ReviewRecordActivity : AppCompatActivity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { finish() }
+                expandTouchArea()
             }, FrameLayout.LayoutParams(dp(24), dp(24)).apply {
                 gravity = Gravity.START or Gravity.BOTTOM
                 leftMargin = dp(16)
@@ -349,24 +359,36 @@ class ReviewRecordActivity : AppCompatActivity() {
             })
 
             // 저장 버튼
-            addView(TextView(this@ReviewRecordActivity).apply {
+            btnSave = TextView(this@ReviewRecordActivity).apply {
                 text = "저장"
-                setTextColor(Color.parseColor("#3B3B3E"))
                 textSize = 14f
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
                 gravity = Gravity.CENTER
                 includeFontPadding = false
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#DAFF9E"))
                     cornerRadius = dp(12).toFloat()
                 }
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { saveAndFinish() }
-            }, LinearLayout.LayoutParams(0, matchParent, 1f).apply {
+            }
+            addView(btnSave, LinearLayout.LayoutParams(0, matchParent, 1f).apply {
                 leftMargin = dp(8)
             })
+            refreshSaveButtonState()
         }
+    }
+
+    // 수정 모드는 이모지를 비워둔 채로 시작하므로, 5개 중 하나를 다시 고르기 전까지 저장
+    // 버튼을 비활성화한다(피그마 node 2222:7017). 새로 작성하는 경우에는 항상 활성 상태를 유지한다.
+    private fun refreshSaveButtonState() {
+        if (!::btnSave.isInitialized) return
+        val enabled = !isEditMode || selectedEmotionIndex in emotionDrawables.indices
+        btnSave.isEnabled = enabled
+        (btnSave.background as GradientDrawable).setColor(
+            Color.parseColor(if (enabled) "#DAFF9E" else "#58585D")
+        )
+        btnSave.setTextColor(Color.parseColor(if (enabled) "#3B3B3E" else "#CFCFD0"))
     }
 
     private fun saveAndFinish() {

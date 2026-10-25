@@ -26,6 +26,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.login_team.R
+import com.example.login_team.common.expandTouchArea
 
 class ChatbotActivity : AppCompatActivity() {
 
@@ -115,6 +116,7 @@ class ChatbotActivity : AppCompatActivity() {
             isClickable = true
             isFocusable = true
             setOnClickListener { finish() }
+            expandTouchArea()
         }, FrameLayout.LayoutParams(sdp(24), sdp(24)).apply {
             leftMargin = sdp(16)
             topMargin = statusBarInset + sdp(16)

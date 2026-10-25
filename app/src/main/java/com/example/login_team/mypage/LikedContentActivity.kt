@@ -27,6 +27,7 @@ import androidx.core.view.doOnAttach
 import androidx.lifecycle.lifecycleScope
 import coil.load
 import com.example.login_team.R
+import com.example.login_team.common.expandTouchArea
 import com.example.login_team.common.ContentType
 import com.example.login_team.common.NavBarHelper
 import com.example.login_team.home.detail.ContentDetailActivity
@@ -249,6 +250,7 @@ class LikedContentActivity : AppCompatActivity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { finish() }
+                expandTouchArea()
             }, FrameLayout.LayoutParams(sdp(24), sdp(24), Gravity.CENTER_VERTICAL or Gravity.START).apply { leftMargin = sdp(16) })
         }
     }

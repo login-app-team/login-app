@@ -419,7 +419,7 @@
                     android:id="@+id/cardReview1"
                     android:layout_width="match_parent"
                     android:layout_height="174dp"
-                    android:background="@drawable/shape_card"
+                    android:background="@drawable/shape_card_outline_review"
                     android:layout_marginTop="16dp"
                     android:visibility="gone">
 
@@ -478,11 +478,11 @@
 
                 </FrameLayout>
 
-                <!-- 총평 기록이 없을 때: 명장면 섹션과 가로·세로 완전히 같은 크기(102x68dp)의 + 추가 카드 -->
+                <!-- 총평 기록이 없을 때 — 피그마 node 2404:10667 -->
                 <FrameLayout
                     android:id="@+id/cardReviewAdd"
-                    android:layout_width="102dp"
-                    android:layout_height="68dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="174dp"
                     android:background="@drawable/shape_card"
                     android:layout_marginTop="16dp"
                     android:clickable="true"
@@ -490,17 +490,54 @@
                     android:visibility="gone">
 
                     <ImageView
-                        android:layout_width="24dp"
-                        android:layout_height="24dp"
-                        android:layout_gravity="center"
-                        android:src="@drawable/ic_add"
+                        android:layout_width="200dp"
+                        android:layout_height="203dp"
+                        android:layout_gravity="top|end"
+                        android:layout_marginTop="-11dp"
+                        android:layout_marginEnd="-56dp"
+                        android:src="@drawable/home_empty_record_ghost"
                         android:contentDescription="@null"/>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="20dp"
+                        android:layout_marginTop="28dp"
+                        android:text="아직 기록이 없어요"
+                        android:textColor="#FEFEFE"
+                        android:textSize="18sp"
+                        android:fontFamily="sans-serif-medium"/>
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="20dp"
+                        android:layout_marginTop="59dp"
+                        android:text="새로운 기록을 남겨보세요"
+                        android:textColor="#E7E7E7"
+                        android:textSize="12sp"/>
+
+                    <FrameLayout
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:layout_marginStart="20dp"
+                        android:layout_marginTop="110dp"
+                        android:background="@drawable/shape_circle_white">
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_gravity="center"
+                            android:src="@drawable/ic_arrow_forward"
+                            android:contentDescription="@null"/>
+
+                    </FrameLayout>
 
                 </FrameLayout>
 
             </LinearLayout>
 
-            <!-- 관련 영상: 실제 TMDB 연동 영상이 없으면 Kotlin에서 섹션 전체를 gone 처리한다 -->
+            <!-- 관련 영상: 실제 TMDB 연동 영상이 없으면 emptyVideoPlaceholder를 보여준다 -->
             <LinearLayout
                 android:id="@+id/relatedVideoSection"
                 android:layout_width="match_parent"
@@ -524,12 +561,6 @@
                         android:textColor="#E7E7E7"
                         android:textSize="16sp"
                         android:textStyle="bold"/>
-
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_chevron_right"
-                        android:contentDescription="더보기"/>
 
                 </LinearLayout>
 
@@ -634,6 +665,25 @@
                     </LinearLayout>
 
                 </LinearLayout>
+
+                <!-- 관련 영상이 없을 때 — 피그마 node 2404:5534 -->
+                <FrameLayout
+                    android:id="@+id/emptyVideoPlaceholder"
+                    android:layout_width="match_parent"
+                    android:layout_height="81dp"
+                    android:background="@drawable/shape_card"
+                    android:layout_marginTop="16dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:text="관련 영상이 없어요"
+                        android:textColor="#E7E7E7"
+                        android:textSize="14sp"/>
+
+                </FrameLayout>
 
             </LinearLayout>
 

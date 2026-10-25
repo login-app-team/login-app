@@ -22,6 +22,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import coil.load
 import com.example.login_team.R
+import com.example.login_team.common.expandTouchArea
 import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.EpisodeNumbering
 import com.example.login_team.common.GradientBlobView
@@ -36,6 +37,7 @@ class EpisodeRecordActivity : AppCompatActivity() {
     private lateinit var root: FrameLayout
     private lateinit var etNote: EditText
     private lateinit var tvEpisode: TextView
+    private lateinit var btnSave: TextView
 
     private var statusBarInset = 0
     private var navBarInset = 0
@@ -75,7 +77,8 @@ class EpisodeRecordActivity : AppCompatActivity() {
             originalNote    = intent.getStringExtra("editNote") ?: ""
             originalSavedAt = intent.getStringExtra("editSavedAt") ?: ""
             originalEmotionIndex = intent.getIntExtra("editEmotionIndex", -1)
-            selectedEmotionIndex = originalEmotionIndex
+            // 피그마 node 2222:7017: 수정 화면은 이모지를 비워둔 채로 시작해서 5개 중 다시
+            // 고르게 한다(selectedEmotionIndex는 기본값 -1 그대로 둔다).
             // "3화" → 3
             selectedEpisode = originalEpisode.replace("화", "").trim().toIntOrNull() ?: 1
         }
@@ -304,6 +307,7 @@ class EpisodeRecordActivity : AppCompatActivity() {
             }
             icon.requestLayout()
         }
+        refreshSaveButtonState()
     }
 
     private fun buildNoteSection(): LinearLayout {
@@ -349,6 +353,11 @@ class EpisodeRecordActivity : AppCompatActivity() {
                     setText(originalNote)
                     setSelection(originalNote.length)
                 }
+                addTextChangedListener(object : android.text.TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+                    override fun afterTextChanged(s: android.text.Editable?) { refreshSaveButtonState() }
+                })
                 setOnTouchListener { v, event ->
                     v.parent.requestDisallowInterceptTouchEvent(true)
                     if (event.action == android.view.MotionEvent.ACTION_UP) {
@@ -370,6 +379,7 @@ class EpisodeRecordActivity : AppCompatActivity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { finish() }
+                expandTouchArea()
             }, FrameLayout.LayoutParams(dp(24), dp(24)).apply {
                 gravity = Gravity.START or Gravity.BOTTOM
                 leftMargin = dp(16)
@@ -412,24 +422,36 @@ class EpisodeRecordActivity : AppCompatActivity() {
                 rightMargin = dp(8)
             })
 
-            addView(TextView(this@EpisodeRecordActivity).apply {
+            btnSave = TextView(this@EpisodeRecordActivity).apply {
                 text = "저장"
-                setTextColor(Color.parseColor("#3B3B3E"))
                 textSize = 14f
                 typeface = Typeface.create("sans-serif", Typeface.BOLD)
                 gravity = Gravity.CENTER
                 includeFontPadding = false
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#DAFF9E"))
                     cornerRadius = dp(12).toFloat()
                 }
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { saveAndFinish() }
-            }, LinearLayout.LayoutParams(0, matchParent, 1f).apply {
+            }
+            addView(btnSave, LinearLayout.LayoutParams(0, matchParent, 1f).apply {
                 leftMargin = dp(8)
             })
+            refreshSaveButtonState()
         }
+    }
+
+    // 수정 모드는 이모지를 비워둔 채로 시작하므로, 5개 중 하나를 다시 고르기 전까지 저장
+    // 버튼을 비활성화한다(피그마 node 2222:7017). 새로 작성하는 경우에는 항상 활성 상태를 유지한다.
+    private fun refreshSaveButtonState() {
+        if (!::btnSave.isInitialized) return
+        val enabled = !isEditMode || selectedEmotionIndex in emotionDrawables.indices
+        btnSave.isEnabled = enabled
+        (btnSave.background as GradientDrawable).setColor(
+            Color.parseColor(if (enabled) "#DAFF9E" else "#58585D")
+        )
+        btnSave.setTextColor(Color.parseColor(if (enabled) "#3B3B3E" else "#CFCFD0"))
     }
 
     private fun saveAndFinish() {
@@ -474,6 +496,8 @@ class EpisodeRecordActivity : AppCompatActivity() {
         }
     }
 
+    // 피그마 node 2064:9693: 회차가 많아도 화면을 다 덮지 않게, 칩 바로 아래 고정 높이(5줄)
+    // 드롭다운으로 띄우고 넘치는 회차는 스크롤로 본다.
     private fun showEpisodePopup(anchor: View) {
         val total = totalEpisodes
         if (total == null || total <= 0) {
@@ -481,34 +505,34 @@ class EpisodeRecordActivity : AppCompatActivity() {
             return
         }
 
-        val density = resources.displayMetrics.density
-        val hPad = (16 * density).toInt()
-        val vPad = (8 * density).toInt()
-
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(R.layout.popup_episode_selector)
         dialog.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            val lp = attributes
-            lp.dimAmount = 0.49f
-            attributes = lp
         }
+        dialog.findViewById<View>(R.id.popupRoot).setOnClickListener { dialog.dismiss() }
+
+        val anchorLoc = IntArray(2)
+        anchor.getLocationInWindow(anchorLoc)
+        val rootLoc = IntArray(2)
+        root.getLocationInWindow(rootLoc)
+        val anchorTop = anchorLoc[1] - rootLoc[1] + anchor.height + dp(4)
 
         val container = dialog.findViewById<LinearLayout>(R.id.episodeContainer)
         // 수정 모드에서 기존 선택값이 totalEpisodes 범위 밖이면(과거에 16화 기준으로 저장된 기록)
         // 그 값도 목록 끝에 남겨 선택이 사라지지 않게 한다.
         val lastEpisode = maxOf(total, selectedEpisode)
+        val rowHeight = dp(40)
         for (i in 1..lastEpisode) {
             val label = EpisodeNumbering.seasonLabel(i, seasons)?.let { "$it (통산 ${i}화)" } ?: "${i}화"
             container.addView(TextView(this).apply {
                 text = label
                 textSize = 16f
-                gravity = Gravity.CENTER
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16), 0, dp(16), 0)
                 setTextColor(Color.parseColor("#E7E7E7"))
-                setPadding(hPad, vPad, hPad, vPad)
                 setBackgroundColor(
                     if (i == selectedEpisode) Color.parseColor("#58585D")
                     else Color.parseColor("#3B3B3E")
@@ -516,9 +540,16 @@ class EpisodeRecordActivity : AppCompatActivity() {
                 setOnClickListener {
                     selectedEpisode = i
                     tvEpisode.text = "${i}화"
+                    refreshSaveButtonState()
                     dialog.dismiss()
                 }
-            }, LinearLayout.LayoutParams(matchParent, wrapContent))
+            }, LinearLayout.LayoutParams(matchParent, rowHeight))
+        }
+
+        val card = dialog.findViewById<View>(R.id.episodeCard)
+        card.layoutParams = (card.layoutParams as FrameLayout.LayoutParams).apply {
+            topMargin = anchorTop
+            height = rowHeight * minOf(lastEpisode, 5)
         }
 
         dialog.show()

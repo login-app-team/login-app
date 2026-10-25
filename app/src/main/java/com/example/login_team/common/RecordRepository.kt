@@ -142,7 +142,7 @@ object RecordRepository {
                     savedAt = formatSavedAt(dto.createdAt),
                     photoUri = dto.imageUrl ?: ""
                 )
-            }.reversed()
+            }
         } catch (e: Exception) {
             Log.e(TAG, "getHighlights error: ${e.message}", e)
             emptyList()
@@ -175,6 +175,21 @@ object RecordRepository {
             response.isSuccessful
         } catch (e: Exception) {
             Log.e(TAG, "deleteHighlight error: ${e.message}", e)
+            false
+        }
+    }
+
+    // 드래그로 바뀐 순서를 서버에 저장한다. 화면에 보이는 순서(0부터)로 각 기록의 displayOrder를
+    // 다시 매긴다. 순서만 바뀐 요청은 updated_at을 건드리지 않으므로 홈 화면의 "최근 기록"에는
+    // 영향이 없다(백엔드 RECORD_API_SPEC.md 참고).
+    suspend fun reorderHighlights(orderedIds: List<Int>): Boolean {
+        return try {
+            orderedIds.forEachIndexed { index, id ->
+                ApiClient.service.updateSceneRecord(id, SceneRecordUpdateRequest(displayOrder = index))
+            }
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "reorderHighlights error: ${e.message}", e)
             false
         }
     }

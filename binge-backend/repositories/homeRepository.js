@@ -52,14 +52,17 @@ const getRecentRecord = async (userId) => {
         c.release_year,
         records.episode_number,
         records.description,
-        c.content_type
+        c.content_type,
+        records.record_id,
+        records.record_type
       FROM (
         SELECT
           content_id,
           NULL AS episode_number,
           review_text AS description,
           COALESCE(updated_at, created_at) AS recorded_at,
-          overall_review_id AS record_id
+          overall_review_id AS record_id,
+          'OVERALL_REVIEW' AS record_type
         FROM overall_review
         WHERE user_id = ?
           AND deleted_at IS NULL
@@ -69,7 +72,8 @@ const getRecentRecord = async (userId) => {
           episode_number,
           COALESCE(one_line_review, scene_title) AS description,
           COALESCE(updated_at, created_at) AS recorded_at,
-          scene_record_id AS record_id
+          scene_record_id AS record_id,
+          'SCENE' AS record_type
         FROM scene_record
         WHERE user_id = ?
           AND deleted_at IS NULL
@@ -79,7 +83,8 @@ const getRecentRecord = async (userId) => {
           episode_number,
           review_text AS description,
           COALESCE(updated_at, created_at) AS recorded_at,
-          episode_record_id AS record_id
+          episode_record_id AS record_id,
+          'EPISODE' AS record_type
         FROM episode_record
         WHERE user_id = ?
           AND deleted_at IS NULL

@@ -18,6 +18,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
 import com.example.login_team.R
+import com.example.login_team.common.expandTouchArea
 import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.RecordRepository
 import androidx.lifecycle.lifecycleScope
@@ -83,7 +84,7 @@ class ReviewListActivity : AppCompatActivity() {
         val scroll = ScrollView(this).apply {
             clipToPadding = false
             isVerticalScrollBarEnabled = false
-            setPadding(dp(16), scrollPadTop, dp(16), dp(80))
+            setPadding(dp(16), scrollPadTop, dp(16), dp(156))
         }
         listContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         rebuildList()
@@ -97,6 +98,50 @@ class ReviewListActivity : AppCompatActivity() {
             topMargin = headerH
             rightMargin = dp(16)
         })
+
+        root.addView(buildRecordButton { openReviewRecord() }, FrameLayout.LayoutParams(wrapContent, dp(44)).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            bottomMargin = dp(96)
+        })
+    }
+
+    private fun openReviewRecord() {
+        startActivity(
+            Intent(this, ReviewRecordActivity::class.java)
+                .putExtra("title", contentTitle)
+                .putExtra("releaseDate", releaseDate)
+                .putExtra("contentType", contentType)
+                .putExtra("contentId", contentId)
+                .putExtra("posterUrl", posterUrl)
+        )
+    }
+
+    // 피그마 node 2020:5346 하단 "기록하기" 버튼
+    private fun buildRecordButton(onClick: () -> Unit): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#DAFF9E"))
+                cornerRadius = dp(999).toFloat()
+            }
+            setPadding(dp(16), 0, dp(16), 0)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { onClick() }
+
+            addView(ImageView(this@ReviewListActivity).apply {
+                setImageResource(R.drawable.ic_edit)
+            }, LinearLayout.LayoutParams(dp(20), dp(20)))
+
+            addView(TextView(this@ReviewListActivity).apply {
+                text = "기록하기"
+                setTextColor(Color.parseColor("#191919"))
+                textSize = 14f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+            }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { leftMargin = dp(4) })
+        }
     }
 
     private fun rebuildList() {
@@ -115,9 +160,10 @@ class ReviewListActivity : AppCompatActivity() {
             return
         }
 
+        val latestId = reviews.firstOrNull()?.id
         items.forEachIndexed { idx, record ->
             listContainer.addView(
-                buildCard(record),
+                buildCard(record, isLatest = record.id == latestId),
                 LinearLayout.LayoutParams(matchParent, dp(174)).apply {
                     if (idx > 0) topMargin = dp(12)
                 }
@@ -125,11 +171,12 @@ class ReviewListActivity : AppCompatActivity() {
         }
     }
 
-    private fun buildCard(record: RecordRepository.ReviewRecord): FrameLayout {
+    private fun buildCard(record: RecordRepository.ReviewRecord, isLatest: Boolean): FrameLayout {
         return FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#3B3B3E"))
                 cornerRadius = dp(12).toFloat()
+                if (isLatest) setStroke(dp(1), Color.parseColor("#C9E6FF"))
             }
             isClickable = true
             isFocusable = true
@@ -205,6 +252,7 @@ class ReviewListActivity : AppCompatActivity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { finish() }
+                expandTouchArea()
             }, FrameLayout.LayoutParams(dp(24), dp(24)).apply {
                 gravity = Gravity.START or Gravity.BOTTOM
                 leftMargin = dp(16)

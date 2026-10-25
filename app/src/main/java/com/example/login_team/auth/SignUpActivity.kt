@@ -25,6 +25,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.example.login_team.R
+import com.example.login_team.common.expandTouchArea
 import com.example.login_team.onboarding.OnboardingActivity
 import java.util.Calendar
 
@@ -148,6 +149,7 @@ class SignUpActivity : AppCompatActivity() {
             isClickable = true
             isFocusable = true
             setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+            expandTouchArea()
         }
     }
 

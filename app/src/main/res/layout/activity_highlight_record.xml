@@ -171,13 +171,15 @@
                             android:clickable="true"
                             android:focusable="true"/>
 
-                        <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:layout_marginStart="4dp"
-                            android:layout_marginEnd="4dp"
-                            android:src="@drawable/ic_goto_line"
-                            android:contentDescription="@null"/>
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="2dp"
+                            android:layout_marginEnd="2dp"
+                            android:text=":"
+                            android:textColor="#E7E7E7"
+                            android:textSize="32sp"
+                            android:textStyle="bold"/>
 
                         <TextView
                             android:id="@+id/tvStartSec"
@@ -220,13 +222,15 @@
                             android:clickable="true"
                             android:focusable="true"/>
 
-                        <ImageView
-                            android:layout_width="24dp"
-                            android:layout_height="24dp"
-                            android:layout_marginStart="4dp"
-                            android:layout_marginEnd="4dp"
-                            android:src="@drawable/ic_goto_line"
-                            android:contentDescription="@null"/>
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="2dp"
+                            android:layout_marginEnd="2dp"
+                            android:text=":"
+                            android:textColor="#E7E7E7"
+                            android:textSize="32sp"
+                            android:textStyle="bold"/>
 
                         <TextView
                             android:id="@+id/tvEndSec"

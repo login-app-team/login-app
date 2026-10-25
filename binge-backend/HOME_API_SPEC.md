@@ -60,7 +60,9 @@ GET /api/home?userId=1
       "episodeNumber": 8,
       "contentType": "DRAMA",
       "description": "최근 기록 내용 일부...",
-      "detailPath": "/api/contents/DRAMA/1/detail"
+      "detailPath": "/api/contents/DRAMA/1/detail",
+      "recordId": "12",
+      "recordType": "EPISODE"
     },
     "recommendedMovies": [
       {
@@ -119,13 +121,15 @@ If the user row is not found, `nickname` is returned as `null`.
 
 Uses the latest row among:
 
-| Table | Description Source |
-| --- | --- |
-| `episode_record` | `review_text` |
-| `scene_record` | `one_line_review`, fallback `scene_title` |
-| `overall_review` | `review_text` |
+| Table | Description Source | `recordType` |
+| --- | --- | --- |
+| `episode_record` | `review_text` | `EPISODE` |
+| `scene_record` | `one_line_review`, fallback `scene_title` | `SCENE` |
+| `overall_review` | `review_text` | `OVERALL_REVIEW` |
 
-Latest record is selected by `updated_at` or `created_at`.
+Latest record is selected by `updated_at` or `created_at`. `recordId` is that row's primary key
+(as a string) and `recordType` identifies which table it came from, so clients can deep-link
+straight to that specific record instead of only the content's detail page.
 
 If the user has no records:
 

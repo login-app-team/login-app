@@ -458,7 +458,7 @@
 
             </LinearLayout>
 
-            <!-- 관련 영상: 실제 TMDB 연동 영상이 없으면 Kotlin에서 섹션 전체를 gone 처리한다 -->
+            <!-- 관련 영상: 실제 TMDB 연동 영상이 없으면 emptyVideoPlaceholder를 보여준다 -->
             <LinearLayout
                 android:id="@+id/relatedVideoSection"
                 android:layout_width="match_parent"
@@ -482,12 +482,6 @@
                         android:textColor="#E7E7E7"
                         android:textSize="16sp"
                         android:textStyle="bold"/>
-
-                    <ImageView
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:src="@drawable/ic_chevron_right"
-                        android:contentDescription="더보기"/>
 
                 </LinearLayout>
 
@@ -590,6 +584,25 @@
                     </LinearLayout>
 
                 </LinearLayout>
+
+                <!-- 관련 영상이 없을 때 — 피그마 node 2404:5534 -->
+                <FrameLayout
+                    android:id="@+id/emptyVideoPlaceholder"
+                    android:layout_width="match_parent"
+                    android:layout_height="81dp"
+                    android:background="@drawable/shape_card"
+                    android:layout_marginTop="16dp"
+                    android:visibility="gone">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="center"
+                        android:text="관련 영상이 없어요"
+                        android:textColor="#E7E7E7"
+                        android:textSize="14sp"/>
+
+                </FrameLayout>
 
             </LinearLayout>
 
