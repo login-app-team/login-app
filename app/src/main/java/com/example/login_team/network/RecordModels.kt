@@ -43,7 +43,8 @@ data class SceneRecordUpdateRequest(
     val sceneTime: Int? = null,
     val sceneEndTime: Int? = null,
     val imageUrl: String? = null,
-    val oneLineReview: String? = null
+    val oneLineReview: String? = null,
+    val displayOrder: Int? = null
 )
 
 data class SceneRecordIdResponse(

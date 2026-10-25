@@ -162,13 +162,10 @@ class ExploreActivity : AppCompatActivity() {
 
     private lateinit var root: FrameLayout
     private lateinit var heroImageView: ImageView
-    private lateinit var headerTitle: TextView
     private var statusBarInset = 0
     private var navigationBarInset = 0
-    private var recommendMode = "나를 위한 추천"
     // 인사말과 동일하게 로그인 시 캐시된 닉네임으로 먼저 보여주고, onResume에서 /auth/me로 최신화한다.
     private var greetingNickname: String = AuthTokenStore.getNickname().orEmpty()
-    private var menuOverlay: Pair<View, View>? = null
     private val heroUpdateHandler = Handler(Looper.getMainLooper())
     private var pendingHeroItem: PosterItem? = null
 
@@ -257,7 +254,6 @@ class ExploreActivity : AppCompatActivity() {
 
     private fun buildUI() {
         root.removeAllViews()
-        menuOverlay = null
 
         // 상단 블러 히어로 배경 (고정, 포커스된 포스터에 맞춰 교체됨)
         root.addView(heroBackground(), FrameLayout.LayoutParams(matchParent, sdp(515), Gravity.TOP))
@@ -312,17 +308,18 @@ class ExploreActivity : AppCompatActivity() {
         })
     }
 
+    // 피그마 node 1817:3962: 뒤 배경이 더 비치도록 반투명(60%)으로 조정
     private fun chatbotFab(): View {
         return FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#58585D"))
+                setColor(Color.argb(153, 59, 59, 62))
             }
             isClickable = true
             isFocusable = true
             addView(ImageView(this@ExploreActivity).apply {
-                setImageResource(R.drawable.home_fab_mascot)
-            }, FrameLayout.LayoutParams(sdp(70), sdp(71), Gravity.CENTER))
+                setImageResource(R.drawable.ic_chatbot_fab)
+            }, FrameLayout.LayoutParams(sdp(58), sdp(57), Gravity.CENTER))
             setOnClickListener {
                 startActivity(Intent(this@ExploreActivity, ChatbotActivity::class.java))
             }
@@ -474,114 +471,17 @@ class ExploreActivity : AppCompatActivity() {
         }.start()
     }
 
+    // 피그마 node 1125:4990: 타인 기반 추천 선택지를 없애고 "나를 위한 추천" 고정 타이틀만 보여준다.
     private fun header(): FrameLayout {
         return FrameLayout(this).apply {
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { showRecommendMenu() }
-            addView(LinearLayout(this@ExploreActivity).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                headerTitle = TextView(this@ExploreActivity).apply {
-                    text = recommendMode
-                    setTextColor(Color.parseColor("#E7E7E7"))
-                    textSize = ssp(24)
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                    includeFontPadding = false
-                }
-                addView(headerTitle)
-                addView(ImageView(this@ExploreActivity).apply {
-                    setImageResource(R.drawable.ic_arrow_down)
-                    setColorFilter(Color.parseColor("#E7E7E7"))
-                }, LinearLayout.LayoutParams(sdp(24), sdp(24)))
+            addView(TextView(this@ExploreActivity).apply {
+                text = "나를 위한 추천"
+                setTextColor(Color.parseColor("#E7E7E7"))
+                textSize = ssp(24)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
             }, FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.CENTER))
         }
-    }
-
-    private fun showRecommendMenu() {
-        if (menuOverlay != null) return
-
-        val dim = View(this).apply {
-            setBackgroundColor(Color.argb(125, 0, 0, 0))
-            isClickable = true
-            setOnClickListener { dismissRecommendMenu() }
-        }
-
-        fun option(label: String, textColor: String, fillColor: String, radii: FloatArray, showDivider: Boolean, onClick: () -> Unit): View {
-            return FrameLayout(this).apply {
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor(fillColor))
-                    cornerRadii = radii
-                }
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { onClick() }
-                addView(TextView(this@ExploreActivity).apply {
-                    text = label
-                    setTextColor(Color.parseColor(textColor))
-                    textSize = ssp(16)
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                    includeFontPadding = false
-                }, FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.CENTER))
-                if (showDivider) {
-                    addView(View(this@ExploreActivity).apply {
-                        setBackgroundColor(Color.parseColor("#58585D"))
-                    }, FrameLayout.LayoutParams(matchParent, sdp(1), Gravity.BOTTOM))
-                }
-            }
-        }
-
-        val r18 = sdp(18).toFloat()
-        val group = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(
-                option("나를 위한 추천", "#E7E7E7", "#3B3B3E", floatArrayOf(r18, r18, r18, r18, 0f, 0f, 0f, 0f), true) {
-                    setRecommendMode("나를 위한 추천")
-                },
-                LinearLayout.LayoutParams(matchParent, sdp(67))
-            )
-            addView(
-                option("타인 기반 추천", "#E7E7E7", "#3B3B3E", floatArrayOf(0f, 0f, 0f, 0f, r18, r18, r18, r18), false) {
-                    setRecommendMode("타인 기반 추천")
-                },
-                LinearLayout.LayoutParams(matchParent, sdp(67))
-            )
-        }
-
-        val sheet = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(group, LinearLayout.LayoutParams(matchParent, wrapContent).apply {
-                bottomMargin = sdp(4)
-            })
-            addView(
-                option("취소", "#FF7C73", "#58585D", floatArrayOf(r18, r18, r18, r18, r18, r18, r18, r18), false) {
-                    dismissRecommendMenu()
-                },
-                LinearLayout.LayoutParams(matchParent, sdp(67))
-            )
-        }
-
-        root.addView(dim, FrameLayout.LayoutParams(matchParent, matchParent))
-        root.addView(sheet, FrameLayout.LayoutParams(matchParent, wrapContent, Gravity.BOTTOM).apply {
-            leftMargin = sdp(16)
-            rightMargin = sdp(16)
-            bottomMargin = sdp(16) + navigationBarInset
-        })
-        menuOverlay = Pair(dim, sheet)
-    }
-
-    private fun dismissRecommendMenu() {
-        menuOverlay?.let { (dim, sheet) ->
-            root.removeView(dim)
-            root.removeView(sheet)
-        }
-        menuOverlay = null
-    }
-
-    private fun setRecommendMode(mode: String) {
-        recommendMode = mode
-        headerTitle.text = mode
-        dismissRecommendMenu()
     }
 
     private fun section(

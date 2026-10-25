@@ -39,6 +39,9 @@ import com.example.login_team.network.HomeRecentRecord
 import com.example.login_team.home.detail.ContentDetailActivity
 import com.example.login_team.common.ContentType
 import com.example.login_team.home.detail.DramaDetailActivity
+import com.example.login_team.home.detail.EpisodeArchiveActivity
+import com.example.login_team.home.detail.HighlightListActivity
+import com.example.login_team.home.detail.ReviewListActivity
 import com.example.login_team.common.NavBarHelper
 import com.example.login_team.common.RecordRepository
 import com.example.login_team.explore.ExploreActivity
@@ -244,17 +247,18 @@ class HomeActivity : AppCompatActivity() {
         })
     }
 
+    // 피그마 node 1817:3962: 뒤 배경이 더 비치도록 반투명(60%)으로 조정
     private fun addFab(): View {
         return FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#58585D"))
+                setColor(Color.argb(153, 59, 59, 62))
             }
             isClickable = true
             isFocusable = true
             addView(ImageView(this@HomeActivity).apply {
-                setImageResource(R.drawable.home_fab_mascot)
-            }, FrameLayout.LayoutParams(sdp(70), sdp(71), Gravity.CENTER))
+                setImageResource(R.drawable.ic_chatbot_fab)
+            }, FrameLayout.LayoutParams(sdp(58), sdp(57), Gravity.CENTER))
             setOnClickListener {
                 startActivity(Intent(this@HomeActivity, ChatbotActivity::class.java))
             }
@@ -589,7 +593,35 @@ class HomeActivity : AppCompatActivity() {
             setPadding(sdp(12), sdp(8), sdp(12), sdp(8))
             isClickable = true
             isFocusable = true
-            setOnClickListener { goToContentDetail(content) }
+            setOnClickListener { goToMyRecord(content) }
+        }
+    }
+
+    // "기록 보러가기"는 콘텐츠 상세가 아니라, 그 기록 종류의 더보기 목록 화면(회차별/총평/명장면)
+    // 으로 바로 이동한다. recordType으로 어떤 더보기 화면인지만 판단한다.
+    private fun goToMyRecord(content: HomeRecentRecord) {
+        val lowerContentType = if (content.contentType == "MOVIE") "movie" else "drama"
+        val releaseDateStr = content.releaseYear?.toString() ?: ""
+        when (content.recordType) {
+            "EPISODE" -> startActivity(Intent(this, EpisodeArchiveActivity::class.java).apply {
+                putExtra("title", content.title)
+                putExtra("releaseDate", releaseDateStr)
+                putExtra("contentId", content.contentId)
+                putExtra("posterUrl", content.posterUrl)
+            })
+            "OVERALL_REVIEW" -> startActivity(Intent(this, ReviewListActivity::class.java).apply {
+                putExtra("title", content.title)
+                putExtra("releaseDate", releaseDateStr)
+                putExtra("contentType", lowerContentType)
+                putExtra("contentId", content.contentId)
+                putExtra("posterUrl", content.posterUrl)
+            })
+            "SCENE" -> startActivity(Intent(this, HighlightListActivity::class.java).apply {
+                putExtra("title", content.title)
+                putExtra("contentType", lowerContentType)
+                putExtra("contentId", content.contentId)
+            })
+            else -> goToContentDetail(content)
         }
     }
 

@@ -25,6 +25,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import coil.load
 import com.example.login_team.R
+import com.example.login_team.common.expandTouchArea
 import com.example.login_team.common.OnboardingFlowState
 import com.example.login_team.common.OnboardingRepository
 import com.example.login_team.network.OnboardingContentOption
@@ -146,6 +147,7 @@ class InterestedTitlesActivity : AppCompatActivity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+                expandTouchArea()
             }, FrameLayout.LayoutParams(sdp(24), sdp(24), Gravity.START or Gravity.CENTER_VERTICAL))
 
             addView(progressDots(activeIndex = 2, count = 5), FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.CENTER))

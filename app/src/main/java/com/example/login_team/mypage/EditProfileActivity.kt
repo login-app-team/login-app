@@ -2,6 +2,7 @@ package com.example.login_team.mypage
 
 import android.content.Intent
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -23,6 +24,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.login_team.R
+import com.example.login_team.common.expandTouchArea
 import com.example.login_team.auth.LoginActivity
 import com.example.login_team.common.AuthRepository
 import com.example.login_team.common.AuthTokenStore
@@ -103,7 +105,7 @@ class EditProfileActivity : AppCompatActivity() {
         val scroll = ScrollView(this).apply {
             clipToPadding = false
             isVerticalScrollBarEnabled = false
-            setPadding(0, statusBarInset + sdp(12), 0, navigationBarInset + sdp(96))
+            setPadding(0, statusBarInset + sdp(12), 0, navigationBarInset + sdp(150))
         }
         val contentCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -117,8 +119,8 @@ class EditProfileActivity : AppCompatActivity() {
         scroll.addView(contentCol, ViewGroup.LayoutParams(matchParent, wrapContent))
         root.addView(scroll, FrameLayout.LayoutParams(matchParent, matchParent))
 
-        root.addView(deleteAccountButton(), FrameLayout.LayoutParams(sdp(328), wrapContent, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            bottomMargin = navigationBarInset + sdp(32)
+        root.addView(bottomActionColumn(), FrameLayout.LayoutParams(sdp(328), wrapContent, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = navigationBarInset + sdp(24)
         })
     }
 
@@ -187,19 +189,8 @@ class EditProfileActivity : AppCompatActivity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { finish() }
+                expandTouchArea()
             }, FrameLayout.LayoutParams(sdp(24), sdp(24), Gravity.CENTER_VERTICAL or Gravity.START).apply { leftMargin = sdp(16) })
-
-            doneButton = TextView(this@EditProfileActivity).apply {
-                text = "완료"
-                setTextColor(Color.parseColor("#DAFF9E"))
-                textSize = ssp(16)
-                typeface = Typeface.create("sans-serif", Typeface.BOLD)
-                includeFontPadding = false
-                isClickable = true
-                isFocusable = true
-                setOnClickListener { saveAndFinish() }
-            }
-            addView(doneButton, FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.CENTER_VERTICAL or Gravity.END).apply { rightMargin = sdp(16) })
         }
     }
 
@@ -226,8 +217,8 @@ class EditProfileActivity : AppCompatActivity() {
     private fun formFields(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            addView(nicknameField(), lp().apply { topMargin = 0 })
-            addView(emailField(), lp().apply { topMargin = sdp(24) })
+            addView(emailField(), lp().apply { topMargin = 0 })
+            addView(nicknameField(), lp().apply { topMargin = sdp(24) })
             addView(genderDropdownField(), lp().apply { topMargin = sdp(24) })
             addView(yearDropdownField(), lp().apply { topMargin = sdp(24) })
         }
@@ -239,19 +230,12 @@ class EditProfileActivity : AppCompatActivity() {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(fieldLabel("이메일"), lp())
-            addView(FrameLayout(this@EditProfileActivity).apply {
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#3B3B3E"))
-                    cornerRadius = sdp(12).toFloat()
-                }
-                setPadding(sdp(14), sdp(16), sdp(14), sdp(16))
-                addView(TextView(this@EditProfileActivity).apply {
-                    text = displayEmail
-                    setTextColor(Color.parseColor("#B7B7B8"))
-                    textSize = ssp(12)
-                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                    includeFontPadding = false
-                }, FrameLayout.LayoutParams(matchParent, wrapContent))
+            addView(TextView(this@EditProfileActivity).apply {
+                text = ": $displayEmail"
+                setTextColor(Color.parseColor("#B7B7B8"))
+                textSize = ssp(14)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
             }, lp().apply { topMargin = sdp(8) })
         }
     }
@@ -328,7 +312,7 @@ class EditProfileActivity : AppCompatActivity() {
                 isFocusable = true
                 addView(genderValueText, LinearLayout.LayoutParams(0, wrapContent, 1f))
                 addView(ImageView(this@EditProfileActivity).apply {
-                    setImageResource(R.drawable.ic_chevron_right_small)
+                    setImageResource(R.drawable.ic_arrow_down)
                     setColorFilter(Color.parseColor("#B7B7B8"))
                 }, LinearLayout.LayoutParams(sdp(18), sdp(18)))
                 setOnClickListener {
@@ -365,7 +349,7 @@ class EditProfileActivity : AppCompatActivity() {
                 isFocusable = true
                 addView(yearValueText, LinearLayout.LayoutParams(0, wrapContent, 1f))
                 addView(ImageView(this@EditProfileActivity).apply {
-                    setImageResource(R.drawable.ic_chevron_right_small)
+                    setImageResource(R.drawable.ic_arrow_down)
                     setColorFilter(Color.parseColor("#B7B7B8"))
                 }, LinearLayout.LayoutParams(sdp(18), sdp(18)))
                 setOnClickListener {
@@ -436,22 +420,41 @@ class EditProfileActivity : AppCompatActivity() {
         activePicker = scrim
     }
 
-    private fun deleteAccountButton(): TextView {
-        return TextView(this).apply {
-            text = "계정 삭제"
-            setTextColor(Color.parseColor("#FF7C73"))
-            textSize = ssp(18)
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            includeFontPadding = false
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#3B3B3E"))
-                cornerRadius = sdp(12).toFloat()
+    // 피그마 node 1704:7867: "계정삭제"는 완료 버튼 위에 작은 텍스트 링크로, "완료"는 하단
+    // 전체 너비 버튼으로 둔다.
+    private fun bottomActionColumn(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+
+            addView(TextView(this@EditProfileActivity).apply {
+                text = "계정삭제"
+                setTextColor(Color.parseColor("#9F9FA1"))
+                textSize = ssp(12)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+                paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { showDeleteAccountDialog() }
+            }, LinearLayout.LayoutParams(wrapContent, wrapContent))
+
+            doneButton = TextView(this@EditProfileActivity).apply {
+                text = "완료"
+                setTextColor(Color.parseColor("#191919"))
+                textSize = ssp(16)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+                gravity = Gravity.CENTER
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#DAFF9E"))
+                    cornerRadius = sdp(12).toFloat()
+                }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { saveAndFinish() }
             }
-            setPadding(sdp(10), sdp(16), sdp(10), sdp(16))
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { showDeleteAccountDialog() }
+            addView(doneButton, LinearLayout.LayoutParams(matchParent, sdp(56)).apply { topMargin = sdp(12) })
         }
     }
 

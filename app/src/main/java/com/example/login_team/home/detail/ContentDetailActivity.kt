@@ -28,6 +28,7 @@ import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.NavBarHelper
 import com.example.login_team.R
 import com.example.login_team.common.OttLogos
+import com.example.login_team.common.expandTouchArea
 import com.example.login_team.common.RatingBadge
 import com.example.login_team.common.RecordRepository
 import com.example.login_team.network.ApiClient
@@ -113,7 +114,7 @@ class ContentDetailActivity : AppCompatActivity() {
         }
 
         val contentTitle = title.ifEmpty { "왕과사는남자" }
-        findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
+        findViewById<View>(R.id.btnBack).apply { setOnClickListener { finish() }; expandTouchArea() }
         findViewById<ImageView>(R.id.btnFavorite).setOnClickListener { toggleFavorite(it as ImageView) }
         loadFavoriteState()
         findViewById<View>(R.id.btnHighlightMore).setOnClickListener {
@@ -156,7 +157,7 @@ class ContentDetailActivity : AppCompatActivity() {
             // 채운다 — 어디서 들어오든 같은 값이 뜨게 하기 위해 여기서 덮어쓴다.
             val overview = detail?.content?.overview
             if (detail != null && overview.isNullOrBlank()) {
-                findViewById<TextView>(R.id.tvDescription).text = "등록된 줄거리가 없어요"
+                findViewById<View>(R.id.tvDescription).visibility = View.GONE
                 findViewById<View>(R.id.tvMoreDescription).visibility = View.GONE
                 findViewById<View>(R.id.tvCollapseDescription).visibility = View.GONE
             } else {
@@ -178,7 +179,7 @@ class ContentDetailActivity : AppCompatActivity() {
             }
 
             val videos = detail?.videos.orEmpty()
-            findViewById<View>(R.id.relatedVideoSection).visibility = if (videos.isEmpty()) View.GONE else View.VISIBLE
+            findViewById<View>(R.id.emptyVideoPlaceholder).visibility = if (videos.isEmpty()) View.VISIBLE else View.GONE
             bindVideoCard(R.id.cardVideo1, R.id.ivVideoThumb1, R.id.tvVideo1Title, R.id.tvVideo1Subtitle, videos.getOrNull(0))
             bindVideoCard(R.id.cardVideo2, R.id.ivVideoThumb2, R.id.tvVideo2Title, R.id.tvVideo2Subtitle, videos.getOrNull(1))
 
@@ -252,10 +253,10 @@ class ContentDetailActivity : AppCompatActivity() {
                             outline.setRoundRect(0, 0, view.width, view.height, dp(5).toFloat())
                         }
                     }
-                }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+                }, FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER))
             }
-            row.addView(chip, LinearLayout.LayoutParams(dp(24), dp(24)).apply {
-                if (index < known.lastIndex) marginEnd = dp(8)
+            row.addView(chip, LinearLayout.LayoutParams(dp(30), dp(30)).apply {
+                if (index < known.lastIndex) marginEnd = dp(12)
             })
         }
     }

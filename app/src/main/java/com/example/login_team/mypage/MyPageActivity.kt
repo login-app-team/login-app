@@ -55,13 +55,7 @@ class MyPageActivity : AppCompatActivity() {
     // GET /api/auth/me 응답으로 갱신된다. 응답이 오기 전까지는 AuthTokenStore에 캐시된 값(다른
     // 화면에서 이미 불러왔거나 방금 수정해서 저장된 값)으로 먼저 보여주므로, 수정 후 돌아왔을 때
     // 재조회가 끝나기 전까지 예전 값이 잠깐 보이는 문제가 없다. 캐시도 없으면 "미입력".
-    // (SharedPreferences를 쓰는 UserPreferencesStore 폴백은 Context가 필요해 onCreate 이후에만
-    // 안전하므로, 여기 초기값은 AuthTokenStore만 보고 onCreate에서 genderLabel/birthYearLabel로
-    // 다시 채운다.)
     private var displayNickname: String = AuthTokenStore.getNickname().orEmpty()
-    private var displayEmail: String = AuthTokenStore.getEmail()?.takeIf { it.isNotBlank() } ?: UNSET_LABEL
-    private var displayGenderLabel: String = UNSET_LABEL
-    private var displayBirthYear: String = UNSET_LABEL
 
     // GET /api/onboarding 응답. null이면 아직 못 불러왔거나(로딩 중) 온보딩을 완료하지 않은 상태.
     private var onboardingPreferences: OnboardingPreferences? = null
@@ -69,10 +63,6 @@ class MyPageActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // AuthTokenStore 캐시로 초기값을 채운다(UserPreferencesStore 폴백은 Context가 필요해
-        // super.onCreate() 이후인 여기서만 안전하게 호출할 수 있다).
-        displayGenderLabel = genderLabel(AuthTokenStore.getGender())
-        displayBirthYear = birthYearLabel(AuthTokenStore.getBirthDate())
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
@@ -139,17 +129,13 @@ class MyPageActivity : AppCompatActivity() {
         launch()
     }
 
-    // 서버 기준 내 정보(닉네임/성별/생년)를 불러와 화면에 반영한다. 실패하면 마지막으로
-    // 불러왔던 값(또는 로그인 시 캐시된 닉네임)을 그대로 유지한다.
+    // 서버 기준 닉네임을 불러와 화면에 반영한다. 실패하면 마지막으로 불러왔던 값(또는 로그인 시
+    // 캐시된 닉네임)을 그대로 유지한다.
     private fun refreshMyInfo() {
         lifecycleScope.launch {
             when (val result = AuthRepository.getMe()) {
                 is AuthRepository.AuthResult.Success -> {
-                    val user = result.data
-                    user.nickname?.takeIf { it.isNotBlank() }?.let { displayNickname = it }
-                    displayEmail = user.email?.takeIf { it.isNotBlank() } ?: UNSET_LABEL
-                    displayGenderLabel = genderLabel(user.gender)
-                    displayBirthYear = birthYearLabel(user.birthDate)
+                    result.data.nickname?.takeIf { it.isNotBlank() }?.let { displayNickname = it }
                     buildMyPage()
                 }
                 is AuthRepository.AuthResult.ApiError ->
@@ -159,19 +145,6 @@ class MyPageActivity : AppCompatActivity() {
             }
         }
     }
-
-    // 서버에 아직 성별이 없으면(프로필 수정 API 전까지) 이 기기에 저장된 값을 보여준다.
-    private fun genderLabel(code: String?): String = when (code) {
-        "MALE" -> "남"
-        "FEMALE" -> "여"
-        "OTHER" -> "기타"
-        else -> UserPreferencesStore.getGender(this, "").ifBlank { UNSET_LABEL }
-    }
-
-    // 서버에 아직 생년이 없으면(프로필 수정 API 전까지) 이 기기에 저장된 값을 보여준다.
-    private fun birthYearLabel(birthDate: String?): String =
-        birthDate?.takeIf { it.length >= 4 }?.take(4)
-            ?: UserPreferencesStore.getBirthYear(this, "").ifBlank { UNSET_LABEL }
 
     private fun buildMyPage() {
         root.removeAllViews()
@@ -187,10 +160,10 @@ class MyPageActivity : AppCompatActivity() {
             setPadding(sdp(16), statusBarInset + sdp(48), sdp(16), 0)
         }
 
-        contentCol.addView(profileBlock(), lp(matchParent, wrapContent))
+        contentCol.addView(settingsRow(), lp(matchParent, wrapContent))
+        contentCol.addView(profileBlock(), lp(matchParent, wrapContent).apply { topMargin = sdp(11) })
         contentCol.addView(statRow(), lp(matchParent, sdp(73)).apply { topMargin = sdp(32) })
-        contentCol.addView(infoList(), lp(matchParent, wrapContent).apply { topMargin = sdp(32) })
-        contentCol.addView(preferenceList(), lp(matchParent, wrapContent).apply { topMargin = sdp(16) })
+        contentCol.addView(preferenceList(), lp(matchParent, wrapContent).apply { topMargin = sdp(32) })
         contentCol.addView(logoutText(), lp(wrapContent, wrapContent).apply {
             topMargin = sdp(32)
             gravity = Gravity.CENTER_HORIZONTAL
@@ -200,6 +173,24 @@ class MyPageActivity : AppCompatActivity() {
         root.addView(scroll, FrameLayout.LayoutParams(matchParent, matchParent))
 
         NavBarHelper.attach(root, 4, navigationBarInset)
+    }
+
+    // 피그마 node 2460:5789: 우측 상단 설정 아이콘을 누르면 내 정보 수정 화면으로 이동한다
+    // ("내 정보 수정" 인라인 버튼은 제거되고 이 아이콘이 그 역할을 대신한다).
+    private fun settingsRow(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END
+            addView(ImageView(this@MyPageActivity).apply {
+                setImageResource(R.drawable.ic_settings)
+                contentDescription = "설정"
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    startActivity(Intent(this@MyPageActivity, EditProfileActivity::class.java))
+                }
+            }, LinearLayout.LayoutParams(sdp(20), sdp(20)))
+        }
     }
 
     private fun profileBlock(): LinearLayout {
@@ -217,40 +208,23 @@ class MyPageActivity : AppCompatActivity() {
                 includeFontPadding = false
                 gravity = Gravity.CENTER
             }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { topMargin = sdp(12) })
-
-            addView(TextView(this@MyPageActivity).apply {
-                text = "내 정보 수정"
-                setTextColor(Color.parseColor("#191919"))
-                textSize = ssp(12)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                includeFontPadding = false
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#DAFF9E"))
-                    cornerRadius = sdp(8).toFloat()
-                }
-                setPadding(sdp(12), sdp(8), sdp(12), sdp(8))
-                isClickable = true
-                isFocusable = true
-                setOnClickListener {
-                    startActivity(Intent(this@MyPageActivity, EditProfileActivity::class.java))
-                }
-            }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { topMargin = sdp(12) })
         }
     }
 
     private fun statRow(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(statCell(R.drawable.ic_mypage_favorite, "좋아요한 콘텐츠", isLeft = true) {
+            addView(statCell(R.drawable.ic_mypage_favorite, "#FF7C73", "좋아요한 콘텐츠", isLeft = true) {
                 startActivity(Intent(this@MyPageActivity, LikedContentActivity::class.java))
             }, LinearLayout.LayoutParams(0, matchParent, 1f))
-            addView(statCell(R.drawable.ic_mypage_schedule, "최근 본 콘텐츠", isLeft = false) {
+            addView(statCell(R.drawable.ic_mypage_schedule, "#C9E6FF", "최근 본 콘텐츠", isLeft = false) {
                 startActivity(Intent(this@MyPageActivity, LikedContentActivity::class.java).putExtra("title", "최근 본 콘텐츠"))
             }, LinearLayout.LayoutParams(0, matchParent, 1f))
         }
     }
 
-    private fun statCell(iconRes: Int, label: String, isLeft: Boolean, onClick: (() -> Unit)? = null): LinearLayout {
+    // 피그마: 좋아요한 콘텐츠=코랄(#FF7C73), 최근 본 콘텐츠=블루(#C9E6FF)로 아이콘 색을 구분한다.
+    private fun statCell(iconRes: Int, iconTint: String, label: String, isLeft: Boolean, onClick: (() -> Unit)? = null): LinearLayout {
         val r = sdp(12).toFloat()
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -269,7 +243,10 @@ class MyPageActivity : AppCompatActivity() {
                 isFocusable = true
                 setOnClickListener { onClick() }
             }
-            addView(ImageView(this@MyPageActivity).apply { setImageResource(iconRes) }, LinearLayout.LayoutParams(sdp(24), sdp(24)))
+            addView(ImageView(this@MyPageActivity).apply {
+                setImageResource(iconRes)
+                setColorFilter(Color.parseColor(iconTint))
+            }, LinearLayout.LayoutParams(sdp(24), sdp(24)))
             addView(TextView(this@MyPageActivity).apply {
                 text = label
                 setTextColor(Color.parseColor("#B7B7B8"))
@@ -277,30 +254,6 @@ class MyPageActivity : AppCompatActivity() {
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 includeFontPadding = false
             }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { topMargin = sdp(8) })
-        }
-    }
-
-    private fun infoList(): LinearLayout {
-        val rows = listOf(
-            Triple(R.drawable.ic_mypage_mail, "이메일", displayEmail),
-            Triple(R.drawable.figma_nav_person, "성별", displayGenderLabel),
-            Triple(R.drawable.ic_mypage_cake, "태어난 연도", displayBirthYear)
-        )
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#3B3B3E"))
-                cornerRadius = sdp(12).toFloat()
-            }
-            clipToOutline = true
-            outlineProvider = object : ViewOutlineProvider() {
-                override fun getOutline(view: View, outline: Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, sdp(12).toFloat())
-                }
-            }
-            rows.forEach { (iconRes, label, value) ->
-                addView(infoRow(iconRes, label, value), LinearLayout.LayoutParams(matchParent, wrapContent))
-            }
         }
     }
 
@@ -405,7 +358,7 @@ class MyPageActivity : AppCompatActivity() {
         return TextView(this).apply {
             text = "로그아웃"
             setTextColor(Color.parseColor("#9F9FA1"))
-            textSize = ssp(16)
+            textSize = ssp(12)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             includeFontPadding = false
             paintFlags = paintFlags or Paint.UNDERLINE_TEXT_FLAG

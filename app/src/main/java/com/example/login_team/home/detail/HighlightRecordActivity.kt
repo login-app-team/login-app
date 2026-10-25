@@ -8,7 +8,9 @@ import android.graphics.Paint
 import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
+import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.Window
 import android.view.WindowManager
@@ -31,6 +33,7 @@ import com.example.login_team.common.DeleteRecordDialog
 import com.example.login_team.common.EpisodeNumbering
 import com.example.login_team.common.GradientBlobView
 import com.example.login_team.common.RecordRepository
+import com.example.login_team.common.expandTouchArea
 import com.example.login_team.network.ApiClient
 import com.example.login_team.network.SeasonDto
 import java.io.File
@@ -162,7 +165,7 @@ class HighlightRecordActivity : AppCompatActivity() {
         tvEndMin.setOnClickListener { showTimeInputDialog(tvEndMin) }
         tvEndSec.setOnClickListener { showTimeInputDialog(tvEndSec) }
 
-        findViewById<View>(R.id.btnBack).setOnClickListener { finish() }
+        findViewById<View>(R.id.btnBack).apply { setOnClickListener { finish() }; expandTouchArea() }
         findViewById<View>(R.id.btnCancel).setOnClickListener { finish() }
         findViewById<View>(R.id.btnSave).setOnClickListener { saveAndFinish() }
         findViewById<View>(R.id.photoArea).setOnClickListener { showPhotoSourceDialog() }
@@ -294,6 +297,8 @@ class HighlightRecordActivity : AppCompatActivity() {
         }
     }
 
+    // 피그마 node 2064:9693: 회차가 많아도 화면을 다 덮지 않게, 칩 바로 아래 고정 높이(5줄)
+    // 드롭다운으로 띄우고 넘치는 회차는 스크롤로 본다.
     private fun showEpisodePopup(anchor: View) {
         val total = totalEpisodes
         if (total == null || total <= 0) {
@@ -301,33 +306,35 @@ class HighlightRecordActivity : AppCompatActivity() {
             return
         }
 
-        val density = resources.displayMetrics.density
-        val hPad = (16 * density).toInt()
-        val vPad = (8 * density).toInt()
-
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(R.layout.popup_episode_selector)
         dialog.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
             setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            val lp = attributes
-            lp.dimAmount = 0.49f
-            attributes = lp
         }
+        dialog.findViewById<View>(R.id.popupRoot).setOnClickListener { dialog.dismiss() }
+
+        val rootLayout = findViewById<View>(R.id.rootLayout)
+        val anchorLoc = IntArray(2)
+        anchor.getLocationInWindow(anchorLoc)
+        val rootLoc = IntArray(2)
+        rootLayout.getLocationInWindow(rootLoc)
+        val anchorTop = anchorLoc[1] - rootLoc[1] + anchor.height + dp(4)
 
         val container = dialog.findViewById<LinearLayout>(R.id.episodeContainer)
         // 수정 모드에서 기존 선택값이 totalEpisodes 범위 밖이면(과거에 16화 기준으로 저장된 기록)
         // 그 값도 목록 끝에 남겨 선택이 사라지지 않게 한다.
         val lastEpisode = maxOf(total, selectedEpisode)
+        val rowHeight = dp(40)
         for (i in 1..lastEpisode) {
             val label = EpisodeNumbering.seasonLabel(i, seasons)?.let { "$it (통산 ${i}화)" } ?: "${i}화"
             container.addView(TextView(this).apply {
                 text = label
                 textSize = 16f
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(16), 0, dp(16), 0)
                 setTextColor(Color.parseColor("#E7E7E7"))
-                setPadding(hPad, vPad, hPad, vPad)
                 setBackgroundColor(
                     if (i == selectedEpisode) Color.parseColor("#58585D")
                     else Color.parseColor("#3B3B3E")
@@ -337,7 +344,13 @@ class HighlightRecordActivity : AppCompatActivity() {
                     tvEpisode.text = "${i}화"
                     dialog.dismiss()
                 }
-            })
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rowHeight))
+        }
+
+        val card = dialog.findViewById<View>(R.id.episodeCard)
+        card.layoutParams = (card.layoutParams as FrameLayout.LayoutParams).apply {
+            topMargin = anchorTop
+            height = rowHeight * minOf(lastEpisode, 5)
         }
 
         dialog.show()

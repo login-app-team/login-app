@@ -301,7 +301,7 @@ class SearchActivity : AppCompatActivity() {
             isFocusable = true
             setOnClickListener { openDetail(item) }
 
-            addView(posterCard(item), LinearLayout.LayoutParams(sdp(114), sdp(76)).apply { rightMargin = sdp(20) })
+            addView(posterCard(item), LinearLayout.LayoutParams(sdp(80), sdp(120)).apply { rightMargin = sdp(24) })
             addView(textSection(item), LinearLayout.LayoutParams(0, wrapContent, 1f))
         }
     }

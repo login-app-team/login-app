@@ -22,6 +22,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.login_team.R
+import com.example.login_team.common.expandTouchArea
 import com.example.login_team.common.FlowLayout
 import com.example.login_team.common.OnboardingFlowState
 import com.example.login_team.common.OnboardingRepository
@@ -156,6 +157,7 @@ class GenreSelectionActivity : AppCompatActivity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+                expandTouchArea()
             }, FrameLayout.LayoutParams(sdp(24), sdp(24), Gravity.START or Gravity.CENTER_VERTICAL))
 
             if (!isEditMode) {
