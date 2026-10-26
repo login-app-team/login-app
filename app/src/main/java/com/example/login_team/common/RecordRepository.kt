@@ -26,8 +26,8 @@ object RecordRepository {
 
     // EmotionIcons.drawables 순서(0=excited,1=interested,2=angry,3=thinking,4=sad)를
     // 서버 emotionId(1=설레요,2=인상적이에요,3=흥미로워요,4=화나요,5=슬퍼요)로 매핑.
-    // 아이콘 의미를 기준으로 한 추정 매핑이라 필요하면 조정할 것.
-    private val EMOTION_IDS = listOf(1, 3, 4, 2, 5)
+    // interested(놀란 "와" 표정)는 인상적이에요(2), thinking(궁금한 표정)은 흥미로워요(3)로 확정.
+    private val EMOTION_IDS = listOf(1, 2, 4, 3, 5)
 
     private fun emotionIndexToId(index: Int): Int? = EMOTION_IDS.getOrNull(index)
     private fun emotionIdToIndex(id: Int): Int = EMOTION_IDS.indexOf(id)
@@ -52,27 +52,38 @@ object RecordRepository {
     private fun episodeNumberToLabel(episodeNumber: Int?): String =
         if (episodeNumber == null) "" else "${episodeNumber}화"
 
+    // "MM:SS" 또는 "H:MM:SS"(60분 이상) 한 구간을 초 단위로 변환. 분 칸은 60 이상도 들어올 수 있다
+    // (HighlightRecordActivity 입력 상한 0~999분).
+    private fun timePartToSeconds(part: String): Int? {
+        val nums = part.split(":").mapNotNull { it.toIntOrNull() }
+        return when (nums.size) {
+            3 -> nums[0] * 3600 + nums[1] * 60 + nums[2]
+            2 -> nums[0] * 60 + nums[1]
+            else -> null
+        }
+    }
+
     // "00:12 ~ 01:34" 중 시작 시간만 초 단위로 변환
     private fun startTimeToSeconds(timeRange: String): Int {
         val startPart = timeRange.split(Regex(" [~\\-] ")).firstOrNull() ?: return 0
-        val parts = startPart.split(":")
-        val min = parts.getOrNull(0)?.toIntOrNull() ?: 0
-        val sec = parts.getOrNull(1)?.toIntOrNull() ?: 0
-        return min * 60 + sec
+        return timePartToSeconds(startPart) ?: 0
     }
 
     // "00:12 ~ 01:34" 중 종료 시간을 초 단위로 변환. 종료 구간이 없으면(단일 "MM:SS") null.
     private fun endTimeToSeconds(timeRange: String): Int? {
         val endPart = timeRange.split(Regex(" [~\\-] ")).getOrNull(1) ?: return null
-        val parts = endPart.split(":")
-        val min = parts.getOrNull(0)?.toIntOrNull() ?: return null
-        val sec = parts.getOrNull(1)?.toIntOrNull() ?: return null
-        return min * 60 + sec
+        return timePartToSeconds(endPart)
     }
 
     // 종료 시간이 있으면 "MM:SS ~ MM:SS", 없으면(기존에 저장된 명장면) 단일 "MM:SS" 표기.
+    // 60분 넘는 값은 "H:MM:SS"로 표기(한국 드라마는 회차가 70~110분이라 넘는 경우가 흔함).
     private fun sceneTimeToLabel(start: Int, end: Int?): String {
-        fun fmt(v: Int) = "%02d:%02d".format(v / 60, v % 60)
+        fun fmt(v: Int): String {
+            val h = v / 3600
+            val m = (v % 3600) / 60
+            val s = v % 60
+            return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
+        }
         return if (end != null) "${fmt(start)} ~ ${fmt(end)}" else fmt(start)
     }
 

@@ -4,8 +4,15 @@ import android.util.Log
 import com.example.login_team.network.ApiClient
 import com.example.login_team.network.AuthErrorBody
 import com.example.login_team.network.AuthSessionBody
+import com.example.login_team.network.EmailCodeVerifyRequest
+import com.example.login_team.network.EmailLoginRequest
+import com.example.login_team.network.EmailPasswordResetRequest
+import com.example.login_team.network.EmailRequest
+import com.example.login_team.network.EmailSignupRequest
+import com.example.login_team.network.GoogleLoginRequest
 import com.example.login_team.network.KakaoLoginRequest
 import com.example.login_team.network.MeUserDto
+import com.example.login_team.network.NaverLoginRequest
 import com.example.login_team.network.ProfileUpdateRequest
 import com.example.login_team.network.SocialSignupRequest
 import com.example.login_team.network.TokenRefreshRequest
@@ -15,7 +22,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import retrofit2.Response
 
-// 카카오 로그인·회원가입 서버 연동 (KAKAO_LOGIN_SIGNUP_API_SPEC.md 기준).
+// 카카오·구글·네이버·이메일 로그인/회원가입 서버 연동
+// (KAKAO_LOGIN_SIGNUP_API_SPEC.md, FRONT_GOOGLE_LOGIN.md, FRONT_NAVER_LOGIN.md, FRONT_EMAIL_LOGIN.md 기준).
 // 서버가 아직 QA 배포 전이라 실제 호출 검증은 MockWebServer 테스트(AuthApiMockTest)로 한다.
 object AuthRepository {
 
@@ -41,28 +49,48 @@ object AuthRepository {
         val requiredFields: List<String>
     )
 
-    sealed class KakaoLoginOutcome {
-        data class LoggedIn(val session: AuthSession) : KakaoLoginOutcome()
-        data class NeedsSignup(val info: SignupRequired) : KakaoLoginOutcome()
+    sealed class SocialLoginOutcome {
+        data class LoggedIn(val session: AuthSession) : SocialLoginOutcome()
+        data class NeedsSignup(val info: SignupRequired) : SocialLoginOutcome()
     }
 
     sealed class AuthResult<out T> {
         data class Success<out T>(val data: T) : AuthResult<T>()
-        data class ApiError(val httpCode: Int, val code: String?, val message: String?) : AuthResult<Nothing>()
+        data class ApiError(
+            val httpCode: Int,
+            val code: String?,
+            val message: String?,
+            // 409 EMAIL_ALREADY_REGISTERED에만 붙는다 (카카오/네이버/구글/이메일 표시용).
+            val existingLoginMethods: List<String> = emptyList(),
+            // 429 LOGIN_LOCKED에만 붙는다.
+            val retryAfterSeconds: Int? = null
+        ) : AuthResult<Nothing>()
         data class NetworkError(val throwable: Throwable) : AuthResult<Nothing>()
     }
 
     // ─── 카카오 로그인 ───
-    suspend fun kakaoLogin(kakaoAccessToken: String): AuthResult<KakaoLoginOutcome> {
+    suspend fun kakaoLogin(kakaoAccessToken: String): AuthResult<SocialLoginOutcome> =
+        socialLogin { ApiClient.service.kakaoLogin(KakaoLoginRequest(kakaoAccessToken)) }
+
+    // ─── 구글 로그인 (FRONT_GOOGLE_LOGIN.md) ───
+    suspend fun googleLogin(idToken: String): AuthResult<SocialLoginOutcome> =
+        socialLogin { ApiClient.service.googleLogin(GoogleLoginRequest(idToken)) }
+
+    // ─── 네이버 로그인 (FRONT_NAVER_LOGIN.md) ───
+    suspend fun naverLogin(accessToken: String): AuthResult<SocialLoginOutcome> =
+        socialLogin { ApiClient.service.naverLogin(NaverLoginRequest(accessToken)) }
+
+    // 카카오/구글/네이버 모두 같은 응답 모양(세션 또는 requiresSignup)이라 호출만 바꿔 공유한다.
+    private suspend fun socialLogin(call: suspend () -> Response<AuthSessionBody>): AuthResult<SocialLoginOutcome> {
         return try {
-            val response = ApiClient.service.kakaoLogin(KakaoLoginRequest(kakaoAccessToken))
+            val response = call()
             val body = response.body()
             when {
                 !response.isSuccessful -> apiError(response)
 
                 body?.requiresSignup == true && !body.socialSignupToken.isNullOrBlank() -> {
                     AuthResult.Success(
-                        KakaoLoginOutcome.NeedsSignup(
+                        SocialLoginOutcome.NeedsSignup(
                             SignupRequired(
                                 socialSignupToken = body.socialSignupToken,
                                 expiresIn = body.expiresIn ?: 600,
@@ -75,15 +103,124 @@ object AuthRepository {
                 body?.toSessionOrNull() != null -> {
                     val session = body.toSessionOrNull()!!
                     storeSession(session)
-                    AuthResult.Success(KakaoLoginOutcome.LoggedIn(session))
+                    AuthResult.Success(SocialLoginOutcome.LoggedIn(session))
                 }
 
                 else -> AuthResult.ApiError(response.code(), null, "서버 응답 형식이 올바르지 않습니다")
             }
         } catch (e: Exception) {
-            Log.e(TAG, "kakaoLogin error: ${e.message}", e)
+            Log.e(TAG, "socialLogin error: ${e.message}", e)
             AuthResult.NetworkError(e)
         }
+    }
+
+    // ─── 이메일 가입: 인증번호 발송/확인 (FRONT_EMAIL_LOGIN.md) ───
+
+    data class EmailCodeSent(val expiresIn: Int, val resendAfter: Int)
+    data class EmailVerified(val verificationToken: String, val expiresIn: Int)
+
+    suspend fun emailSignupSendCode(email: String): AuthResult<EmailCodeSent> = try {
+        val response = ApiClient.service.emailSignupSendCode(EmailRequest(email))
+        val body = response.body()
+        if (!response.isSuccessful) apiError(response)
+        else AuthResult.Success(EmailCodeSent(body?.expiresIn ?: 600, body?.resendAfter ?: 60))
+    } catch (e: Exception) {
+        Log.e(TAG, "emailSignupSendCode error: ${e.message}", e)
+        AuthResult.NetworkError(e)
+    }
+
+    suspend fun emailSignupVerifyCode(email: String, code: String): AuthResult<EmailVerified> = try {
+        val response = ApiClient.service.emailSignupVerifyCode(EmailCodeVerifyRequest(email, code))
+        val token = response.body()?.verificationToken
+        when {
+            !response.isSuccessful -> apiError(response)
+            token.isNullOrBlank() -> AuthResult.ApiError(response.code(), null, "서버 응답 형식이 올바르지 않습니다")
+            else -> AuthResult.Success(EmailVerified(token, response.body()?.expiresIn ?: 600))
+        }
+    } catch (e: Exception) {
+        Log.e(TAG, "emailSignupVerifyCode error: ${e.message}", e)
+        AuthResult.NetworkError(e)
+    }
+
+    suspend fun emailSignup(
+        verificationToken: String,
+        password: String,
+        passwordConfirm: String,
+        nickname: String,
+        name: String? = null,
+        birthDate: String? = null,
+        gender: String? = null
+    ): AuthResult<AuthSession> = try {
+        val response = ApiClient.service.emailSignup(
+            EmailSignupRequest(verificationToken, password, passwordConfirm, nickname, name, birthDate, gender)
+        )
+        val session = response.body()?.toSessionOrNull()
+        when {
+            !response.isSuccessful -> apiError(response)
+            session == null -> AuthResult.ApiError(response.code(), null, "서버 응답 형식이 올바르지 않습니다")
+            else -> {
+                storeSession(session)
+                AuthResult.Success(session)
+            }
+        }
+    } catch (e: Exception) {
+        Log.e(TAG, "emailSignup error: ${e.message}", e)
+        AuthResult.NetworkError(e)
+    }
+
+    // ─── 이메일 로그인 ───
+    suspend fun emailLogin(email: String, password: String): AuthResult<AuthSession> = try {
+        val response = ApiClient.service.emailLogin(EmailLoginRequest(email, password))
+        val session = response.body()?.toSessionOrNull()
+        when {
+            !response.isSuccessful -> apiError(response)
+            session == null -> AuthResult.ApiError(response.code(), null, "서버 응답 형식이 올바르지 않습니다")
+            else -> {
+                storeSession(session)
+                AuthResult.Success(session)
+            }
+        }
+    } catch (e: Exception) {
+        Log.e(TAG, "emailLogin error: ${e.message}", e)
+        AuthResult.NetworkError(e)
+    }
+
+    // ─── 이메일 비밀번호 재설정 ───
+    suspend fun emailPasswordSendCode(email: String): AuthResult<EmailCodeSent> = try {
+        val response = ApiClient.service.emailPasswordSendCode(EmailRequest(email))
+        val body = response.body()
+        if (!response.isSuccessful) apiError(response)
+        else AuthResult.Success(EmailCodeSent(body?.expiresIn ?: 600, body?.resendAfter ?: 60))
+    } catch (e: Exception) {
+        Log.e(TAG, "emailPasswordSendCode error: ${e.message}", e)
+        AuthResult.NetworkError(e)
+    }
+
+    suspend fun emailPasswordVerifyCode(email: String, code: String): AuthResult<EmailVerified> = try {
+        val response = ApiClient.service.emailPasswordVerifyCode(EmailCodeVerifyRequest(email, code))
+        val token = response.body()?.verificationToken
+        when {
+            !response.isSuccessful -> apiError(response)
+            token.isNullOrBlank() -> AuthResult.ApiError(response.code(), null, "서버 응답 형식이 올바르지 않습니다")
+            else -> AuthResult.Success(EmailVerified(token, response.body()?.expiresIn ?: 600))
+        }
+    } catch (e: Exception) {
+        Log.e(TAG, "emailPasswordVerifyCode error: ${e.message}", e)
+        AuthResult.NetworkError(e)
+    }
+
+    suspend fun emailPasswordReset(
+        verificationToken: String,
+        password: String,
+        passwordConfirm: String
+    ): AuthResult<Unit> = try {
+        val response = ApiClient.service.emailPasswordReset(
+            EmailPasswordResetRequest(verificationToken, password, passwordConfirm)
+        )
+        if (response.isSuccessful) AuthResult.Success(Unit) else apiError(response)
+    } catch (e: Exception) {
+        Log.e(TAG, "emailPasswordReset error: ${e.message}", e)
+        AuthResult.NetworkError(e)
     }
 
     // ─── 회원가입 완료 ───
@@ -248,6 +385,22 @@ object AuthRepository {
         AuthTokenStore.clear()
     }
 
+    // 409 EMAIL_ALREADY_REGISTERED 안내 문구 (FRONT_GOOGLE_LOGIN.md 4-3 등 모든 로그인 방식 공통).
+    fun existingLoginMethodsMessage(methods: List<String>): String {
+        val labels = methods.mapNotNull {
+            when (it) {
+                "KAKAO" -> "카카오"
+                "NAVER" -> "네이버"
+                "GOOGLE" -> "구글"
+                "EMAIL" -> "이메일"
+                "PHONE" -> "휴대폰 번호"
+                else -> null
+            }
+        }
+        val joined = labels.joinToString(", ").ifEmpty { "다른 방법" }
+        return "이미 ${joined}로 가입된 이메일이에요. ${joined}로 로그인해 주세요."
+    }
+
     private fun storeSession(session: AuthSession) {
         AuthTokenStore.save(session.accessToken, session.refreshToken, session.userId, session.nickname)
         SessionExpiryNotifier.reset()
@@ -269,6 +422,12 @@ object AuthRepository {
     private fun apiError(response: Response<*>): AuthResult.ApiError {
         val raw = response.errorBody()?.string()
         val parsed = raw?.let { runCatching { gson.fromJson(it, AuthErrorBody::class.java) }.getOrNull() }
-        return AuthResult.ApiError(response.code(), parsed?.code, parsed?.message)
+        return AuthResult.ApiError(
+            response.code(),
+            parsed?.code,
+            parsed?.message,
+            parsed?.existingLoginMethods.orEmpty(),
+            parsed?.retryAfterSeconds
+        )
     }
 }

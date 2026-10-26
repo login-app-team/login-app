@@ -18,15 +18,18 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
 import com.example.login_team.R
+import com.example.login_team.common.AuthRepository
 import com.example.login_team.common.expandTouchArea
-import com.example.login_team.onboarding.OnboardingActivity
+import kotlinx.coroutines.launch
 import java.util.Calendar
 
 class SignUpActivity : AppCompatActivity() {
@@ -48,6 +51,12 @@ class SignUpActivity : AppCompatActivity() {
     private var selectedGender: String? = null
     private var selectedYear: String? = null
     private var activePicker: View? = null
+
+    // 이메일 인증 완료 시 서버가 주는 토큰. /api/auth/email/signup에 그대로 실어 보낸다(FRONT_EMAIL_LOGIN.md).
+    private var verificationToken: String = ""
+    private var sendCodeInProgress = false
+    private var verifyCodeInProgress = false
+    private var isSubmitting = false
 
     private lateinit var contentCol: LinearLayout
     private lateinit var emailSectionCol: LinearLayout
@@ -267,12 +276,7 @@ class SignUpActivity : AppCompatActivity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
-                    if (isEnabled && !emailSent) {
-                        emailSent = true
-                        styleButton(this, enabled = false)
-                        revealStep = 3
-                        appendCodeRow()
-                    }
+                    if (isEnabled && !emailSent && !sendCodeInProgress) onSendCodeClicked(this)
                 }
             }
             emailRow.addView(sendCodeButton, LinearLayout.LayoutParams(wrapContent, sdp(48)).apply { leftMargin = sdp(8) })
@@ -304,13 +308,7 @@ class SignUpActivity : AppCompatActivity() {
             isClickable = true
             isFocusable = true
             setOnClickListener {
-                if (isEnabled && !emailVerified) {
-                    emailVerified = true
-                    text = "인증완료"
-                    styleButton(this, enabled = false)
-                    revealStep = 4
-                    appendPasswordSection()
-                }
+                if (isEnabled && !emailVerified && !verifyCodeInProgress) onVerifyCodeClicked(this)
             }
         }
         codeRow.addView(verifyCodeButton, LinearLayout.LayoutParams(wrapContent, sdp(48)).apply { leftMargin = sdp(8) })
@@ -326,6 +324,63 @@ class SignUpActivity : AppCompatActivity() {
             }
         })
         styleButton(verifyCodeButton, enabled = !emailVerified && codeValue.isNotBlank())
+    }
+
+    // ─── 이메일 인증번호 발송/확인 (FRONT_EMAIL_LOGIN.md 3-1) ───
+    private fun onSendCodeClicked(button: TextView) {
+        sendCodeInProgress = true
+        lifecycleScope.launch {
+            val result = AuthRepository.emailSignupSendCode(emailValue)
+            sendCodeInProgress = false
+            when (result) {
+                is AuthRepository.AuthResult.Success -> {
+                    emailSent = true
+                    styleButton(button, enabled = false)
+                    revealStep = 3
+                    appendCodeRow()
+                }
+                is AuthRepository.AuthResult.ApiError -> {
+                    val message = when (result.code) {
+                        "INVALID_EMAIL" -> "이메일 형식을 확인해 주세요"
+                        "OTP_RESEND_LIMITED" -> "잠시 후 다시 시도해 주세요"
+                        "MAIL_NOT_CONFIGURED", "MAIL_DELIVERY_FAILED" ->
+                            "이메일 가입은 준비 중이에요. 카카오·구글·네이버로 로그인해 주세요"
+                        else -> result.message ?: "인증번호 발송에 실패했어요"
+                    }
+                    Toast.makeText(this@SignUpActivity, message, Toast.LENGTH_SHORT).show()
+                }
+                is AuthRepository.AuthResult.NetworkError ->
+                    Toast.makeText(this@SignUpActivity, "네트워크 연결을 확인해 주세요", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun onVerifyCodeClicked(button: TextView) {
+        verifyCodeInProgress = true
+        lifecycleScope.launch {
+            val result = AuthRepository.emailSignupVerifyCode(emailValue, codeValue)
+            verifyCodeInProgress = false
+            when (result) {
+                is AuthRepository.AuthResult.Success -> {
+                    verificationToken = result.data.verificationToken
+                    emailVerified = true
+                    button.text = "인증완료"
+                    styleButton(button, enabled = false)
+                    revealStep = 4
+                    appendPasswordSection()
+                }
+                is AuthRepository.AuthResult.ApiError -> {
+                    val message = when (result.code) {
+                        "INVALID_OR_EXPIRED_CODE" -> "인증번호가 틀렸거나 만료됐어요"
+                        "EMAIL_ALREADY_REGISTERED" -> AuthRepository.existingLoginMethodsMessage(result.existingLoginMethods)
+                        else -> result.message ?: "인증번호 확인에 실패했어요"
+                    }
+                    Toast.makeText(this@SignUpActivity, message, Toast.LENGTH_SHORT).show()
+                }
+                is AuthRepository.AuthResult.NetworkError ->
+                    Toast.makeText(this@SignUpActivity, "네트워크 연결을 확인해 주세요", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     // ─── 비밀번호 ───
@@ -531,12 +586,54 @@ class SignUpActivity : AppCompatActivity() {
             gravity = Gravity.CENTER
             background = GradientDrawable().apply { cornerRadius = sdp(12).toFloat() }
             setOnClickListener {
-                if (isFormValid()) {
-                    startActivity(Intent(this@SignUpActivity, ContentPreferenceActivity::class.java))
-                }
+                if (isFormValid() && !isSubmitting) onSubmitClicked()
             }
         }
         return nextButton
+    }
+
+    // ─── 가입 완료 (FRONT_EMAIL_LOGIN.md 3-1) ───
+    // "이름" 필드는 이 앱에서 nickname(닉네임)으로 쓰는 값이다(SocialSignupActivity와 동일한 관례).
+    private fun onSubmitClicked() {
+        isSubmitting = true
+        nextButton.alpha = 0.5f
+        lifecycleScope.launch {
+            val result = AuthRepository.emailSignup(
+                verificationToken = verificationToken,
+                password = password1Value,
+                passwordConfirm = password2Value,
+                nickname = nameValue,
+                birthDate = selectedYear?.let { "$it-01-01" },
+                gender = selectedGender
+            )
+            isSubmitting = false
+            nextButton.alpha = 1f
+            when (result) {
+                is AuthRepository.AuthResult.Success -> goToOnboardingAfterSignup()
+                is AuthRepository.AuthResult.ApiError -> {
+                    val message = when (result.code) {
+                        "NICKNAME_UNAVAILABLE" -> "이미 사용 중인 이름입니다"
+                        "INVALID_NICKNAME" -> "사용할 수 없는 이름입니다"
+                        "INVALID_PASSWORD" -> "비밀번호는 영문과 숫자를 포함해 8자 이상이어야 해요"
+                        "PASSWORD_MISMATCH" -> "비밀번호가 서로 달라요"
+                        "EMAIL_VERIFICATION_REQUIRED" -> "인증이 만료됐어요. 이메일 인증부터 다시 해주세요"
+                        "EMAIL_ALREADY_REGISTERED" -> AuthRepository.existingLoginMethodsMessage(result.existingLoginMethods)
+                        else -> result.message ?: "가입에 실패했습니다. 잠시 후 다시 시도해 주세요"
+                    }
+                    Toast.makeText(this@SignUpActivity, message, Toast.LENGTH_SHORT).show()
+                }
+                is AuthRepository.AuthResult.NetworkError ->
+                    Toast.makeText(this@SignUpActivity, "네트워크 연결을 확인해 주세요", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    // 방금 가입한 계정은 온보딩을 완료하지 않은 게 확실하므로 바로 온보딩 첫 화면으로 보낸다
+    // (SocialSignupActivity.goToOnboarding()과 동일한 패턴).
+    private fun goToOnboardingAfterSignup() {
+        startActivity(Intent(this, ContentPreferenceActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        })
     }
 
     private fun isFormValid(): Boolean {
@@ -554,11 +651,6 @@ class SignUpActivity : AppCompatActivity() {
             Color.parseColor(if (valid) "#DAFF9E" else "#58585D")
         )
         nextButton.setTextColor(Color.parseColor(if (valid) "#212121" else "#CFCFD0"))
-    }
-
-    private fun goToOnboarding() {
-        startActivity(Intent(this, OnboardingActivity::class.java))
-        finish()
     }
 
     private fun lp(w: Int, h: Int) = LinearLayout.LayoutParams(w, h)

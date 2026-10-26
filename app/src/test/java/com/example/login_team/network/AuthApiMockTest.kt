@@ -47,7 +47,7 @@ class AuthApiMockTest {
         val result = AuthRepository.kakaoLogin("KAKAO_TOKEN")
 
         val success = result as AuthRepository.AuthResult.Success
-        val outcome = success.data as AuthRepository.KakaoLoginOutcome.NeedsSignup
+        val outcome = success.data as AuthRepository.SocialLoginOutcome.NeedsSignup
         assertEquals("SIGNUP_TOKEN_1", outcome.info.socialSignupToken)
         assertEquals(600, outcome.info.expiresIn)
         assertEquals(listOf("nickname"), outcome.info.requiredFields)
@@ -71,7 +71,7 @@ class AuthApiMockTest {
         val result = AuthRepository.kakaoLogin("KAKAO_TOKEN")
 
         val success = result as AuthRepository.AuthResult.Success
-        val outcome = success.data as AuthRepository.KakaoLoginOutcome.LoggedIn
+        val outcome = success.data as AuthRepository.SocialLoginOutcome.LoggedIn
         assertEquals("7", outcome.session.userId)
         assertEquals("ACCESS1", AuthTokenStore.getAccessToken())
         assertEquals("REFRESH1", AuthTokenStore.getRefreshToken())

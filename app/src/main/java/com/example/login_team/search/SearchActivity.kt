@@ -332,7 +332,11 @@ class SearchActivity : AppCompatActivity() {
                 addView(chip(item.year, "#FFEF9E"), LinearLayout.LayoutParams(sdp(40), sdp(16)).apply { rightMargin = sdp(4) })
             }
             if (item.genre.isNotBlank()) {
-                addView(chip(item.genre, "#C9E6FF"), LinearLayout.LayoutParams(sdp(40), sdp(16)))
+                // 장르 칩만 wrap_content: "역사·시대극" 같은 5~6자 이름이 고정폭(sdp(40))에서 잘리는 것 방지.
+                addView(
+                    chip(item.genre, "#C9E6FF").apply { setPadding(sdp(6), 0, sdp(6), 0) },
+                    LinearLayout.LayoutParams(wrapContent, sdp(16))
+                )
             }
         }
     }

@@ -36,6 +36,7 @@ import com.example.login_team.common.AuthTokenStore
 import com.example.login_team.common.ContentData
 import com.example.login_team.network.ApiClient
 import com.example.login_team.network.HomeRecentRecord
+import com.example.login_team.network.HomeRow
 import com.example.login_team.home.detail.ContentDetailActivity
 import com.example.login_team.common.ContentType
 import com.example.login_team.home.detail.DramaDetailActivity
@@ -78,6 +79,10 @@ class HomeActivity : AppCompatActivity() {
     // GET /api/home의 recommendedMovies/recommendedDramas. 최초 로드 전까지는 비어있고,
     // buildHome()이 이 상태를 "아직 추천 작품이 없어요" 빈 상태로 그린다(더미 포스터로 채우지 않음).
     private var recommendRows: List<List<ContentData>> = emptyList()
+
+    // ?layout=rows 응답의 홈 5줄(FRONT_HOME_EXPLORE.md). null이면 구버전 응답(rows 없음)이라
+    // 위 recommendRows(합산 추천)로 그린다. 둘 다 null/비어있지 않게 유지되는 구버전 서버 대비다.
+    private var homeRows: List<HomeRow>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -124,7 +129,7 @@ class HomeActivity : AppCompatActivity() {
     private fun loadHome() {
         lifecycleScope.launch {
             try {
-                val response = ApiClient.service.getHome()
+                val response = ApiClient.service.getHome(layout = "rows")
                 val data = if (response.isSuccessful) response.body()?.data else null
                 if (data == null) {
                     Log.e("HomeActivity", "home API error: HTTP ${response.code()}")
@@ -141,6 +146,8 @@ class HomeActivity : AppCompatActivity() {
 
                 data.user?.nickname?.takeIf { it.isNotBlank() }?.let { greetingNickname = it }
                 recentRecord = data.recentRecord
+                // rows가 있으면(새 서버) 그것만 쓰고, 없으면(구버전 서버) 기존 합산 추천으로 그린다.
+                homeRows = data.rows
                 val items = (data.recommendedMovies + data.recommendedDramas).map { it.toContentData() }
                 recommendRows = items.chunked(5)
                 if (::root.isInitialized) buildHome()
@@ -184,7 +191,35 @@ class HomeActivity : AppCompatActivity() {
             lpVertical(matchParent, sdp(181)).apply { topMargin = sdp(16) }
         )
 
-        if (recommendRows.isEmpty()) {
+        val rows = homeRows
+        if (rows != null) {
+            // 새 서버(?layout=rows): status가 OK인 줄만 그린다. 줄 제목은 서버 문구를 그대로 쓴다
+            // (닉네임·조사를 앱에서 붙이지 않는다). 홈 줄에는 엠티뷰가 없다.
+            val okRows = rows.filter { it.status == "OK" && !it.title.isNullOrBlank() && it.items.isNotEmpty() }
+            if (okRows.isEmpty()) {
+                contentCol.addView(
+                    sectionLabel("추천 콘텐츠", 16),
+                    lpVertical(matchParent, wrapContent).apply { topMargin = sdp(24) }
+                )
+                contentCol.addView(
+                    emptyRecommendSection(),
+                    lpVertical(matchParent, sdp(120)).apply { topMargin = sdp(8) }
+                )
+            } else {
+                okRows.forEach { row ->
+                    contentCol.addView(
+                        sectionLabel(row.title!!, 16),
+                        lpVertical(matchParent, wrapContent).apply { topMargin = sdp(24) }
+                    )
+                    row.items.map { it.toContentData() }.chunked(5).forEach { chunk ->
+                        contentCol.addView(
+                            recommendRow(chunk, hasNavigation = true),
+                            lpVertical(matchParent, wrapContent).apply { topMargin = sdp(8) }
+                        )
+                    }
+                }
+            }
+        } else if (recommendRows.isEmpty()) {
             contentCol.addView(
                 sectionLabel("추천 콘텐츠", 16),
                 lpVertical(matchParent, wrapContent).apply { topMargin = sdp(24) }

@@ -22,16 +22,29 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import androidx.lifecycle.lifecycleScope
+import com.example.login_team.BuildConfig
 import com.example.login_team.LoginApp
 import com.example.login_team.R
 import com.example.login_team.common.AuthRepository
 import com.example.login_team.home.HomeActivity
 import com.example.login_team.onboarding.OnboardingActivity
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
+import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import com.kakao.sdk.auth.model.OAuthToken
 import com.kakao.sdk.common.model.ClientError
 import com.kakao.sdk.common.model.ClientErrorCause
 import com.kakao.sdk.user.UserApiClient
+import com.navercorp.nid.NaverIdLoginSDK
+import com.navercorp.nid.oauth.NidOAuthErrorCode
+import com.navercorp.nid.oauth.OAuthLoginCallback
 import kotlinx.coroutines.launch
 
 class LoginActivity : AppCompatActivity() {
@@ -42,9 +55,13 @@ class LoginActivity : AppCompatActivity() {
     }
 
     private lateinit var root: FrameLayout
-    private var kakaoLoginInProgress = false
+    private var socialLoginInProgress = false
+    private var emailLoginInProgress = false
     private var statusBarInset = 0
     private var navigationBarInset = 0
+    private lateinit var emailInput: EditText
+    private lateinit var passwordInput: EditText
+    private val credentialManager by lazy { CredentialManager.create(this) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -125,9 +142,11 @@ class LoginActivity : AppCompatActivity() {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
 
-            addView(fieldBox(styledField("이메일을 입력해 주세요")), lp())
+            emailInput = styledField("이메일을 입력해 주세요")
+            addView(fieldBox(emailInput), lp())
+            passwordInput = styledField("비밀번호를 입력해 주세요", isPassword = true)
             addView(
-                fieldBox(styledField("비밀번호를 입력해 주세요", isPassword = true)),
+                fieldBox(passwordInput),
                 lp().apply { topMargin = sdp(8) }
             )
 
@@ -142,6 +161,7 @@ class LoginActivity : AppCompatActivity() {
                     setColor(Color.parseColor("#DAFF9E"))
                     cornerRadius = sdp(12).toFloat()
                 }
+                setOnClickListener { onEmailLoginClicked() }
             }, lp().apply { height = sdp(56); topMargin = sdp(16) })
         }
     }
@@ -256,9 +276,16 @@ class LoginActivity : AppCompatActivity() {
                 isFocusable = true
                 setOnClickListener { onKakaoLoginClicked() }
             }, LinearLayout.LayoutParams(sdp(48), sdp(48)))
-            addView(socialCircle(Color.parseColor("#03C75A"), R.drawable.ic_naver_logo, sdp(20)), LinearLayout.LayoutParams(sdp(48), sdp(48)).apply { leftMargin = sdp(24) })
+            addView(socialCircle(Color.parseColor("#03C75A"), R.drawable.ic_naver_logo, sdp(20)).apply {
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { onNaverLoginClicked() }
+            }, LinearLayout.LayoutParams(sdp(48), sdp(48)).apply { leftMargin = sdp(24) })
             addView(ImageView(this@LoginActivity).apply {
                 setImageResource(R.drawable.login_entry_google)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { onGoogleLoginClicked() }
             }, LinearLayout.LayoutParams(sdp(48), sdp(48)).apply { leftMargin = sdp(24) })
         }
     }
@@ -287,8 +314,8 @@ class LoginActivity : AppCompatActivity() {
             Toast.makeText(this, "카카오 앱 키가 설정되지 않았습니다 (local.properties)", Toast.LENGTH_SHORT).show()
             return
         }
-        if (kakaoLoginInProgress) return
-        kakaoLoginInProgress = true
+        if (socialLoginInProgress) return
+        socialLoginInProgress = true
 
         val accountCallback: (OAuthToken?, Throwable?) -> Unit = { token, error ->
             onKakaoSdkResult(token, error)
@@ -311,10 +338,10 @@ class LoginActivity : AppCompatActivity() {
 
     private fun onKakaoSdkResult(token: OAuthToken?, error: Throwable?) {
         if (token != null) {
-            handleKakaoAccessToken(token.accessToken)
+            lifecycleScope.launch { handleSocialLoginResult(AuthRepository.kakaoLogin(token.accessToken)) }
             return
         }
-        kakaoLoginInProgress = false
+        socialLoginInProgress = false
         val cancelled = error is ClientError && error.reason == ClientErrorCause.Cancelled
         if (!cancelled) {
             Log.w(TAG, "Kakao SDK login failed: ${error?.javaClass?.simpleName}")
@@ -322,22 +349,125 @@ class LoginActivity : AppCompatActivity() {
         }
     }
 
-    private fun handleKakaoAccessToken(kakaoAccessToken: String) {
+    // ─── 구글 로그인 (FRONT_GOOGLE_LOGIN.md) ───
+    // Credential Manager로 Google ID 토큰을 받아 그대로 서버에 보낸다. 토큰은 로그에 남기지 않는다.
+    private fun onGoogleLoginClicked() {
+        if (!LoginApp.isGoogleConfigured()) {
+            Toast.makeText(this, "구글 클라이언트 ID가 설정되지 않았습니다 (local.properties)", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (socialLoginInProgress) return
+        socialLoginInProgress = true
+
         lifecycleScope.launch {
-            val result = AuthRepository.kakaoLogin(kakaoAccessToken)
-            kakaoLoginInProgress = false
-            when (result) {
-                is AuthRepository.AuthResult.Success -> when (val outcome = result.data) {
-                    is AuthRepository.KakaoLoginOutcome.LoggedIn -> goToHome()
-                    is AuthRepository.KakaoLoginOutcome.NeedsSignup -> goToSocialSignup(outcome.info)
+            try {
+                val option = GetSignInWithGoogleOption.Builder(BuildConfig.GOOGLE_WEB_CLIENT_ID).build()
+                val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
+                val credential = credentialManager.getCredential(this@LoginActivity, request).credential
+                if (credential is CustomCredential &&
+                    credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+                ) {
+                    val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
+                    handleSocialLoginResult(AuthRepository.googleLogin(idToken))
+                } else {
+                    socialLoginInProgress = false
+                    Toast.makeText(this@LoginActivity, "구글 로그인 정보를 받지 못했어요", Toast.LENGTH_SHORT).show()
                 }
-                is AuthRepository.AuthResult.ApiError -> Toast.makeText(
-                    this@LoginActivity, result.message ?: "로그인에 실패했습니다", Toast.LENGTH_SHORT
-                ).show()
+            } catch (e: GetCredentialCancellationException) {
+                socialLoginInProgress = false
+            } catch (e: NoCredentialException) {
+                socialLoginInProgress = false
+                Toast.makeText(this@LoginActivity, "기기에 구글 계정이 없거나 앱 등록(SHA-1)이 맞지 않아요", Toast.LENGTH_SHORT).show()
+            } catch (e: GetCredentialException) {
+                socialLoginInProgress = false
+                Toast.makeText(this@LoginActivity, "구글 로그인에 실패했어요", Toast.LENGTH_SHORT).show()
+            } catch (e: GoogleIdTokenParsingException) {
+                socialLoginInProgress = false
+                Toast.makeText(this@LoginActivity, "구글 로그인에 실패했어요", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    // ─── 네이버 로그인 (FRONT_NAVER_LOGIN.md) ───
+    private fun onNaverLoginClicked() {
+        if (!LoginApp.isNaverConfigured()) {
+            Toast.makeText(this, "네이버 클라이언트 키가 설정되지 않았습니다 (local.properties)", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (socialLoginInProgress) return
+        socialLoginInProgress = true
+
+        NaverIdLoginSDK.authenticate(this, object : OAuthLoginCallback {
+            override fun onSuccess() {
+                val accessToken = NaverIdLoginSDK.getAccessToken()
+                if (accessToken.isNullOrBlank()) {
+                    socialLoginInProgress = false
+                    Toast.makeText(this@LoginActivity, "네이버 로그인 정보를 받지 못했어요", Toast.LENGTH_SHORT).show()
+                } else {
+                    lifecycleScope.launch { handleSocialLoginResult(AuthRepository.naverLogin(accessToken)) }
+                }
+            }
+            override fun onFailure(httpStatus: Int, message: String) {
+                socialLoginInProgress = false
+                if (NaverIdLoginSDK.getLastErrorCode() != NidOAuthErrorCode.CLIENT_USER_CANCEL) {
+                    Toast.makeText(this@LoginActivity, "네이버 로그인에 실패했어요", Toast.LENGTH_SHORT).show()
+                }
+            }
+            override fun onError(errorCode: Int, message: String) = onFailure(errorCode, message)
+        })
+    }
+
+    // ─── 이메일 로그인 (FRONT_EMAIL_LOGIN.md) ───
+    private fun onEmailLoginClicked() {
+        if (emailLoginInProgress) return
+        val email = emailInput.text?.toString()?.trim().orEmpty()
+        val password = passwordInput.text?.toString().orEmpty()
+        if (email.isEmpty() || password.isEmpty()) {
+            Toast.makeText(this, "이메일과 비밀번호를 입력해 주세요", Toast.LENGTH_SHORT).show()
+            return
+        }
+        emailLoginInProgress = true
+
+        lifecycleScope.launch {
+            val result = AuthRepository.emailLogin(email, password)
+            emailLoginInProgress = false
+            when (result) {
+                is AuthRepository.AuthResult.Success -> goToHome()
+                is AuthRepository.AuthResult.ApiError -> when (result.code) {
+                    "INVALID_LOGIN" -> Toast.makeText(this@LoginActivity, "이메일 또는 비밀번호가 맞지 않아요", Toast.LENGTH_SHORT).show()
+                    "LOGIN_LOCKED" -> {
+                        val minutes = ((result.retryAfterSeconds ?: 0) / 60).coerceAtLeast(1)
+                        Toast.makeText(
+                            this@LoginActivity,
+                            "로그인 시도가 너무 많아요. ${minutes}분 뒤에 다시 시도하거나 비밀번호를 재설정해 주세요.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                    else -> Toast.makeText(this@LoginActivity, result.message ?: "로그인에 실패했습니다", Toast.LENGTH_SHORT).show()
+                }
                 is AuthRepository.AuthResult.NetworkError -> Toast.makeText(
                     this@LoginActivity, "네트워크 연결을 확인해 주세요", Toast.LENGTH_SHORT
                 ).show()
             }
+        }
+    }
+
+    // 카카오/구글/네이버 공통 결과 처리.
+    private fun handleSocialLoginResult(result: AuthRepository.AuthResult<AuthRepository.SocialLoginOutcome>) {
+        socialLoginInProgress = false
+        when (result) {
+            is AuthRepository.AuthResult.Success -> when (val outcome = result.data) {
+                is AuthRepository.SocialLoginOutcome.LoggedIn -> goToHome()
+                is AuthRepository.SocialLoginOutcome.NeedsSignup -> goToSocialSignup(outcome.info)
+            }
+            is AuthRepository.AuthResult.ApiError -> if (result.code == "EMAIL_ALREADY_REGISTERED") {
+                Toast.makeText(this, AuthRepository.existingLoginMethodsMessage(result.existingLoginMethods), Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(this, result.message ?: "로그인에 실패했습니다", Toast.LENGTH_SHORT).show()
+            }
+            is AuthRepository.AuthResult.NetworkError -> Toast.makeText(
+                this, "네트워크 연결을 확인해 주세요", Toast.LENGTH_SHORT
+            ).show()
         }
     }
 
