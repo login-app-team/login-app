@@ -128,6 +128,12 @@ class ArchiveWatchingView(
                     addView(chip(item.year, "#FFEF9E"), LinearLayout.LayoutParams(dp(40), dp(16)).apply {
                         leftMargin = sdp(4)
                     })
+                    if (item.genre.isNotBlank()) {
+                        addView(
+                            chip(item.genre, "#C9E6FF").apply { setPadding(sdp(6), 0, sdp(6), 0) },
+                            LinearLayout.LayoutParams(wrap, dp(16)).apply { leftMargin = sdp(4) }
+                        )
+                    }
                 }, LinearLayout.LayoutParams(match, dp(16)).apply {
                     topMargin = sdp(12)
                 })

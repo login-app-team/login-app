@@ -259,11 +259,11 @@ class OnboardingActivity : AppCompatActivity() {
             kakaoLoginInProgress = false
             when (result) {
                 is AuthRepository.AuthResult.Success -> when (val outcome = result.data) {
-                    is AuthRepository.KakaoLoginOutcome.LoggedIn ->
+                    is AuthRepository.SocialLoginOutcome.LoggedIn ->
                         startActivity(Intent(this@OnboardingActivity, HomeActivity::class.java).apply {
                             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
                         })
-                    is AuthRepository.KakaoLoginOutcome.NeedsSignup ->
+                    is AuthRepository.SocialLoginOutcome.NeedsSignup ->
                         startActivity(Intent(this@OnboardingActivity, SocialSignupActivity::class.java).apply {
                             putExtra(SocialSignupActivity.EXTRA_SOCIAL_SIGNUP_TOKEN, outcome.info.socialSignupToken)
                             putExtra(SocialSignupActivity.EXTRA_EXPIRES_IN, outcome.info.expiresIn)

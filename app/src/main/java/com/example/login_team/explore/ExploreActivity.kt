@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.text.TextUtils
 import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
@@ -45,14 +46,12 @@ import com.example.login_team.home.ChatbotActivity
 import com.example.login_team.home.detail.ContentDetailActivity
 import com.example.login_team.home.detail.DramaDetailActivity
 import com.example.login_team.network.ApiClient
-import com.example.login_team.network.ContentSummary
-import com.example.login_team.network.toFormattedReleaseDate
+import com.example.login_team.network.ExploreItem
 import eightbitlab.com.blurview.BlurAlgorithm
 import eightbitlab.com.blurview.BlurView
 import eightbitlab.com.blurview.RenderEffectBlur
 import eightbitlab.com.blurview.RenderScriptBlur
 import kotlin.math.abs
-import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 // 한 번에 한 칸씩만 넘어가는 스냅 캐러셀 (기본 HorizontalScrollView의 관성 스크롤을 끄고
@@ -125,10 +124,14 @@ class ExploreActivity : AppCompatActivity() {
         val contentType: String? = null,
         val title: String = "",
         val releaseDate: String = "",
-        val description: String = ""
+        val description: String = "",
+        val reason: String? = null,
+        // AVAILABLE / UNKNOWN / null(ottFilterApplied=false일 때 배지 없음)
+        val ottStatus: String? = null,
+        val ottNames: List<String> = emptyList()
     )
 
-    private fun ContentSummary.toPosterItem(width: Int, height: Int) = PosterItem(
+    private fun ExploreItem.toPosterItem(width: Int, height: Int) = PosterItem(
         posterRes = 0,
         width = width,
         height = height,
@@ -136,28 +139,21 @@ class ExploreActivity : AppCompatActivity() {
         contentId = contentId,
         contentType = contentType,
         title = title,
-        releaseDate = toFormattedReleaseDate(),
-        description = overview ?: ""
+        releaseDate = releaseDate?.replace("-", ".") ?: releaseYear?.toString() ?: "",
+        description = overview ?: "",
+        reason = reason,
+        ottStatus = ottStatus,
+        ottNames = ottNames
     )
 
-    // API 응답이 없거나 실패할 때 쓰는 더미 데이터
-    // 포커스된(가운데로 스냅된) 포스터만 posterRow에서 스케일을 키워 보여준다(크기 자체는 모두 동일).
-    private val heroRowFallback = listOf(
-        PosterItem(R.drawable.archive_poster_04, 232, 332),
-        PosterItem(R.drawable.archive_poster_05, 232, 332),
-        PosterItem(R.drawable.archive_poster_06, 232, 332)
-    )
-    private val subRowFallback = listOf(
-        PosterItem(R.drawable.archive_watching_01, 102, 153),
-        PosterItem(R.drawable.archive_watching_02, 102, 153),
-        PosterItem(R.drawable.archive_watching_03, 102, 153),
-        PosterItem(R.drawable.archive_watching_04, 102, 153)
-    )
+    private data class SectionUi(val title: String, val items: List<PosterItem>, val isHero: Boolean)
 
     // 서버 응답이 오기 전까지는 더미 포스터를 보여주지 않는다(빈 섹션으로 둔다).
-    // 응답 실패/빈 목록일 때만 더미로 대체한다.
-    private var heroRow: List<PosterItem> = emptyList()
-    private var subRow: List<PosterItem> = emptyList()
+    // status가 OK인 섹션만 담는다(FRONT_HOME_EXPLORE.md 3-1). 첫 번째가 히어로 캐러셀.
+    private var displaySections: List<SectionUi> = emptyList()
+    // recordStatus가 RECORD_REQUIRED면 2~5번 섹션을 하나의 엠티뷰로 합쳐 보여준다.
+    private var recordRequiredMessage: String? = null
+    private var exploreHeaderTitle: String? = null
     private var contentsLoaded = false
 
     private lateinit var root: FrameLayout
@@ -220,31 +216,45 @@ class ExploreActivity : AppCompatActivity() {
     private fun loadRecommendedContents() {
         lifecycleScope.launch {
             try {
-                // "색감 예쁜 드라마" / "서브병 유발"은 실제 필터가 없는 분위기성 제목이라
-                // 인기순 드라마 / 평점순 전체 콘텐츠로 임시 매핑했습니다.
-                // 두 요청은 서로 의존하지 않으므로 병렬로 보내 왕복 시간을 절반으로 줄인다
-                // (순차로 기다리면 포스터가 뜨기까지 두 요청 지연시간이 그대로 더해졌다).
-                val heroDeferred = async { ApiClient.service.getContents(contentType = "DRAMA", sort = "popularity", size = 3) }
-                val subDeferred = async { ApiClient.service.getContents(sort = "rating", size = 4) }
-                val heroResponse = heroDeferred.await()
-                val subResponse = subDeferred.await()
-                val heroContents = if (heroResponse.isSuccessful) heroResponse.body()?.contents.orEmpty() else emptyList()
-                val subContents = if (subResponse.isSuccessful) subResponse.body()?.contents.orEmpty() else emptyList()
+                val response = ApiClient.service.getExploreRecommendations()
+                val data = if (response.isSuccessful) response.body()?.data else null
+                if (data == null) {
+                    Log.e("ExploreActivity", "explore API error: HTTP ${response.code()}")
+                    displaySections = emptyList()
+                    recordRequiredMessage = null
+                    exploreHeaderTitle = null
+                    return@launch
+                }
 
-                heroRow = if (heroContents.isNotEmpty()) {
-                    heroContents.map { it.toPosterItem(width = 232, height = 332) }
-                } else {
-                    heroRowFallback
+                exploreHeaderTitle = data.header?.title
+
+                // status가 OK인 섹션만, 순서 그대로 그린다. 첫 섹션은 히어로 캐러셀(큰 포스터),
+                // 나머지는 가로 줄(작은 포스터)이다.
+                val okSections = data.sections.filter {
+                    it.status == "OK" && !it.title.isNullOrBlank() && it.items.isNotEmpty()
                 }
-                subRow = if (subContents.isNotEmpty()) {
-                    subContents.map { it.toPosterItem(width = 102, height = 153) }
-                } else {
-                    subRowFallback
+                displaySections = okSections.mapIndexed { idx, s ->
+                    val isHero = idx == 0
+                    SectionUi(
+                        title = s.title!!,
+                        items = s.items.map {
+                            if (isHero) it.toPosterItem(width = 232, height = 332)
+                            else it.toPosterItem(width = 102, height = 153)
+                        },
+                        isHero = isHero
+                    )
                 }
+
+                // 기록이 없는 사용자는 2~5번 섹션이 모두 RECORD_REQUIRED라, 하나로 합쳐서 보여준다.
+                recordRequiredMessage = if (data.recordStatus == "RECORD_REQUIRED") {
+                    data.sections.firstOrNull { it.status == "RECORD_REQUIRED" }?.emptyMessage
+                        ?: "작품을 기록하면 나만을 위한 추천이 열려요"
+                } else null
             } catch (e: Exception) {
-                Log.e("ExploreActivity", "contents API error: ${e.message}", e)
-                heroRow = heroRowFallback
-                subRow = subRowFallback
+                Log.e("ExploreActivity", "explore API error: ${e.message}", e)
+                displaySections = emptyList()
+                recordRequiredMessage = null
+                exploreHeaderTitle = null
             } finally {
                 contentsLoaded = true
                 if (::root.isInitialized) buildUI()
@@ -257,7 +267,8 @@ class ExploreActivity : AppCompatActivity() {
 
         // 상단 블러 히어로 배경 (고정, 포커스된 포스터에 맞춰 교체됨)
         root.addView(heroBackground(), FrameLayout.LayoutParams(matchParent, sdp(515), Gravity.TOP))
-        heroRow.getOrElse(1) { heroRow.firstOrNull() }?.let { updateHeroPoster(it) }
+        val heroItems = displaySections.firstOrNull { it.isHero }?.items.orEmpty()
+        heroItems.getOrElse(1) { heroItems.firstOrNull() }?.let { updateHeroPoster(it) }
 
         // 스크롤 콘텐츠
         val scroll = ScrollView(this).apply {
@@ -268,18 +279,39 @@ class ExploreActivity : AppCompatActivity() {
         val contentCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
         }
-        val heroTitle = "${greetingNickname.ifBlank { "회원" }}님이 좋아할 색감 예쁜 콘텐츠"
-        contentCol.addView(
-            section(
-                heroTitle, 18, heroRow,
-                centerTitle = true, snap = true, initialIndex = 1,
-                onFocusChange = ::scheduleHeroUpdate
-            ),
-            lpVertical(matchParent, wrapContent)
-        )
-        contentCol.addView(section("서브병 유발", 16, subRow), lpVertical(matchParent, wrapContent).apply {
-            topMargin = sdp(31)
-        })
+
+        exploreHeaderTitle?.takeIf { it.isNotBlank() }?.let { bannerText ->
+            contentCol.addView(
+                headerBanner(bannerText),
+                lpVertical(matchParent, wrapContent).apply {
+                    leftMargin = sdp(16); rightMargin = sdp(16); topMargin = sdp(4)
+                }
+            )
+        }
+
+        displaySections.forEachIndexed { idx, sec ->
+            contentCol.addView(
+                section(
+                    sec.title, if (sec.isHero) 18 else 16, sec.items,
+                    centerTitle = sec.isHero, snap = sec.isHero, initialIndex = if (sec.isHero) 1 else 0,
+                    onFocusChange = if (sec.isHero) ::scheduleHeroUpdate else null
+                ),
+                lpVertical(matchParent, wrapContent).apply {
+                    topMargin = if (idx == 0 && exploreHeaderTitle.isNullOrBlank()) 0 else sdp(31)
+                }
+            )
+        }
+
+        recordRequiredMessage?.let { message ->
+            contentCol.addView(
+                recordRequiredCard(message),
+                lpVertical(matchParent, wrapContent).apply {
+                    topMargin = if (displaySections.isEmpty() && exploreHeaderTitle.isNullOrBlank()) 0 else sdp(31)
+                    leftMargin = sdp(16); rightMargin = sdp(16)
+                }
+            )
+        }
+
         scroll.addView(contentCol, ViewGroup.LayoutParams(matchParent, wrapContent))
         root.addView(scroll, FrameLayout.LayoutParams(matchParent, matchParent))
 
@@ -484,6 +516,68 @@ class ExploreActivity : AppCompatActivity() {
         }
     }
 
+    private fun ottBadge(text: String): TextView {
+        return TextView(this).apply {
+            this.text = text
+            setTextColor(Color.WHITE)
+            textSize = ssp(8)
+            includeFontPadding = false
+            setPadding(sdp(6), sdp(2), sdp(6), sdp(2))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(204, 33, 33, 33))
+                cornerRadius = sdp(999).toFloat()
+            }
+        }
+    }
+
+    // 추천 탭 헤더 배너: header.title (예: "왓챠에서 바로 볼 수 있는 작품만 골랐어요")
+    private fun headerBanner(text: String): TextView {
+        return TextView(this).apply {
+            this.text = text
+            setTextColor(Color.parseColor("#B5B5B5"))
+            textSize = ssp(13)
+            includeFontPadding = false
+        }
+    }
+
+    // recordStatus == RECORD_REQUIRED일 때 2~5번 섹션을 하나로 합쳐 보여주는 엠티뷰.
+    private fun recordRequiredCard(message: String): View {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(sdp(24), sdp(24), sdp(24), sdp(24))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#3B3B3E"))
+                cornerRadius = sdp(16).toFloat()
+            }
+            addView(TextView(this@ExploreActivity).apply {
+                this.text = message
+                setTextColor(Color.parseColor("#FEFEFE"))
+                textSize = ssp(14)
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+            }, lpVertical(matchParent, wrapContent))
+            addView(TextView(this@ExploreActivity).apply {
+                text = "기록하러 가기"
+                setTextColor(Color.parseColor("#212121"))
+                textSize = ssp(14)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#DAFF9E"))
+                    cornerRadius = sdp(999).toFloat()
+                }
+                setPadding(sdp(20), sdp(10), sdp(20), sdp(10))
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    startActivity(Intent(this@ExploreActivity, com.example.login_team.search.SearchActivity::class.java))
+                }
+            }, lpVertical(wrapContent, wrapContent).apply { topMargin = sdp(16) })
+        }
+    }
+
     private fun section(
         title: String, titleSp: Int, items: List<PosterItem>,
         centerTitle: Boolean = false, snap: Boolean = false, initialIndex: Int = 0,
@@ -528,7 +622,7 @@ class ExploreActivity : AppCompatActivity() {
     ): HorizontalScrollView {
         lateinit var row: LinearLayout
         val scrollView = if (snap) SnapHorizontalScrollView(this) else HorizontalScrollView(this)
-        val childViews = mutableListOf<ImageView>()
+        val childViews = mutableListOf<View>()
         scrollView.apply {
             isHorizontalScrollBarEnabled = false
             clipToPadding = false
@@ -537,8 +631,8 @@ class ExploreActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER_VERTICAL
             }
             items.forEachIndexed { idx, item ->
+                val radius = sdp(if (item.width >= 200) 18 else 12).toFloat()
                 val iv = ImageView(this@ExploreActivity).apply {
-                    val radius = sdp(if (item.width >= 200) 18 else 12).toFloat()
                     background = GradientDrawable().apply {
                         setColor(Color.parseColor("#303033"))
                         cornerRadius = radius
@@ -555,14 +649,42 @@ class ExploreActivity : AppCompatActivity() {
                             outline.setRoundRect(0, 0, view.width, view.height, radius)
                         }
                     }
+                }
+                // OTT 배지: AVAILABLE(고른 OTT 이름)/UNKNOWN("OTT 확인 중")만 표시, null이면 생략(3-2).
+                val badgeText = when (item.ottStatus) {
+                    "AVAILABLE" -> item.ottNames.firstOrNull()
+                    "UNKNOWN" -> "OTT 확인 중"
+                    else -> null
+                }
+                val posterStack = FrameLayout(this@ExploreActivity).apply {
+                    addView(iv, FrameLayout.LayoutParams(matchParent, matchParent))
+                    if (!badgeText.isNullOrBlank()) {
+                        addView(ottBadge(badgeText), FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.BOTTOM or Gravity.START).apply {
+                            leftMargin = sdp(6); bottomMargin = sdp(6)
+                        })
+                    }
                     if (item.contentId > 0) {
                         isClickable = true
                         isFocusable = true
                         setOnClickListener { openContentDetail(item) }
                     }
                 }
-                childViews.add(iv)
-                row.addView(iv, LinearLayout.LayoutParams(sdp(item.width), sdp(item.height)).apply {
+                val itemColumn = LinearLayout(this@ExploreActivity).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(posterStack, LinearLayout.LayoutParams(sdp(item.width), sdp(item.height)))
+                    if (!item.reason.isNullOrBlank()) {
+                        addView(TextView(this@ExploreActivity).apply {
+                            text = item.reason
+                            setTextColor(Color.parseColor("#B5B5B5"))
+                            textSize = ssp(10)
+                            includeFontPadding = false
+                            maxLines = 1
+                            ellipsize = TextUtils.TruncateAt.END
+                        }, LinearLayout.LayoutParams(sdp(item.width), wrapContent).apply { topMargin = sdp(4) })
+                    }
+                }
+                childViews.add(posterStack)
+                row.addView(itemColumn, LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
                     if (idx > 0) leftMargin = sdp(if (item.width >= 200) 16 else 12)
                 })
             }

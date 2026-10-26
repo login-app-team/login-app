@@ -85,6 +85,7 @@ class MainActivity : AppCompatActivity() {
         updatedAt = RecordRepository.formatSavedAt(latestRecordAt),
         posterRes = 0,
         year = releaseYear?.toString() ?: "",
+        genre = genre ?: genres?.split(",")?.firstOrNull()?.trim() ?: "",
         contentId = contentId,
         posterUrl = posterUrl
     )

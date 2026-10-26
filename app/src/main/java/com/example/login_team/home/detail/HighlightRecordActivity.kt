@@ -140,11 +140,12 @@ class HighlightRecordActivity : AppCompatActivity() {
             findViewById<EditText>(R.id.etComment).setText(originalComment)
 
             // 시간 파싱: "00:00 ~ 00:00"/"00:00 - 00:00"(시작+종료) 또는 "00:00"(시작만, 종료 시간
-            // 없이 저장된 기존 명장면) 모두 처리. 시작만 있을 때도 시작 칸은 채워야 저장 시 0으로
-            // 덮어쓰지 않는다(종료 시간 없는 기록을 열었을 때 생기던 초기화 버그).
+            // 없이 저장된 기존 명장면) 모두 처리. 60분 넘는 값은 "H:MM:SS"로 저장되므로 함께 처리
+            // (분 칸은 합산한 총 분으로 환산해 보여준다). 시작만 있을 때도 시작 칸은 채워야 저장 시
+            // 0으로 덮어쓰지 않는다(종료 시간 없는 기록을 열었을 때 생기던 초기화 버그).
             val parts = originalTimeRange.split(Regex(" [~\\-] "))
-            parts.getOrNull(0)?.split(":")?.let { if (it.size == 2) { tvStartMin.text = it[0]; tvStartSec.text = it[1] } }
-            parts.getOrNull(1)?.split(":")?.let { if (it.size == 2) { tvEndMin.text = it[0]; tvEndSec.text = it[1] } }
+            parts.getOrNull(0)?.let { parseTimeToFields(it) }?.let { (m, s) -> tvStartMin.text = m; tvStartSec.text = s }
+            parts.getOrNull(1)?.let { parseTimeToFields(it) }?.let { (m, s) -> tvEndMin.text = m; tvEndSec.text = s }
 
             // 화수 복원
             if (originalEpisode.isNotEmpty()) {
@@ -255,21 +256,36 @@ class HighlightRecordActivity : AppCompatActivity() {
             attributes = lp
         }
 
+        val isMinuteField = target === tvStartMin || target === tvEndMin
+        val maxValue = if (isMinuteField) 999 else 59
+
         val etTime = dialog.findViewById<EditText>(R.id.etTimeInput).apply {
             setText(target.text)
+            filters = arrayOf(android.text.InputFilter.LengthFilter(if (isMinuteField) 3 else 2))
             selectAll()
         }
 
         dialog.findViewById<View>(R.id.btnCloseTimeDialog).setOnClickListener { dialog.dismiss() }
         dialog.findViewById<View>(R.id.btnTimeCancel).setOnClickListener { dialog.dismiss() }
         dialog.findViewById<View>(R.id.btnTimeConfirm).setOnClickListener {
-            val value = etTime.text.toString().toIntOrNull()?.coerceIn(0, 59) ?: 0
+            val value = etTime.text.toString().toIntOrNull()?.coerceIn(0, maxValue) ?: 0
             target.text = value.toString().padStart(2, '0')
             setActiveTimeField(target)
             dialog.dismiss()
         }
 
         dialog.show()
+    }
+
+    // "MM:SS" 또는 "H:MM:SS"를 (분 칸, 초 칸) 텍스트 쌍으로 변환. 분 칸은 시간을 합산한 총 분이다
+    // (예: "1:15:00" → "75", "00"). 타임라인 캡처 자동 입력도 같은 형식("1:02:27")을 기대한다.
+    private fun parseTimeToFields(time: String): Pair<String, String>? {
+        val nums = time.split(":").mapNotNull { it.toIntOrNull() }
+        return when (nums.size) {
+            3 -> Pair((nums[0] * 60 + nums[1]).toString(), nums[2].toString().padStart(2, '0'))
+            2 -> Pair(nums[0].toString(), nums[1].toString().padStart(2, '0'))
+            else -> null
+        }
     }
 
     private fun setActiveTimeField(target: TextView) {

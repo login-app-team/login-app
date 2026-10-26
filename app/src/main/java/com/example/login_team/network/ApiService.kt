@@ -24,6 +24,40 @@ interface ApiService {
         @Body body: SocialSignupRequest
     ): Response<AuthSessionBody>
 
+    // ─── 구글 로그인 (FRONT_GOOGLE_LOGIN.md) ───
+    @POST("auth/social/google")
+    suspend fun googleLogin(
+        @Body body: GoogleLoginRequest
+    ): Response<AuthSessionBody>
+
+    // ─── 네이버 로그인 (FRONT_NAVER_LOGIN.md) ───
+    @POST("auth/social/naver")
+    suspend fun naverLogin(
+        @Body body: NaverLoginRequest
+    ): Response<AuthSessionBody>
+
+    // ─── 이메일 로그인/가입/재설정 (FRONT_EMAIL_LOGIN.md) ───
+    @POST("auth/email/signup/send-code")
+    suspend fun emailSignupSendCode(@Body body: EmailRequest): Response<EmailCodeSentBody>
+
+    @POST("auth/email/signup/verify-code")
+    suspend fun emailSignupVerifyCode(@Body body: EmailCodeVerifyRequest): Response<EmailVerificationTokenBody>
+
+    @POST("auth/email/signup")
+    suspend fun emailSignup(@Body body: EmailSignupRequest): Response<AuthSessionBody>
+
+    @POST("auth/email/login")
+    suspend fun emailLogin(@Body body: EmailLoginRequest): Response<AuthSessionBody>
+
+    @POST("auth/email/password/send-code")
+    suspend fun emailPasswordSendCode(@Body body: EmailRequest): Response<EmailCodeSentBody>
+
+    @POST("auth/email/password/verify-code")
+    suspend fun emailPasswordVerifyCode(@Body body: EmailCodeVerifyRequest): Response<EmailVerificationTokenBody>
+
+    @POST("auth/email/password/reset")
+    suspend fun emailPasswordReset(@Body body: EmailPasswordResetRequest): Response<SuccessResponse>
+
     @POST("auth/token/refresh")
     suspend fun refreshToken(
         @Body body: TokenRefreshRequest
@@ -49,7 +83,13 @@ interface ApiService {
 
     // ─── 홈 ───
     @GET("home")
-    suspend fun getHome(): Response<HomeResponse>
+    suspend fun getHome(
+        @Query("layout") layout: String? = null
+    ): Response<HomeResponse>
+
+    // ─── 추천 탭 (FRONT_HOME_EXPLORE.md) ───
+    @GET("recommendations/explore")
+    suspend fun getExploreRecommendations(): Response<ExploreResponse>
 
     // ─── 온보딩 ───
     @GET("onboarding")

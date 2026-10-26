@@ -154,6 +154,8 @@ data class RecordedContentDto(
     val releaseYear: Int? = null,
     val overview: String? = null,
     val posterUrl: String? = null,
+    val genre: String? = null,
+    val genres: String? = null,
     val totalRecordCount: Int = 0,
     val overallReviewCount: Int = 0,
     val sceneRecordCount: Int = 0,
