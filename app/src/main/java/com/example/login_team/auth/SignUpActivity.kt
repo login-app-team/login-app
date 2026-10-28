@@ -9,6 +9,7 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -28,11 +29,18 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.login_team.R
 import com.example.login_team.common.AuthRepository
+import com.example.login_team.common.KeyboardUtils
 import com.example.login_team.common.expandTouchArea
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
 class SignUpActivity : AppCompatActivity() {
+
+    // 화면 아무 데나(EditText 바깥) 누르면 키보드가 내려가게.
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        KeyboardUtils.dismissIfTouchedOutside(this, ev)
+        return super.dispatchTouchEvent(ev)
+    }
 
     private lateinit var root: FrameLayout
     private var statusBarInset = 0
@@ -342,8 +350,9 @@ class SignUpActivity : AppCompatActivity() {
                 is AuthRepository.AuthResult.ApiError -> {
                     val message = when (result.code) {
                         "INVALID_EMAIL" -> "이메일 형식을 확인해 주세요"
-                        "OTP_RESEND_LIMITED" -> "잠시 후 다시 시도해 주세요"
-                        "MAIL_NOT_CONFIGURED", "MAIL_DELIVERY_FAILED" ->
+                        "OTP_RESEND_LIMITED" -> "인증번호는 60초 뒤에 다시 보낼 수 있어요"
+                        "MAIL_DELIVERY_FAILED" -> "인증 메일 발송에 실패했어요. 잠시 후 다시 시도해 주세요"
+                        "MAIL_NOT_CONFIGURED" ->
                             "이메일 가입은 준비 중이에요. 카카오·구글·네이버로 로그인해 주세요"
                         else -> result.message ?: "인증번호 발송에 실패했어요"
                     }
@@ -431,8 +440,8 @@ class SignUpActivity : AppCompatActivity() {
 
     // ─── 성별 ───
     private fun genderLabel(code: String?): String? = when (code) {
-        "F" -> "여성"
-        "M" -> "남성"
+        "FEMALE" -> "여성"
+        "MALE" -> "남성"
         else -> null
     }
 
@@ -468,7 +477,8 @@ class SignUpActivity : AppCompatActivity() {
 
     private fun showGenderPicker() {
         showListPicker(listOf("여성", "남성")) { picked ->
-            selectedGender = if (picked == "여성") "F" else "M"
+            // 서버는 성별로 MALE/FEMALE/OTHER/UNSPECIFIED만 받는다 — "F"/"M"처럼 줄여 보내면 INVALID_GENDER.
+            selectedGender = if (picked == "여성") "FEMALE" else "MALE"
             genderText.text = picked
             genderText.setTextColor(Color.parseColor("#E7E7E7"))
             if (revealStep == 5) {

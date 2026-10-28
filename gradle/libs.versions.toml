@@ -16,6 +16,8 @@ coil = "2.7.0"
 securityCrypto = "1.1.0"
 mockwebserver = "4.12.0"
 kakaoSdk = "2.20.6"
+recyclerview = "1.4.0"
+mlkitTextRecognition = "16.0.1"
 
 [libraries]
 retrofit = { group = "com.squareup.retrofit2", name = "retrofit", version.ref = "retrofit" }
@@ -35,6 +37,8 @@ androidx-constraintlayout = { group = "androidx.constraintlayout", name = "const
 androidx-security-crypto = { group = "androidx.security", name = "security-crypto", version.ref = "securityCrypto" }
 okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver", version.ref = "mockwebserver" }
 kakao-sdk-user = { group = "com.kakao.sdk", name = "v2-user", version.ref = "kakaoSdk" }
+androidx-recyclerview = { group = "androidx.recyclerview", name = "recyclerview", version.ref = "recyclerview" }
+mlkit-text-recognition = { group = "com.google.mlkit", name = "text-recognition", version.ref = "mlkitTextRecognition" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

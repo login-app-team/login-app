@@ -405,13 +405,14 @@ class TourActivity : AppCompatActivity() {
                 }
             }
         }
+        // 피그마 CSS(top: -25.17%)는 이미지 자체 높이가 아니라 "담는 틀"(이 뷰) 높이 기준이다.
+        // 전에는 확대된 이미지 높이(800*scale) 기준으로 계산해서 실제보다 더 아래쪽을 보여줬고,
+        // 그 결과 인사말 텍스트가 더 위로 당겨져 마스코트 배지와 겹쳐 보였다.
         mockupImage.doOnLayout { view ->
             val scale = view.width / 360f
-            val renderedHeight = 800f * scale
-            val offsetY = -0.2517f * renderedHeight
             (view as ImageView).imageMatrix = Matrix().apply {
                 setScale(scale, scale)
-                postTranslate(0f, offsetY)
+                postTranslate(0f, -0.2517f * view.height)
             }
         }
         root.addView(
@@ -440,15 +441,17 @@ class TourActivity : AppCompatActivity() {
         })
     }
 
+    // 피그마 node 2517:7598/7599: 홈 챗봇 FAB와 같은 새 마스코트 아이콘(ic_chatbot_fab)으로 교체.
+    // 배지 배경도 반투명(rgba(59,59,62,0.5))으로 맞춰서 뒤 목업 스크린샷이 비친다.
     private fun mascotBadge(): View {
         return FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#58585D"))
+                setColor(Color.argb(128, 59, 59, 62))
                 setStroke(sdp(1), Color.parseColor("#DAFF9E"))
             }
             addView(ImageView(this@TourActivity).apply {
-                setImageResource(R.drawable.home_fab_mascot)
+                setImageResource(R.drawable.ic_chatbot_fab)
             }, FrameLayout.LayoutParams(sdp(80), sdp(81), Gravity.CENTER))
         }
     }

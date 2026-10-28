@@ -7,6 +7,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.InputType
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.ViewGroup
 import android.view.Window
 import android.widget.EditText
@@ -21,12 +22,19 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.login_team.common.AuthRepository
+import com.example.login_team.common.KeyboardUtils
 import kotlinx.coroutines.launch
 
 // 카카오 로그인 결과가 requiresSignup=true일 때 들어오는 이름(서버 필드명은 nickname) 입력 화면
 // (KAKAO_LOGIN_SIGNUP_API_SPEC.md 4, 5, 11번). 이 화면에 있는 동안은 로그인이 완료된
 // 상태가 아니므로, 뒤로 가기로 홈에 진입하지 않도록 뒤로 가기는 로그인 화면으로 되돌린다.
 class SocialSignupActivity : AppCompatActivity() {
+
+    // 화면 아무 데나(EditText 바깥) 누르면 키보드가 내려가게.
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        KeyboardUtils.dismissIfTouchedOutside(this, ev)
+        return super.dispatchTouchEvent(ev)
+    }
 
     companion object {
         const val EXTRA_SOCIAL_SIGNUP_TOKEN = "extra_social_signup_token"

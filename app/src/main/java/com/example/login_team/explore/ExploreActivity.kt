@@ -13,7 +13,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.text.TextUtils
 import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
@@ -42,6 +41,7 @@ import com.example.login_team.R
 import com.example.login_team.common.AuthRepository
 import com.example.login_team.common.AuthTokenStore
 import com.example.login_team.common.NavBarHelper
+import com.example.login_team.common.RecordRepository
 import com.example.login_team.home.ChatbotActivity
 import com.example.login_team.home.detail.ContentDetailActivity
 import com.example.login_team.home.detail.DramaDetailActivity
@@ -151,10 +151,10 @@ class ExploreActivity : AppCompatActivity() {
     // 서버 응답이 오기 전까지는 더미 포스터를 보여주지 않는다(빈 섹션으로 둔다).
     // status가 OK인 섹션만 담는다(FRONT_HOME_EXPLORE.md 3-1). 첫 번째가 히어로 캐러셀.
     private var displaySections: List<SectionUi> = emptyList()
-    // recordStatus가 RECORD_REQUIRED면 2~5번 섹션을 하나의 엠티뷰로 합쳐 보여준다.
-    private var recordRequiredMessage: String? = null
-    private var exploreHeaderTitle: String? = null
     private var contentsLoaded = false
+    // 기록이 하나도 없을 때만 하단 엠티뷰를 보여준다. 확인 전엔 true로 둬서(엠티뷰 숨김)
+    // 기록이 있는 사용자 화면에 잠깐 떴다 사라지는 깜빡임을 막는다.
+    private var hasAnyRecords = true
 
     private lateinit var root: FrameLayout
     private lateinit var heroImageView: ImageView
@@ -191,11 +191,24 @@ class ExploreActivity : AppCompatActivity() {
         }
         buildUI()
         loadRecommendedContents()
+        loadHasAnyRecords()
+    }
+
+    // 명장면/총평/회차 기록이 하나라도 있는 콘텐츠가 있는지 확인한다. getRecordedContents()는
+    // 이미 아카이빙 화면에서 쓰는, 기록이 있는 콘텐츠만 모아 주는 API라 이걸로 판단한다
+    // (추천 응답의 recordStatus는 취향 선택만으로도 섹션이 채워져 신뢰할 수 없었다).
+    private fun loadHasAnyRecords() {
+        lifecycleScope.launch {
+            hasAnyRecords = RecordRepository.getRecordedContents().isNotEmpty()
+            if (::root.isInitialized) buildUI()
+        }
     }
 
     override fun onResume() {
         super.onResume()
         refreshGreeting()
+        // 기록 화면에서 돌아왔을 때 방금 남긴 기록이 바로 반영되게(엠티뷰가 안 사라지는 문제 방지).
+        loadHasAnyRecords()
     }
 
     // 실패하면 마지막 값(로그인 시 캐시된 닉네임)을 그대로 유지한다.
@@ -221,12 +234,8 @@ class ExploreActivity : AppCompatActivity() {
                 if (data == null) {
                     Log.e("ExploreActivity", "explore API error: HTTP ${response.code()}")
                     displaySections = emptyList()
-                    recordRequiredMessage = null
-                    exploreHeaderTitle = null
                     return@launch
                 }
-
-                exploreHeaderTitle = data.header?.title
 
                 // status가 OK인 섹션만, 순서 그대로 그린다. 첫 섹션은 히어로 캐러셀(큰 포스터),
                 // 나머지는 가로 줄(작은 포스터)이다.
@@ -244,17 +253,9 @@ class ExploreActivity : AppCompatActivity() {
                         isHero = isHero
                     )
                 }
-
-                // 기록이 없는 사용자는 2~5번 섹션이 모두 RECORD_REQUIRED라, 하나로 합쳐서 보여준다.
-                recordRequiredMessage = if (data.recordStatus == "RECORD_REQUIRED") {
-                    data.sections.firstOrNull { it.status == "RECORD_REQUIRED" }?.emptyMessage
-                        ?: "작품을 기록하면 나만을 위한 추천이 열려요"
-                } else null
             } catch (e: Exception) {
                 Log.e("ExploreActivity", "explore API error: ${e.message}", e)
                 displaySections = emptyList()
-                recordRequiredMessage = null
-                exploreHeaderTitle = null
             } finally {
                 contentsLoaded = true
                 if (::root.isInitialized) buildUI()
@@ -280,15 +281,6 @@ class ExploreActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
         }
 
-        exploreHeaderTitle?.takeIf { it.isNotBlank() }?.let { bannerText ->
-            contentCol.addView(
-                headerBanner(bannerText),
-                lpVertical(matchParent, wrapContent).apply {
-                    leftMargin = sdp(16); rightMargin = sdp(16); topMargin = sdp(4)
-                }
-            )
-        }
-
         displaySections.forEachIndexed { idx, sec ->
             contentCol.addView(
                 section(
@@ -297,16 +289,17 @@ class ExploreActivity : AppCompatActivity() {
                     onFocusChange = if (sec.isHero) ::scheduleHeroUpdate else null
                 ),
                 lpVertical(matchParent, wrapContent).apply {
-                    topMargin = if (idx == 0 && exploreHeaderTitle.isNullOrBlank()) 0 else sdp(31)
+                    topMargin = if (idx == 0) 0 else sdp(31)
                 }
             )
         }
 
-        recordRequiredMessage?.let { message ->
+        // 기록이 하나도 없을 때만 페이지 맨 아래에 보여준다.
+        if (!hasAnyRecords) {
             contentCol.addView(
-                recordRequiredCard(message),
+                recordRequiredCard("작품을 기록하면 나만을 위한 콘텐츠가 추천돼요"),
                 lpVertical(matchParent, wrapContent).apply {
-                    topMargin = if (displaySections.isEmpty() && exploreHeaderTitle.isNullOrBlank()) 0 else sdp(31)
+                    topMargin = if (displaySections.isEmpty()) 0 else sdp(31)
                     leftMargin = sdp(16); rightMargin = sdp(16)
                 }
             )
@@ -340,12 +333,31 @@ class ExploreActivity : AppCompatActivity() {
         })
     }
 
-    // 피그마 node 1817:3962: 뒤 배경이 더 비치도록 반투명(60%)으로 조정
+    // 피그마 node 2563:5859: 밝은 반투명 회색(#E7E7E7 60%) + 옅은 테두리(#E5E5E5) + 살짝 블러.
     private fun chatbotFab(): View {
-        return FrameLayout(this).apply {
-            background = GradientDrawable().apply {
+        return BlurView(this).apply {
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setOval(0, 0, view.width, view.height)
+                }
+            }
+            clipToOutline = true
+            foreground = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.argb(153, 59, 59, 62))
+                setColor(Color.TRANSPARENT)
+                setStroke(sdp(1), Color.parseColor("#E5E5E5"))
+            }
+            doOnAttach {
+                val algorithm: BlurAlgorithm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    RenderEffectBlur()
+                } else {
+                    @Suppress("DEPRECATION")
+                    RenderScriptBlur(this@ExploreActivity)
+                }
+                setupWith(root, algorithm)
+                    .setBlurRadius(2f)
+                    .setBlurAutoUpdate(true)
+                    .setOverlayColor(Color.argb(153, 231, 231, 231))
             }
             isClickable = true
             isFocusable = true
@@ -516,35 +528,13 @@ class ExploreActivity : AppCompatActivity() {
         }
     }
 
-    private fun ottBadge(text: String): TextView {
-        return TextView(this).apply {
-            this.text = text
-            setTextColor(Color.WHITE)
-            textSize = ssp(8)
-            includeFontPadding = false
-            setPadding(sdp(6), sdp(2), sdp(6), sdp(2))
-            background = GradientDrawable().apply {
-                setColor(Color.argb(204, 33, 33, 33))
-                cornerRadius = sdp(999).toFloat()
-            }
-        }
-    }
-
-    // 추천 탭 헤더 배너: header.title (예: "왓챠에서 바로 볼 수 있는 작품만 골랐어요")
-    private fun headerBanner(text: String): TextView {
-        return TextView(this).apply {
-            this.text = text
-            setTextColor(Color.parseColor("#B5B5B5"))
-            textSize = ssp(13)
-            includeFontPadding = false
-        }
-    }
-
-    // recordStatus == RECORD_REQUIRED일 때 2~5번 섹션을 하나로 합쳐 보여주는 엠티뷰.
+    // 기록이 하나도 없을 때(hasAnyRecords == false) 페이지 맨 아래 보여주는 엠티뷰.
     private fun recordRequiredCard(message: String): View {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
+            gravity = Gravity.CENTER
+            // 버튼이 있었을 때와 같은 카드 높이를 유지하고, 그 안에서 멘트를 가운데로 둔다.
+            minimumHeight = sdp(112)
             setPadding(sdp(24), sdp(24), sdp(24), sdp(24))
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#3B3B3E"))
@@ -553,28 +543,10 @@ class ExploreActivity : AppCompatActivity() {
             addView(TextView(this@ExploreActivity).apply {
                 this.text = message
                 setTextColor(Color.parseColor("#FEFEFE"))
-                textSize = ssp(14)
+                textSize = ssp(12)
                 gravity = Gravity.CENTER
                 includeFontPadding = false
             }, lpVertical(matchParent, wrapContent))
-            addView(TextView(this@ExploreActivity).apply {
-                text = "기록하러 가기"
-                setTextColor(Color.parseColor("#212121"))
-                textSize = ssp(14)
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                gravity = Gravity.CENTER
-                includeFontPadding = false
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#DAFF9E"))
-                    cornerRadius = sdp(999).toFloat()
-                }
-                setPadding(sdp(20), sdp(10), sdp(20), sdp(10))
-                isClickable = true
-                isFocusable = true
-                setOnClickListener {
-                    startActivity(Intent(this@ExploreActivity, com.example.login_team.search.SearchActivity::class.java))
-                }
-            }, lpVertical(wrapContent, wrapContent).apply { topMargin = sdp(16) })
         }
     }
 
@@ -650,38 +622,19 @@ class ExploreActivity : AppCompatActivity() {
                         }
                     }
                 }
-                // OTT 배지: AVAILABLE(고른 OTT 이름)/UNKNOWN("OTT 확인 중")만 표시, null이면 생략(3-2).
-                val badgeText = when (item.ottStatus) {
-                    "AVAILABLE" -> item.ottNames.firstOrNull()
-                    "UNKNOWN" -> "OTT 확인 중"
-                    else -> null
-                }
+                // 포스터만 보여준다 — 왼쪽 하단 OTT(넷플릭스 등) 배지는 넣지 않는다.
                 val posterStack = FrameLayout(this@ExploreActivity).apply {
                     addView(iv, FrameLayout.LayoutParams(matchParent, matchParent))
-                    if (!badgeText.isNullOrBlank()) {
-                        addView(ottBadge(badgeText), FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.BOTTOM or Gravity.START).apply {
-                            leftMargin = sdp(6); bottomMargin = sdp(6)
-                        })
-                    }
                     if (item.contentId > 0) {
                         isClickable = true
                         isFocusable = true
                         setOnClickListener { openContentDetail(item) }
                     }
                 }
+                // 포스터만 보여준다 — 아래 장르/추천 사유 캡션은 넣지 않는다.
                 val itemColumn = LinearLayout(this@ExploreActivity).apply {
                     orientation = LinearLayout.VERTICAL
                     addView(posterStack, LinearLayout.LayoutParams(sdp(item.width), sdp(item.height)))
-                    if (!item.reason.isNullOrBlank()) {
-                        addView(TextView(this@ExploreActivity).apply {
-                            text = item.reason
-                            setTextColor(Color.parseColor("#B5B5B5"))
-                            textSize = ssp(10)
-                            includeFontPadding = false
-                            maxLines = 1
-                            ellipsize = TextUtils.TruncateAt.END
-                        }, LinearLayout.LayoutParams(sdp(item.width), wrapContent).apply { topMargin = sdp(4) })
-                    }
                 }
                 childViews.add(posterStack)
                 row.addView(itemColumn, LinearLayout.LayoutParams(wrapContent, wrapContent).apply {

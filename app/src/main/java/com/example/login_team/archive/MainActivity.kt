@@ -3,6 +3,7 @@ package com.example.login_team.archive
 import android.graphics.Color
 import android.os.Bundle
 import android.util.Log
+import android.view.MotionEvent
 import android.view.Window
 import android.widget.FrameLayout
 import androidx.appcompat.app.AppCompatActivity
@@ -14,12 +15,19 @@ import androidx.lifecycle.lifecycleScope
 import com.example.login_team.common.ArchiveItem
 import com.example.login_team.common.ArchiveStatus
 import com.example.login_team.common.ContentType
+import com.example.login_team.common.KeyboardUtils
 import com.example.login_team.common.RecordRepository
 import com.example.login_team.network.RecordedContentDto
 import com.example.login_team.R
 import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
+
+    // 화면 아무 데나(EditText 바깥) 누르면 키보드가 내려가게.
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        KeyboardUtils.dismissIfTouchedOutside(this, ev)
+        return super.dispatchTouchEvent(ev)
+    }
     private lateinit var root: FrameLayout
     private var statusBarInset = 0
     private var navigationBarInset = 0

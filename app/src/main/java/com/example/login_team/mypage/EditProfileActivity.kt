@@ -7,6 +7,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -29,11 +30,18 @@ import com.example.login_team.auth.LoginActivity
 import com.example.login_team.common.AuthRepository
 import com.example.login_team.common.AuthTokenStore
 import com.example.login_team.common.AvatarHelper
+import com.example.login_team.common.KeyboardUtils
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
 // PATCH/DELETE /api/auth/me로 실제 서버에 저장되는 내 정보 수정 화면.
 class EditProfileActivity : AppCompatActivity() {
+
+    // 화면 아무 데나(EditText 바깥) 누르면 키보드가 내려가게.
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        KeyboardUtils.dismissIfTouchedOutside(this, ev)
+        return super.dispatchTouchEvent(ev)
+    }
 
     private lateinit var root: FrameLayout
     private var statusBarInset = 0

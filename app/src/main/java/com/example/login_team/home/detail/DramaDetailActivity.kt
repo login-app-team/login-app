@@ -224,13 +224,18 @@ class DramaDetailActivity : AppCompatActivity() {
             bindVideoCard(R.id.cardVideo1, R.id.ivVideoThumb1, R.id.tvVideo1Title, R.id.tvVideo1Subtitle, videos.getOrNull(0))
             bindVideoCard(R.id.cardVideo2, R.id.ivVideoThumb2, R.id.tvVideo2Title, R.id.tvVideo2Subtitle, videos.getOrNull(1))
 
+            // 연령 등급이 없는 콘텐츠(예: 더 사이클)는 뱃지와 구분점(·)을 같이 숨기고
+            // 상영 날짜만 보여준다 — 뱃지만 숨기면 "· 2026-09-24"처럼 점만 남는다.
             val ratingDrawable = RatingBadge.drawableFor(detail?.content?.ageRating?.code)
             val ivRating = findViewById<ImageView>(R.id.ivRating)
+            val tvRatingDot = findViewById<TextView>(R.id.tvRatingDot)
             if (ratingDrawable != null) {
                 ivRating.setImageResource(ratingDrawable)
                 ivRating.visibility = View.VISIBLE
+                tvRatingDot.visibility = View.VISIBLE
             } else {
                 ivRating.visibility = View.GONE
+                tvRatingDot.visibility = View.GONE
             }
 
             bindOttProviders(detail?.ottProviders.orEmpty())
@@ -465,9 +470,6 @@ class DramaDetailActivity : AppCompatActivity() {
                     outline.setRoundRect(0, 0, view.width, view.height, dp(12).toFloat())
                 }
             }
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { onClick() }
 
             addView(ImageView(this@DramaDetailActivity).apply {
                 setImageResource(R.drawable.home_empty_record_ghost)
@@ -503,6 +505,9 @@ class DramaDetailActivity : AppCompatActivity() {
                     shape = GradientDrawable.OVAL
                     setColor(Color.parseColor("#FEFEFE"))
                 }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { onClick() }
                 addView(ImageView(this@DramaDetailActivity).apply {
                     setImageResource(R.drawable.ic_arrow_forward)
                 }, FrameLayout.LayoutParams(dp(20), dp(20), Gravity.CENTER))
@@ -673,8 +678,9 @@ class DramaDetailActivity : AppCompatActivity() {
         }
     }
 
+    // 마이페이지 "좋아요한 콘텐츠"와 같은 코랄(#FF7C73)로 맞춘다.
     private fun applyFavoriteColor(heart: ImageView) {
-        heart.setColorFilter(Color.parseColor(if (isFavorite) "#DAFF9E" else "#9F9FA1"))
+        heart.setColorFilter(Color.parseColor(if (isFavorite) "#FF7C73" else "#9F9FA1"))
     }
 
     private fun toggleFavorite(heart: ImageView) {

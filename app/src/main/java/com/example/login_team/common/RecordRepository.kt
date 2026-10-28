@@ -95,7 +95,10 @@ object RecordRepository {
         val comment: String,
         val episode: String,
         val savedAt: String,
-        val photoUri: String = ""
+        val photoUri: String = "",
+        // ISO-8601(UTC, 'Z') 원본 생성 시각. 드롭다운 "최신순/과거순" 정렬에만 쓴다 — 문자열
+        // 그대로 비교해도 ISO-8601 형식이라 시간순 정렬이 된다(디스플레이용 savedAt은 일 단위라 부족).
+        val createdAt: String = ""
     )
 
     data class ReviewRecord(
@@ -119,6 +122,8 @@ object RecordRepository {
 
     suspend fun saveHighlight(contentId: Int, r: HighlightRecord): Boolean {
         return try {
+            // 사진은 재생 시간을 읽어내는 용도로만 쓰고 서버에는 올리지 않는다(기기 로컬 URI라
+            // imageUrl로 보내도 서버가 못 읽는다).
             val response = ApiClient.service.createSceneRecord(
                 contentId,
                 SceneRecordCreateRequest(
@@ -126,7 +131,6 @@ object RecordRepository {
                     sceneTitle = r.sceneName,
                     sceneTime = startTimeToSeconds(r.timeRange),
                     sceneEndTime = endTimeToSeconds(r.timeRange),
-                    imageUrl = r.photoUri.ifBlank { null },
                     oneLineReview = r.comment.ifBlank { null }
                 )
             )
@@ -151,7 +155,8 @@ object RecordRepository {
                     comment = dto.oneLineReview ?: "",
                     episode = episodeNumberToLabel(dto.episodeNumber),
                     savedAt = formatSavedAt(dto.createdAt),
-                    photoUri = dto.imageUrl ?: ""
+                    photoUri = dto.imageUrl ?: "",
+                    createdAt = dto.createdAt ?: ""
                 )
             }
         } catch (e: Exception) {
@@ -169,7 +174,6 @@ object RecordRepository {
                     sceneTitle = updated.sceneName,
                     sceneTime = startTimeToSeconds(updated.timeRange),
                     sceneEndTime = endTimeToSeconds(updated.timeRange),
-                    imageUrl = updated.photoUri.ifBlank { null },
                     oneLineReview = updated.comment.ifBlank { null }
                 )
             )

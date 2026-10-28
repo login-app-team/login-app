@@ -45,4 +45,5 @@
         <item name="android:contentDescription">@null</item>
         <item name="android:scaleType">center</item>
     </style>
+
 </resources>
