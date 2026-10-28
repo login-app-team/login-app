@@ -28,6 +28,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import coil.load
 import com.example.login_team.R
@@ -234,6 +235,8 @@ class HighlightRecordActivity : AppCompatActivity() {
     }
 
     // "MM:SS"/"H:MM:SS"를 시작 시간 칸(시간/분)에 채운다. 초 단위는 버린다(화면에 초 칸이 없음).
+    // 끝 시간도 일단 같은 값으로 채워둔다 — 사용자가 실제 끝 시간을 보고 직접 고치는 게
+    // 비어있는 채로 두는 것보다 편해서(끝 시간만 따로 알아낼 방법이 없음).
     private fun applyRecognizedStartTime(timeText: String) {
         val nums = timeText.split(":").mapNotNull { it.toIntOrNull() }
         val totalMinutes = when (nums.size) {
@@ -241,9 +244,13 @@ class HighlightRecordActivity : AppCompatActivity() {
             2 -> nums[0]
             else -> null
         } ?: run { showTimeNotFoundNotice(); return }
-        tvStartHour.text = (totalMinutes / 60).toString().padStart(2, '0')
-        tvStartMinute.text = (totalMinutes % 60).toString().padStart(2, '0')
-        setActiveTimeGroup(tvStartHour, tvStartMinute)
+        val hourText = (totalMinutes / 60).toString().padStart(2, '0')
+        val minuteText = (totalMinutes % 60).toString().padStart(2, '0')
+        tvStartHour.text = hourText
+        tvStartMinute.text = minuteText
+        tvEndHour.text = hourText
+        tvEndMinute.text = minuteText
+        setActiveTimeGroup(tvStartHour, tvStartMinute, tvEndHour, tvEndMinute)
     }
 
     private fun showTimeNotFoundNotice() {
@@ -369,12 +376,12 @@ class HighlightRecordActivity : AppCompatActivity() {
         return Pair(nums[0].toString(), nums[1].toString().padStart(2, '0'))
     }
 
-    private fun setActiveTimeGroup(hourView: TextView, minuteView: TextView) {
+    private fun setActiveTimeGroup(vararg views: TextView) {
         listOf(tvStartHour, tvStartMinute, tvEndHour, tvEndMinute).forEach {
             it.setTextColor(Color.parseColor("#E7E7E7"))
             it.paintFlags = it.paintFlags and Paint.UNDERLINE_TEXT_FLAG.inv()
         }
-        listOf(hourView, minuteView).forEach {
+        views.forEach {
             it.setTextColor(Color.parseColor("#DAFF9E"))
             it.paintFlags = it.paintFlags or Paint.UNDERLINE_TEXT_FLAG
         }
@@ -411,6 +418,9 @@ class HighlightRecordActivity : AppCompatActivity() {
         dialog.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
             setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+            // 액티비티 창과 같은 엣지투엣지 좌표계로 맞춘다 — 안 맞추면 다이얼로그 쪽만 상태바
+            // 높이만큼 안으로 들어와서, 칩 바로 아래 계산한 좌표가 아래로 밀려 보인다.
+            WindowCompat.setDecorFitsSystemWindows(this, false)
         }
         dialog.findViewById<View>(R.id.popupRoot).setOnClickListener { dialog.dismiss() }
 
@@ -419,7 +429,11 @@ class HighlightRecordActivity : AppCompatActivity() {
         anchor.getLocationInWindow(anchorLoc)
         val rootLoc = IntArray(2)
         rootLayout.getLocationInWindow(rootLoc)
-        val anchorTop = anchorLoc[1] - rootLoc[1] + anchor.height + dp(4)
+        val anchorTop = anchorLoc[1] - rootLoc[1] + anchor.height
+        // 칩 바로 아래, 칩 중심에 맞춰서 뜨도록 — 화면 가장자리에 걸리면 안으로 당긴다.
+        val cardWidth = dp(104)
+        val anchorLeft = (anchorLoc[0] - rootLoc[0] + anchor.width / 2 - cardWidth / 2)
+            .coerceIn(dp(8), (rootLayout.width - cardWidth - dp(8)).coerceAtLeast(dp(8)))
 
         val container = dialog.findViewById<LinearLayout>(R.id.episodeContainer)
         // 수정 모드에서 기존 선택값이 totalEpisodes 범위 밖이면(과거에 16화 기준으로 저장된 기록)
@@ -449,6 +463,7 @@ class HighlightRecordActivity : AppCompatActivity() {
         val card = dialog.findViewById<View>(R.id.episodeCard)
         card.layoutParams = (card.layoutParams as FrameLayout.LayoutParams).apply {
             topMargin = anchorTop
+            leftMargin = anchorLeft
             height = rowHeight * minOf(lastEpisode, 5)
         }
 

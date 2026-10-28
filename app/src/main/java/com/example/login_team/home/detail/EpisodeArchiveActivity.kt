@@ -154,10 +154,9 @@ class EpisodeArchiveActivity : AppCompatActivity() {
             return
         }
 
-        val latestId = episodes.firstOrNull()?.id
         items.forEachIndexed { idx, record ->
             listContainer.addView(
-                buildCard(record, isLatest = record.id == latestId),
+                buildCard(record),
                 LinearLayout.LayoutParams(matchParent, wrapContent).apply {
                     if (idx > 0) topMargin = dp(8)
                 }
@@ -168,12 +167,11 @@ class EpisodeArchiveActivity : AppCompatActivity() {
     // 피그마(node 2020:5346) 기준: 왼쪽은 노트 2줄 + 날짜ㆍ화수 + 흰 원형 화살표 버튼을 세로로
     // 쌓고, 오른쪽에 감정 마스코트(90x90)를 크게 둔다. DramaDetailActivity의 회차 카드와 같은
     // 마스코트를 쓰되, 여기서는 리스트 전용 레이아웃이라 별도로 구성한다.
-    private fun buildCard(record: RecordRepository.EpisodeRecord, isLatest: Boolean): FrameLayout {
+    private fun buildCard(record: RecordRepository.EpisodeRecord): FrameLayout {
         return FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#3B3B3E"))
                 cornerRadius = dp(12).toFloat()
-                if (isLatest) setStroke(dp(1), Color.parseColor("#DAFF9E"))
             }
             setPadding(dp(20), dp(28), dp(20), dp(28))
             isClickable = true

@@ -12,7 +12,7 @@
         android:id="@+id/episodeCard"
         android:layout_width="104dp"
         android:layout_height="wrap_content"
-        android:layout_gravity="top|center_horizontal"
+        android:layout_gravity="top|start"
         app:cardCornerRadius="12dp"
         app:cardBackgroundColor="#3B3B3E"
         app:cardElevation="8dp"

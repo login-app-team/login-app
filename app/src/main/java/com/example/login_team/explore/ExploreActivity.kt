@@ -41,6 +41,7 @@ import com.example.login_team.R
 import com.example.login_team.common.AuthRepository
 import com.example.login_team.common.AuthTokenStore
 import com.example.login_team.common.NavBarHelper
+import com.example.login_team.common.OttLogos
 import com.example.login_team.common.RecordRepository
 import com.example.login_team.home.ChatbotActivity
 import com.example.login_team.home.detail.ContentDetailActivity
@@ -209,6 +210,9 @@ class ExploreActivity : AppCompatActivity() {
         refreshGreeting()
         // 기록 화면에서 돌아왔을 때 방금 남긴 기록이 바로 반영되게(엠티뷰가 안 사라지는 문제 방지).
         loadHasAnyRecords()
+        // 마이페이지에서 자주 쓰는 OTT를 바꾸고 돌아왔을 때도 그 선택이 바로 반영되게
+        // (onCreate에서만 불렀으면 이 화면이 백스택에 남아있는 동안은 재조회가 안 됨).
+        loadRecommendedContents()
     }
 
     // 실패하면 마지막 값(로그인 시 캐시된 닉네임)을 그대로 유지한다.
@@ -297,7 +301,7 @@ class ExploreActivity : AppCompatActivity() {
         // 기록이 하나도 없을 때만 페이지 맨 아래에 보여준다.
         if (!hasAnyRecords) {
             contentCol.addView(
-                recordRequiredCard("작품을 기록하면 나만을 위한 콘텐츠가 추천돼요"),
+                recordRequiredCard(),
                 lpVertical(matchParent, wrapContent).apply {
                     topMargin = if (displaySections.isEmpty()) 0 else sdp(31)
                     leftMargin = sdp(16); rightMargin = sdp(16)
@@ -529,24 +533,46 @@ class ExploreActivity : AppCompatActivity() {
     }
 
     // 기록이 하나도 없을 때(hasAnyRecords == false) 페이지 맨 아래 보여주는 엠티뷰.
-    private fun recordRequiredCard(message: String): View {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            // 버튼이 있었을 때와 같은 카드 높이를 유지하고, 그 안에서 멘트를 가운데로 둔다.
-            minimumHeight = sdp(112)
-            setPadding(sdp(24), sdp(24), sdp(24), sdp(24))
+    // 피그마 node 2573:6199(Frame 2137078077): 328x135 카드, 우상단에 고스트 일러스트가 살짝 넘치게 걸린다.
+    private fun recordRequiredCard(): View {
+        return FrameLayout(this).apply {
+            minimumHeight = sdp(135)
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#3B3B3E"))
-                cornerRadius = sdp(16).toFloat()
+                cornerRadius = sdp(12).toFloat()
             }
-            addView(TextView(this@ExploreActivity).apply {
-                this.text = message
-                setTextColor(Color.parseColor("#FEFEFE"))
-                textSize = ssp(12)
-                gravity = Gravity.CENTER
-                includeFontPadding = false
-            }, lpVertical(matchParent, wrapContent))
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, sdp(12).toFloat())
+                }
+            }
+
+            addView(ImageView(this@ExploreActivity).apply {
+                setImageResource(R.drawable.home_empty_record_ghost)
+            }, FrameLayout.LayoutParams(sdp(168), sdp(170), Gravity.TOP or Gravity.END).apply {
+                topMargin = -sdp(17)
+                rightMargin = -sdp(43)
+            })
+
+            addView(LinearLayout(this@ExploreActivity).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(TextView(this@ExploreActivity).apply {
+                    text = "아직 기록이 없어요"
+                    setTextColor(Color.parseColor("#FEFEFE"))
+                    textSize = ssp(18)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    includeFontPadding = false
+                }, LinearLayout.LayoutParams(wrapContent, wrapContent))
+                addView(TextView(this@ExploreActivity).apply {
+                    text = "기록을 남겨주시면 취향에 맞는\n작품을 추천해 드릴게요."
+                    setTextColor(Color.parseColor("#E7E7E7"))
+                    textSize = ssp(12)
+                    includeFontPadding = false
+                }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { topMargin = sdp(12) })
+            }, FrameLayout.LayoutParams(sdp(168), wrapContent, Gravity.START or Gravity.CENTER_VERTICAL).apply {
+                leftMargin = sdp(20)
+            })
         }
     }
 
@@ -564,6 +590,9 @@ class ExploreActivity : AppCompatActivity() {
                 textSize = ssp(titleSp)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 includeFontPadding = false
+                // 〈/〉 같은 전각 괄호가 안드로이드 기본 글꼴에서 오른쪽에 여백을 먹어서
+                // "<작품명>을"처럼 조사 앞이 떨어져 보인다 — palt(없으면 halt)로 괄호 폭을 좁힌다.
+                fontFeatureSettings = "palt"
                 if (centerTitle) gravity = Gravity.CENTER_HORIZONTAL
             }, lpVertical(matchParent, wrapContent))
             addView(
@@ -584,6 +613,53 @@ class ExploreActivity : AppCompatActivity() {
                 putExtra("contentId", item.contentId)
             }
         )
+    }
+
+    // FRONT_HOME_EXPLORE.md 3-2: AVAILABLE(사용자가 고른 OTT에서 볼 수 있음)이면 그 OTT 로고를
+    // 보여주고(이름이 로고 매핑에 없거나 빈 배열이면 배지 생략), UNKNOWN(아직 확인 전)이면
+    // "확인 중" 배지, null(ottFilterApplied=false)이면 배지를 아예 넣지 않는다.
+    private fun addOttBadge(parent: FrameLayout, item: PosterItem) {
+        when (item.ottStatus) {
+            "AVAILABLE" -> {
+                val logoRes = item.ottNames.mapNotNull { OttLogos.logoFor(it) }.firstOrNull() ?: return
+                parent.addView(ImageView(this).apply {
+                    setImageResource(logoRes)
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    alpha = 0.9f
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#020202"))
+                        cornerRadius = sdp(6).toFloat()
+                    }
+                    clipToOutline = true
+                    outlineProvider = object : ViewOutlineProvider() {
+                        override fun getOutline(view: View, outline: Outline) {
+                            outline.setRoundRect(0, 0, view.width, view.height, sdp(6).toFloat())
+                        }
+                    }
+                }, FrameLayout.LayoutParams(sdp(24), sdp(24), Gravity.BOTTOM or Gravity.START).apply {
+                    leftMargin = sdp(8)
+                    bottomMargin = sdp(8)
+                })
+            }
+            "UNKNOWN" -> {
+                parent.addView(TextView(this).apply {
+                    text = "확인 중"
+                    setTextColor(Color.parseColor("#E7E7E7"))
+                    textSize = ssp(9)
+                    includeFontPadding = false
+                    gravity = Gravity.CENTER
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#020202"))
+                        cornerRadius = sdp(6).toFloat()
+                    }
+                    alpha = 0.9f
+                    setPadding(sdp(6), sdp(3), sdp(6), sdp(3))
+                }, FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.BOTTOM or Gravity.START).apply {
+                    leftMargin = sdp(8)
+                    bottomMargin = sdp(8)
+                })
+            }
+        }
     }
 
     private fun posterRow(
@@ -622,7 +698,8 @@ class ExploreActivity : AppCompatActivity() {
                         }
                     }
                 }
-                // 포스터만 보여준다 — 왼쪽 하단 OTT(넷플릭스 등) 배지는 넣지 않는다.
+                // 피그마 node 2573:6753: 그리드(히어로가 아닌) 포스터 왼쪽 하단에 작은 OTT 정보
+                // 배지. 히어로 캐러셀(item.width>=200)에는 배지를 넣지 않는다(피그마에도 없음).
                 val posterStack = FrameLayout(this@ExploreActivity).apply {
                     addView(iv, FrameLayout.LayoutParams(matchParent, matchParent))
                     if (item.contentId > 0) {
@@ -630,6 +707,7 @@ class ExploreActivity : AppCompatActivity() {
                         isFocusable = true
                         setOnClickListener { openContentDetail(item) }
                     }
+                    if (item.width < 200) addOttBadge(this, item)
                 }
                 // 포스터만 보여준다 — 아래 장르/추천 사유 캡션은 넣지 않는다.
                 val itemColumn = LinearLayout(this@ExploreActivity).apply {

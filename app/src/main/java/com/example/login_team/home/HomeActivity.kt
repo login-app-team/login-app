@@ -33,6 +33,7 @@ import androidx.core.view.doOnAttach
 import androidx.lifecycle.lifecycleScope
 import com.example.login_team.auth.ContentPreferenceActivity
 import com.example.login_team.common.AuthTokenStore
+import com.example.login_team.common.AvatarHelper
 import com.example.login_team.common.ContentData
 import com.example.login_team.network.ApiClient
 import com.example.login_team.network.HomeRecentRecord
@@ -382,12 +383,13 @@ class HomeActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
 
-            addView(View(this@HomeActivity).apply {
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(Color.parseColor("#DAFF9E"))
-                }
-            }, LinearLayout.LayoutParams(sdp(40), sdp(40)).apply { rightMargin = sdp(12) })
+            // 마이페이지와 같은 기본 프로필(AvatarHelper)을 쓴다 — 설정에서 사진을 고르거나
+            // 소셜 로그인 사진이 오면 여기도 같은 캐시(AuthTokenStore.getDisplayAvatarUrl())를
+            // 읽어 같이 바뀐다.
+            addView(
+                AvatarHelper.build(this@HomeActivity, sdp(48), sdp(2), AuthTokenStore.getDisplayAvatarUrl()),
+                LinearLayout.LayoutParams(sdp(40), sdp(40)).apply { rightMargin = sdp(12) }
+            )
 
             addView(TextView(this@HomeActivity).apply {
                 text = if (greetingNickname.isBlank()) "안녕하세요!" else "안녕하세요, ${greetingNickname}님"
@@ -743,6 +745,9 @@ class HomeActivity : AppCompatActivity() {
             textSize = ssp(sp)
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             includeFontPadding = false
+            // 〈/〉 같은 전각 괄호가 안드로이드 기본 글꼴에서 오른쪽에 여백을 먹어서
+            // "<작품명>을"처럼 조사 앞이 떨어져 보인다 — palt(없으면 halt)로 괄호 폭을 좁힌다.
+            fontFeatureSettings = "palt"
         }
     }
 

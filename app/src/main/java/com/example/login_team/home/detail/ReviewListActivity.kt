@@ -160,10 +160,9 @@ class ReviewListActivity : AppCompatActivity() {
             return
         }
 
-        val latestId = reviews.firstOrNull()?.id
         items.forEachIndexed { idx, record ->
             listContainer.addView(
-                buildCard(record, isLatest = record.id == latestId),
+                buildCard(record),
                 LinearLayout.LayoutParams(matchParent, dp(174)).apply {
                     if (idx > 0) topMargin = dp(12)
                 }
@@ -171,12 +170,11 @@ class ReviewListActivity : AppCompatActivity() {
         }
     }
 
-    private fun buildCard(record: RecordRepository.ReviewRecord, isLatest: Boolean): FrameLayout {
+    private fun buildCard(record: RecordRepository.ReviewRecord): FrameLayout {
         return FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#3B3B3E"))
                 cornerRadius = dp(12).toFloat()
-                if (isLatest) setStroke(dp(1), Color.parseColor("#C9E6FF"))
             }
             isClickable = true
             isFocusable = true
