@@ -144,32 +144,50 @@
 
                 </LinearLayout>
 
-                <!-- 분:초 숫자 입력 -->
+                <!-- 시간:분 숫자 입력 (탭하면 스크롤 휠 피커로 선택). 피그마처럼 "시간"/"분" 캡션이
+                     각 숫자 바로 아래 오도록, 숫자+캡션을 세로로 묶은 다음 좌우로 배치한다. -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
                     android:orientation="horizontal"
-                    android:gravity="center_vertical">
+                    android:gravity="top">
 
                     <LinearLayout
+                        android:id="@+id/startTimeGroup"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:orientation="horizontal"
-                        android:gravity="center">
+                        android:gravity="center_horizontal|top"
+                        android:clickable="true"
+                        android:focusable="true">
 
-                        <TextView
-                            android:id="@+id/tvStartMin"
+                        <LinearLayout
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="00"
-                            android:textColor="#E7E7E7"
-                            android:textSize="32sp"
-                            android:textStyle="bold"
-                            android:letterSpacing="-0.02"
-                            android:clickable="true"
-                            android:focusable="true"/>
+                            android:orientation="vertical"
+                            android:gravity="center_horizontal">
+
+                            <TextView
+                                android:id="@+id/tvStartHour"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="00"
+                                android:textColor="#E7E7E7"
+                                android:textSize="32sp"
+                                android:textStyle="bold"
+                                android:letterSpacing="-0.02"/>
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:text="시간"
+                                android:textColor="#9F9FA1"
+                                android:textSize="12sp"/>
+
+                        </LinearLayout>
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -181,17 +199,31 @@
                             android:textSize="32sp"
                             android:textStyle="bold"/>
 
-                        <TextView
-                            android:id="@+id/tvStartSec"
+                        <LinearLayout
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="00"
-                            android:textColor="#E7E7E7"
-                            android:textSize="32sp"
-                            android:textStyle="bold"
-                            android:letterSpacing="-0.02"
-                            android:clickable="true"
-                            android:focusable="true"/>
+                            android:orientation="vertical"
+                            android:gravity="center_horizontal">
+
+                            <TextView
+                                android:id="@+id/tvStartMinute"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="00"
+                                android:textColor="#E7E7E7"
+                                android:textSize="32sp"
+                                android:textStyle="bold"
+                                android:letterSpacing="-0.02"/>
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:text="분"
+                                android:textColor="#9F9FA1"
+                                android:textSize="12sp"/>
+
+                        </LinearLayout>
 
                     </LinearLayout>
 
@@ -204,23 +236,40 @@
                         android:textSize="24sp"/>
 
                     <LinearLayout
+                        android:id="@+id/endTimeGroup"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:orientation="horizontal"
-                        android:gravity="center">
+                        android:gravity="center_horizontal|top"
+                        android:clickable="true"
+                        android:focusable="true">
 
-                        <TextView
-                            android:id="@+id/tvEndMin"
+                        <LinearLayout
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="00"
-                            android:textColor="#E7E7E7"
-                            android:textSize="32sp"
-                            android:textStyle="bold"
-                            android:letterSpacing="-0.02"
-                            android:clickable="true"
-                            android:focusable="true"/>
+                            android:orientation="vertical"
+                            android:gravity="center_horizontal">
+
+                            <TextView
+                                android:id="@+id/tvEndHour"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="00"
+                                android:textColor="#E7E7E7"
+                                android:textSize="32sp"
+                                android:textStyle="bold"
+                                android:letterSpacing="-0.02"/>
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:text="시간"
+                                android:textColor="#9F9FA1"
+                                android:textSize="12sp"/>
+
+                        </LinearLayout>
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -232,83 +281,31 @@
                             android:textSize="32sp"
                             android:textStyle="bold"/>
 
-                        <TextView
-                            android:id="@+id/tvEndSec"
+                        <LinearLayout
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="00"
-                            android:textColor="#E7E7E7"
-                            android:textSize="32sp"
-                            android:textStyle="bold"
-                            android:letterSpacing="-0.02"
-                            android:clickable="true"
-                            android:focusable="true"/>
+                            android:orientation="vertical"
+                            android:gravity="center_horizontal">
 
-                    </LinearLayout>
+                            <TextView
+                                android:id="@+id/tvEndMinute"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="00"
+                                android:textColor="#E7E7E7"
+                                android:textSize="32sp"
+                                android:textStyle="bold"
+                                android:letterSpacing="-0.02"/>
 
-                </LinearLayout>
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:text="분"
+                                android:textColor="#9F9FA1"
+                                android:textSize="12sp"/>
 
-                <!-- 분 / 초 캡션 -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical">
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:gravity="center"
-                            android:text="분"
-                            android:textColor="#9F9FA1"
-                            android:textSize="12sp"/>
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:gravity="center"
-                            android:text="초"
-                            android:textColor="#9F9FA1"
-                            android:textSize="12sp"/>
-
-                    </LinearLayout>
-
-                    <View
-                        android:layout_width="24dp"
-                        android:layout_height="1dp"/>
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:gravity="center"
-                            android:text="분"
-                            android:textColor="#9F9FA1"
-                            android:textSize="12sp"/>
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:gravity="center"
-                            android:text="초"
-                            android:textColor="#9F9FA1"
-                            android:textSize="12sp"/>
+                        </LinearLayout>
 
                     </LinearLayout>
 

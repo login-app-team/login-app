@@ -6,9 +6,11 @@ import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.Paint
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.MediaStore
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
@@ -32,22 +34,37 @@ import com.example.login_team.R
 import com.example.login_team.common.DeleteRecordDialog
 import com.example.login_team.common.EpisodeNumbering
 import com.example.login_team.common.GradientBlobView
+import com.example.login_team.common.KeyboardUtils
 import com.example.login_team.common.RecordRepository
+import com.example.login_team.common.WheelNumberPicker
 import com.example.login_team.common.expandTouchArea
 import com.example.login_team.network.ApiClient
 import com.example.login_team.network.SeasonDto
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import eightbitlab.com.blurview.BlurAlgorithm
+import eightbitlab.com.blurview.BlurView
+import eightbitlab.com.blurview.RenderEffectBlur
+import eightbitlab.com.blurview.RenderScriptBlur
 import java.io.File
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
 class HighlightRecordActivity : AppCompatActivity() {
 
+    // 화면 아무 데나(EditText 바깥) 누르면 키보드가 내려가게.
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        KeyboardUtils.dismissIfTouchedOutside(this, ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
     private var selectedEpisode = 1
     private lateinit var tvEpisode: TextView
-    private lateinit var tvStartMin: TextView
-    private lateinit var tvStartSec: TextView
-    private lateinit var tvEndMin: TextView
-    private lateinit var tvEndSec: TextView
+    private lateinit var tvStartHour: TextView
+    private lateinit var tvStartMinute: TextView
+    private lateinit var tvEndHour: TextView
+    private lateinit var tvEndMinute: TextView
     private lateinit var ivScenePhoto: ImageView
     private var contentTitle = ""
     private var contentId = 0
@@ -98,10 +115,10 @@ class HighlightRecordActivity : AppCompatActivity() {
         }
 
         tvEpisode = findViewById(R.id.tvEpisode)
-        tvStartMin = findViewById(R.id.tvStartMin)
-        tvStartSec = findViewById(R.id.tvStartSec)
-        tvEndMin = findViewById(R.id.tvEndMin)
-        tvEndSec = findViewById(R.id.tvEndSec)
+        tvStartHour = findViewById(R.id.tvStartHour)
+        tvStartMinute = findViewById(R.id.tvStartMinute)
+        tvEndHour = findViewById(R.id.tvEndHour)
+        tvEndMinute = findViewById(R.id.tvEndMinute)
         ivScenePhoto = findViewById<ImageView>(R.id.ivScenePhoto).apply {
             clipToOutline = true
             outlineProvider = object : ViewOutlineProvider() {
@@ -133,19 +150,19 @@ class HighlightRecordActivity : AppCompatActivity() {
             originalSavedAt   = intent.getStringExtra("editSavedAt") ?: ""
             originalPhotoUri  = intent.getStringExtra("editPhotoUri") ?: ""
             if (originalPhotoUri.isNotEmpty()) {
-                onPhotoPicked(Uri.parse(originalPhotoUri))
+                // 편집 모드에서 기존 사진을 복원할 때는 이미 저장된 시간을 OCR로 덮어쓰면 안 된다.
+                onPhotoPicked(Uri.parse(originalPhotoUri), runOcr = false)
             }
 
             findViewById<EditText>(R.id.etSceneName).setText(originalSceneName)
             findViewById<EditText>(R.id.etComment).setText(originalComment)
 
             // 시간 파싱: "00:00 ~ 00:00"/"00:00 - 00:00"(시작+종료) 또는 "00:00"(시작만, 종료 시간
-            // 없이 저장된 기존 명장면) 모두 처리. 60분 넘는 값은 "H:MM:SS"로 저장되므로 함께 처리
-            // (분 칸은 합산한 총 분으로 환산해 보여준다). 시작만 있을 때도 시작 칸은 채워야 저장 시
-            // 0으로 덮어쓰지 않는다(종료 시간 없는 기록을 열었을 때 생기던 초기화 버그).
+            // 없이 저장된 기존 명장면) 모두 처리. 시작만 있을 때도 시작 칸은 채워야 저장 시 0으로
+            // 덮어쓰지 않는다(종료 시간 없는 기록을 열었을 때 생기던 초기화 버그).
             val parts = originalTimeRange.split(Regex(" [~\\-] "))
-            parts.getOrNull(0)?.let { parseTimeToFields(it) }?.let { (m, s) -> tvStartMin.text = m; tvStartSec.text = s }
-            parts.getOrNull(1)?.let { parseTimeToFields(it) }?.let { (m, s) -> tvEndMin.text = m; tvEndSec.text = s }
+            parts.getOrNull(0)?.let { parseTimeToFields(it) }?.let { (h, m) -> tvStartHour.text = h; tvStartMinute.text = m }
+            parts.getOrNull(1)?.let { parseTimeToFields(it) }?.let { (h, m) -> tvEndHour.text = h; tvEndMinute.text = m }
 
             // 화수 복원
             if (originalEpisode.isNotEmpty()) {
@@ -161,10 +178,12 @@ class HighlightRecordActivity : AppCompatActivity() {
             }
         }
 
-        tvStartMin.setOnClickListener { showTimeInputDialog(tvStartMin) }
-        tvStartSec.setOnClickListener { showTimeInputDialog(tvStartSec) }
-        tvEndMin.setOnClickListener { showTimeInputDialog(tvEndMin) }
-        tvEndSec.setOnClickListener { showTimeInputDialog(tvEndSec) }
+        findViewById<View>(R.id.startTimeGroup).setOnClickListener {
+            showWheelTimeDialog(tvStartHour, tvStartMinute)
+        }
+        findViewById<View>(R.id.endTimeGroup).setOnClickListener {
+            showWheelTimeDialog(tvEndHour, tvEndMinute)
+        }
 
         findViewById<View>(R.id.btnBack).apply { setOnClickListener { finish() }; expandTouchArea() }
         findViewById<View>(R.id.btnCancel).setOnClickListener { finish() }
@@ -174,13 +193,61 @@ class HighlightRecordActivity : AppCompatActivity() {
         findViewById<View>(R.id.episodeChip).setOnClickListener { showEpisodePopup(it) }
     }
 
-    private fun onPhotoPicked(uri: Uri) {
+    private fun onPhotoPicked(uri: Uri, runOcr: Boolean = true) {
         scenePhotoUri = uri
         ivScenePhoto.visibility = View.VISIBLE
         ivScenePhoto.load(uri) {
             crossfade(true)
             allowHardware(false)
         }
+        if (runOcr) recognizeStartTime(uri)
+    }
+
+    // 타임라인 캡처(넷플릭스·쿠팡플레이 재생 화면)에서 숫자만 인식해 시작 시간을 채운다.
+    // 기기 안에서만 처리되고(ML Kit on-device), 사진 자체는 서버에 올리지 않는다.
+    private fun recognizeStartTime(uri: Uri) {
+        val image = try {
+            InputImage.fromFilePath(this, uri)
+        } catch (e: Exception) {
+            showTimeNotFoundNotice()
+            return
+        }
+        TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            .process(image)
+            .addOnSuccessListener { result ->
+                val timeText = findPlaybackTimeText(result.text)
+                if (timeText != null) applyRecognizedStartTime(timeText) else showTimeNotFoundNotice()
+            }
+            .addOnFailureListener { showTimeNotFoundNotice() }
+    }
+
+    // 재생시간 꼴("MM:SS" 또는 "H:MM:SS")로 보이는 텍스트를 전부 찾는다. 화면 위 상태바 시계
+    // (예: "12:30")까지 같이 인식될 수 있어서, 재생 컨트롤(현재 시간/전체 길이)은 보통 그 아래
+    // 있다고 보고 뒤에서 두 번째 값을 "현재 재생 시간"으로 쓴다. 하나만 찾았으면 그걸 그대로 쓴다.
+    private fun findPlaybackTimeText(text: String): String? {
+        val matches = Regex("""\d{1,2}:\d{2}(?::\d{2})?""").findAll(text).map { it.value }.toList()
+        return when {
+            matches.size >= 2 -> matches[matches.size - 2]
+            matches.size == 1 -> matches[0]
+            else -> null
+        }
+    }
+
+    // "MM:SS"/"H:MM:SS"를 시작 시간 칸(시간/분)에 채운다. 초 단위는 버린다(화면에 초 칸이 없음).
+    private fun applyRecognizedStartTime(timeText: String) {
+        val nums = timeText.split(":").mapNotNull { it.toIntOrNull() }
+        val totalMinutes = when (nums.size) {
+            3 -> nums[0] * 60 + nums[1]
+            2 -> nums[0]
+            else -> null
+        } ?: run { showTimeNotFoundNotice(); return }
+        tvStartHour.text = (totalMinutes / 60).toString().padStart(2, '0')
+        tvStartMinute.text = (totalMinutes % 60).toString().padStart(2, '0')
+        setActiveTimeGroup(tvStartHour, tvStartMinute)
+    }
+
+    private fun showTimeNotFoundNotice() {
+        Toast.makeText(this, "시간을 찾지 못했어요. 직접 입력해 주세요", Toast.LENGTH_SHORT).show()
     }
 
     private fun launchCamera() {
@@ -217,7 +284,7 @@ class HighlightRecordActivity : AppCompatActivity() {
         val updatedRecord = RecordRepository.HighlightRecord(
             contentTitle = contentTitle,
             sceneName = sceneName,
-            timeRange = "${tvStartMin.text}:${tvStartSec.text} ~ ${tvEndMin.text}:${tvEndSec.text}",
+            timeRange = "${tvStartHour.text}:${tvStartMinute.text} ~ ${tvEndHour.text}:${tvEndMinute.text}",
             comment = comment,
             episode = episode,
             savedAt = if (isEditMode) originalSavedAt else RecordRepository.today(),
@@ -243,58 +310,74 @@ class HighlightRecordActivity : AppCompatActivity() {
         }
     }
 
-    private fun showTimeInputDialog(target: TextView) {
-        val dialog = Dialog(this)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.setContentView(R.layout.dialog_time_input)
-        dialog.window?.apply {
-            setBackgroundDrawableResource(android.R.color.transparent)
-            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
-            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            val lp = attributes
-            lp.dimAmount = 0.49f
-            attributes = lp
+    // 피그마 node 2502:5823: 시간/분을 각각 스크롤 휠로 고르는 바텀시트. 시작/끝 묶음을 한 번에 연다.
+    // Dialog(별도 window)가 아니라 rootLayout에 직접 붙이는 오버레이로 구현한다 — BlurView는
+    // 같은 window 안의 뷰만 블러할 수 있어서, 화면 배경(그라디언트)을 실제로 흐리게 보여주려면
+    // Dialog의 윈도우 레벨 블러(API 31+에서만 동작, 기기/에뮬레이터 지원이 들쭉날쭉함) 대신
+    // NavBarHelper와 같은 방식으로 rootLayout 자체를 블러해야 한다.
+    private fun showWheelTimeDialog(hourView: TextView, minuteView: TextView) {
+        val root = findViewById<ConstraintLayout>(R.id.rootLayout)
+        val overlay = layoutInflater.inflate(R.layout.dialog_time_wheel_picker, root, false)
+        root.addView(
+            overlay,
+            ConstraintLayout.LayoutParams(ConstraintLayout.LayoutParams.MATCH_PARENT, ConstraintLayout.LayoutParams.MATCH_PARENT)
+        )
+
+        overlay.findViewById<BlurView>(R.id.wheelSheetBlur).apply {
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    // 아래쪽 모서리는 뷰 바깥으로 밀어내 둥근 모서리가 위쪽에만 보이게 한다.
+                    val radius = dp(24)
+                    outline.setRoundRect(0, 0, view.width, view.height + radius, radius.toFloat())
+                }
+            }
+            clipToOutline = true
+            val algorithm: BlurAlgorithm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                RenderEffectBlur()
+            } else {
+                @Suppress("DEPRECATION")
+                RenderScriptBlur(this@HighlightRecordActivity)
+            }
+            setupWith(root, algorithm)
+                .setBlurRadius(16f)
+                .setBlurAutoUpdate(true)
+                .setOverlayColor(Color.parseColor("#809F9FA1"))
         }
 
-        val isMinuteField = target === tvStartMin || target === tvEndMin
-        val maxValue = if (isMinuteField) 999 else 59
-
-        val etTime = dialog.findViewById<EditText>(R.id.etTimeInput).apply {
-            setText(target.text)
-            filters = arrayOf(android.text.InputFilter.LengthFilter(if (isMinuteField) 3 else 2))
-            selectAll()
+        val pickerHour = overlay.findViewById<WheelNumberPicker>(R.id.pickerHour).apply {
+            setRange(0..23, hourView.text.toString().toIntOrNull()?.coerceIn(0, 23) ?: 0)
+        }
+        val pickerMinute = overlay.findViewById<WheelNumberPicker>(R.id.pickerMinute).apply {
+            setRange(0..59, minuteView.text.toString().toIntOrNull()?.coerceIn(0, 59) ?: 0)
         }
 
-        dialog.findViewById<View>(R.id.btnCloseTimeDialog).setOnClickListener { dialog.dismiss() }
-        dialog.findViewById<View>(R.id.btnTimeCancel).setOnClickListener { dialog.dismiss() }
-        dialog.findViewById<View>(R.id.btnTimeConfirm).setOnClickListener {
-            val value = etTime.text.toString().toIntOrNull()?.coerceIn(0, maxValue) ?: 0
-            target.text = value.toString().padStart(2, '0')
-            setActiveTimeField(target)
-            dialog.dismiss()
-        }
+        fun dismiss() = root.removeView(overlay)
 
-        dialog.show()
+        overlay.setOnClickListener { dismiss() }
+        overlay.findViewById<View>(R.id.btnWheelConfirm).setOnClickListener {
+            hourView.text = pickerHour.getValue().toString().padStart(2, '0')
+            minuteView.text = pickerMinute.getValue().toString().padStart(2, '0')
+            setActiveTimeGroup(hourView, minuteView)
+            dismiss()
+        }
     }
 
-    // "MM:SS" 또는 "H:MM:SS"를 (분 칸, 초 칸) 텍스트 쌍으로 변환. 분 칸은 시간을 합산한 총 분이다
-    // (예: "1:15:00" → "75", "00"). 타임라인 캡처 자동 입력도 같은 형식("1:02:27")을 기대한다.
+    // "H:MM" (또는 과거 형식 호환을 위해 그 이상 구간도) 에서 앞 두 값을 (시간 칸, 분 칸) 텍스트 쌍으로 변환.
     private fun parseTimeToFields(time: String): Pair<String, String>? {
         val nums = time.split(":").mapNotNull { it.toIntOrNull() }
-        return when (nums.size) {
-            3 -> Pair((nums[0] * 60 + nums[1]).toString(), nums[2].toString().padStart(2, '0'))
-            2 -> Pair(nums[0].toString(), nums[1].toString().padStart(2, '0'))
-            else -> null
-        }
+        if (nums.size < 2) return null
+        return Pair(nums[0].toString(), nums[1].toString().padStart(2, '0'))
     }
 
-    private fun setActiveTimeField(target: TextView) {
-        listOf(tvStartMin, tvStartSec, tvEndMin, tvEndSec).forEach {
+    private fun setActiveTimeGroup(hourView: TextView, minuteView: TextView) {
+        listOf(tvStartHour, tvStartMinute, tvEndHour, tvEndMinute).forEach {
             it.setTextColor(Color.parseColor("#E7E7E7"))
             it.paintFlags = it.paintFlags and Paint.UNDERLINE_TEXT_FLAG.inv()
         }
-        target.setTextColor(Color.parseColor("#DAFF9E"))
-        target.paintFlags = target.paintFlags or Paint.UNDERLINE_TEXT_FLAG
+        listOf(hourView, minuteView).forEach {
+            it.setTextColor(Color.parseColor("#DAFF9E"))
+            it.paintFlags = it.paintFlags or Paint.UNDERLINE_TEXT_FLAG
+        }
     }
 
     // 드라마일 때만 호출. 서버가 12시간 캐시하므로 화면 진입 때마다 불러도 부담이 작다.

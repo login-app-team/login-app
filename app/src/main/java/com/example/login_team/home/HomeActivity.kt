@@ -282,12 +282,31 @@ class HomeActivity : AppCompatActivity() {
         })
     }
 
-    // 피그마 node 1817:3962: 뒤 배경이 더 비치도록 반투명(60%)으로 조정
+    // 피그마 node 2563:5859: 밝은 반투명 회색(#E7E7E7 60%) + 옅은 테두리(#E5E5E5) + 살짝 블러.
     private fun addFab(): View {
-        return FrameLayout(this).apply {
-            background = GradientDrawable().apply {
+        val algorithm: BlurAlgorithm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            RenderEffectBlur()
+        } else {
+            @Suppress("DEPRECATION")
+            RenderScriptBlur(this)
+        }
+        return BlurView(this).apply {
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setOval(0, 0, view.width, view.height)
+                }
+            }
+            clipToOutline = true
+            foreground = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.argb(153, 59, 59, 62))
+                setColor(Color.TRANSPARENT)
+                setStroke(dpToPx(1), Color.parseColor("#E5E5E5"))
+            }
+            doOnAttach {
+                setupWith(root, algorithm)
+                    .setBlurRadius(2f)
+                    .setBlurAutoUpdate(true)
+                    .setOverlayColor(Color.argb(153, 231, 231, 231))
             }
             isClickable = true
             isFocusable = true
@@ -299,6 +318,8 @@ class HomeActivity : AppCompatActivity() {
             }
         }
     }
+
+    private fun dpToPx(v: Int) = (v * resources.displayMetrics.density).toInt()
 
     // ─── 배경 그라디언트 blob ───
     // 피그마 SVG 분석: 두 개의 원형 라디얼 그라디언트 (viewBox 594x546)

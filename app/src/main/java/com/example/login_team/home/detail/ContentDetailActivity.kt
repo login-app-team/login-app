@@ -183,13 +183,18 @@ class ContentDetailActivity : AppCompatActivity() {
             bindVideoCard(R.id.cardVideo1, R.id.ivVideoThumb1, R.id.tvVideo1Title, R.id.tvVideo1Subtitle, videos.getOrNull(0))
             bindVideoCard(R.id.cardVideo2, R.id.ivVideoThumb2, R.id.tvVideo2Title, R.id.tvVideo2Subtitle, videos.getOrNull(1))
 
+            // 연령 등급이 없는 콘텐츠(예: 더 사이클)는 뱃지와 구분점(·)을 같이 숨기고
+            // 상영 날짜만 보여준다 — 뱃지만 숨기면 "· 2026-09-24"처럼 점만 남는다.
             val ratingDrawable = RatingBadge.drawableFor(detail?.content?.ageRating?.code)
             val ivRating = findViewById<ImageView>(R.id.ivRating)
+            val tvRatingDot = findViewById<TextView>(R.id.tvRatingDot)
             if (ratingDrawable != null) {
                 ivRating.setImageResource(ratingDrawable)
                 ivRating.visibility = View.VISIBLE
+                tvRatingDot.visibility = View.VISIBLE
             } else {
                 ivRating.visibility = View.GONE
+                tvRatingDot.visibility = View.GONE
             }
 
             bindOttProviders(detail?.ottProviders.orEmpty())
@@ -442,28 +447,31 @@ class ContentDetailActivity : AppCompatActivity() {
         }
     }
 
+    // 마이페이지 "좋아요한 콘텐츠"와 같은 코랄(#FF7C73)로 맞춘다.
+    private fun applyFavoriteColor(heart: ImageView) {
+        heart.setColorFilter(Color.parseColor(if (isFavorite) "#FF7C73" else "#9F9FA1"))
+    }
+
     private fun applyFavoriteIcon() {
-        findViewById<ImageView>(R.id.btnFavorite).setColorFilter(
-            Color.parseColor(if (isFavorite) "#DAFF9E" else "#9F9FA1")
-        )
+        applyFavoriteColor(findViewById(R.id.btnFavorite))
     }
 
     private fun toggleFavorite(heart: ImageView) {
         if (contentId <= 0) return
         val next = !isFavorite
         isFavorite = next
-        heart.setColorFilter(Color.parseColor(if (next) "#DAFF9E" else "#9F9FA1"))
+        applyFavoriteColor(heart)
         lifecycleScope.launch {
             try {
                 val response = ApiClient.service.updateUserState(contentId, UpdateFavoriteRequest(next))
                 if (!response.isSuccessful) {
                     isFavorite = !next
-                    heart.setColorFilter(Color.parseColor(if (!next) "#DAFF9E" else "#9F9FA1"))
+                    applyFavoriteColor(heart)
                 }
             } catch (e: Exception) {
                 Log.e("ContentDetailActivity", "updateUserState error: ${e.message}", e)
                 isFavorite = !next
-                heart.setColorFilter(Color.parseColor(if (!next) "#DAFF9E" else "#9F9FA1"))
+                applyFavoriteColor(heart)
                 Toast.makeText(this@ContentDetailActivity, "좋아요 저장에 실패했어요", Toast.LENGTH_SHORT).show()
             }
         }

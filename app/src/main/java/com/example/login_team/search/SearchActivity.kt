@@ -16,6 +16,7 @@ import android.text.Editable
 import android.text.TextUtils
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
@@ -35,6 +36,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.doOnAttach
 import com.example.login_team.R
 import com.example.login_team.common.ContentType
+import com.example.login_team.common.KeyboardUtils
 import com.example.login_team.common.NavBarHelper
 import com.example.login_team.home.detail.ContentDetailActivity
 import com.example.login_team.home.detail.DramaDetailActivity
@@ -55,6 +57,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 class SearchActivity : AppCompatActivity() {
+
+    // 화면 아무 데나(EditText 바깥) 누르면 키보드가 내려가게.
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        KeyboardUtils.dismissIfTouchedOutside(this, ev)
+        return super.dispatchTouchEvent(ev)
+    }
 
     private lateinit var root: FrameLayout
     private lateinit var listContainer: LinearLayout

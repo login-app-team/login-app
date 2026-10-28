@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.text.InputType
 import android.util.Log
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
@@ -33,6 +34,7 @@ import com.example.login_team.BuildConfig
 import com.example.login_team.LoginApp
 import com.example.login_team.R
 import com.example.login_team.common.AuthRepository
+import com.example.login_team.common.KeyboardUtils
 import com.example.login_team.home.HomeActivity
 import com.example.login_team.onboarding.OnboardingActivity
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
@@ -48,6 +50,12 @@ import com.navercorp.nid.oauth.OAuthLoginCallback
 import kotlinx.coroutines.launch
 
 class LoginActivity : AppCompatActivity() {
+
+    // 화면 아무 데나(EditText 바깥) 누르면 키보드가 내려가게.
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        KeyboardUtils.dismissIfTouchedOutside(this, ev)
+        return super.dispatchTouchEvent(ev)
+    }
 
     companion object {
         private const val TAG = "LoginActivity"

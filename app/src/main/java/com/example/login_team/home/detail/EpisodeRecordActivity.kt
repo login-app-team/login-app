@@ -9,6 +9,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
@@ -26,6 +27,7 @@ import com.example.login_team.common.expandTouchArea
 import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.EpisodeNumbering
 import com.example.login_team.common.GradientBlobView
+import com.example.login_team.common.KeyboardUtils
 import com.example.login_team.common.RecordRepository
 import com.example.login_team.network.ApiClient
 import com.example.login_team.network.SeasonDto
@@ -33,6 +35,12 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
 class EpisodeRecordActivity : AppCompatActivity() {
+
+    // 화면 아무 데나(EditText 바깥) 누르면 키보드가 내려가게.
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        KeyboardUtils.dismissIfTouchedOutside(this, ev)
+        return super.dispatchTouchEvent(ev)
+    }
 
     private lateinit var root: FrameLayout
     private lateinit var etNote: EditText

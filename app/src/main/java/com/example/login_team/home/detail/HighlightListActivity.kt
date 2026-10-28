@@ -40,7 +40,9 @@ class HighlightListActivity : AppCompatActivity() {
     private var contentType = "movie"
     private var contentId = 0
     private var highlights = listOf<RecordRepository.HighlightRecord>()
-    private var sortAscending = false  // false = 최신순(기본), true = 과거순
+    // null = 기본(서버가 준 순서 그대로 — 드래그로 바꾼 커스텀 순서를 그대로 보여준다).
+    // 드롭다운에서 최신순/과거순을 직접 고르면 그때만 실제 생성 시각 기준으로 다시 정렬한다.
+    private var explicitSortAscending: Boolean? = null
     private lateinit var sortLabel: TextView
     private var sortMenuViews: Pair<View, View>? = null
     private var openSwipeView: View? = null
@@ -143,7 +145,11 @@ class HighlightListActivity : AppCompatActivity() {
     private fun rebuildList() {
         listContainer.removeAllViews()
         openSwipeView = null
-        val items = if (sortAscending) highlights.reversed() else highlights
+        val items = when (explicitSortAscending) {
+            true -> highlights.sortedBy { it.createdAt }
+            false -> highlights.sortedByDescending { it.createdAt }
+            null -> highlights
+        }
         if (items.isEmpty()) {
             listContainer.addView(
                 TextView(this).apply {
@@ -216,10 +222,7 @@ class HighlightListActivity : AppCompatActivity() {
         }
 
         val front = FrameLayout(this).apply {
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#3B3B3E"))
-                cornerRadius = dp(12).toFloat()
-            }
+            background = cardBackground(open = false)
 
             addView(LinearLayout(this@HighlightListActivity).apply {
                 orientation = LinearLayout.VERTICAL
@@ -355,7 +358,10 @@ class HighlightListActivity : AppCompatActivity() {
                             }
                             if (wasReordered) {
                                 highlights = newOrderViews.map { it.tag as RecordRepository.HighlightRecord }
-                                sortAscending = false
+                                // 방금 직접 끌어서 정한 순서를 그대로 보여준다 — 드롭다운에서 다시
+                                // 고르기 전까지는 날짜 기준으로 재정렬하지 않는다.
+                                explicitSortAscending = null
+                                sortLabel.text = "최신순"
                                 persistHighlightOrder()
                             }
                         }
@@ -381,6 +387,20 @@ class HighlightListActivity : AppCompatActivity() {
         }
     }
 
+    // 피그마 node 2455:5772: 스와이프로 열린 카드는 오른쪽 모서리가 각지게 바뀌어 삭제 박스와
+    // 이음매 없이 붙는다(닫혀 있을 때만 4모서리가 전부 둥글다). open=false면 기본(4모서리 둥긂).
+    private fun cardBackground(open: Boolean): GradientDrawable {
+        val r = dp(12).toFloat()
+        return GradientDrawable().apply {
+            setColor(Color.parseColor("#3B3B3E"))
+            cornerRadii = if (open) {
+                floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
+            } else {
+                floatArrayOf(r, r, r, r, r, r, r, r)
+            }
+        }
+    }
+
     // 드래그 중인지(가로 스와이프) 아닌지를 터치 슬롭으로 구분해서, 탭은 기존 클릭 동작으로
     // 넘기고 가로 드래그일 때만 카드를 좌우로 민다. 다른 카드가 열려 있으면 먼저 닫는다.
     private fun attachSwipeToDelete(card: View, revealWidth: Int, onTap: () -> Unit) {
@@ -397,7 +417,10 @@ class HighlightListActivity : AppCompatActivity() {
                     downTransX = v.translationX
                     dragging = false
                     if (openSwipeView != null && openSwipeView !== v) {
-                        openSwipeView?.animate()?.translationX(0f)?.setDuration(150)?.start()
+                        val previouslyOpen = openSwipeView
+                        previouslyOpen?.animate()?.translationX(0f)?.setDuration(150)
+                            ?.withEndAction { previouslyOpen.background = cardBackground(open = false) }
+                            ?.start()
                         openSwipeView = null
                     }
                     true
@@ -406,6 +429,7 @@ class HighlightListActivity : AppCompatActivity() {
                     val dx = event.rawX - downX
                     if (!dragging && kotlin.math.abs(dx) > touchSlop) {
                         dragging = true
+                        v.background = cardBackground(open = true)
                         v.parent.requestDisallowInterceptTouchEvent(true)
                     }
                     if (dragging) {
@@ -417,7 +441,9 @@ class HighlightListActivity : AppCompatActivity() {
                     v.parent.requestDisallowInterceptTouchEvent(false)
                     if (dragging) {
                         val shouldOpen = v.translationX < -revealWidth / 2f
-                        v.animate().translationX(if (shouldOpen) -revealWidth.toFloat() else 0f).setDuration(150).start()
+                        val animator = v.animate().translationX(if (shouldOpen) -revealWidth.toFloat() else 0f).setDuration(150)
+                        if (!shouldOpen) animator.withEndAction { v.background = cardBackground(open = false) }
+                        animator.start()
                         openSwipeView = if (shouldOpen) v else null
                     } else {
                         v.performClick()
@@ -506,7 +532,7 @@ class HighlightListActivity : AppCompatActivity() {
             isFocusable = true
 
             sortLabel = TextView(this@HighlightListActivity).apply {
-                text = if (sortAscending) "과거순" else "최신순"
+                text = if (explicitSortAscending == true) "과거순" else "최신순"
                 setTextColor(Color.parseColor("#E7E7E7"))
                 textSize = 12f
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -567,7 +593,7 @@ class HighlightListActivity : AppCompatActivity() {
                         includeFontPadding = false
                         gravity = Gravity.CENTER
                         setOnClickListener {
-                            sortAscending = asc
+                            explicitSortAscending = asc
                             sortLabel.text = label
                             dismissSortMenu()
                             rebuildList()

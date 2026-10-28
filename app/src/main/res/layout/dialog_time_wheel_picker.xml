@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/wheelPickerRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#4D000000"
+    android:clickable="true"
+    android:focusable="true">
+
+    <!-- BlurView가 activity 루트를 실제로 블러 처리해 피그마의 반투명 유리 느낌을 낸다
+         (shape_bottom_sheet 색만으로는 뒤 배경이 흐려 보이지 않아서 BlurView로 교체). -->
+    <eightbitlab.com.blurview.BlurView
+        android:id="@+id/wheelSheetBlur"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:clickable="true"
+        android:focusable="true">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="12dp"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:paddingBottom="24dp">
+
+            <!-- 드래그 핸들 -->
+            <View
+                android:layout_width="78dp"
+                android:layout_height="2dp"
+                android:layout_gravity="center_horizontal"
+                android:background="#E7E7E7"/>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:orientation="horizontal"
+                android:gravity="center">
+
+                <com.example.login_team.common.WheelNumberPicker
+                    android:id="@+id/pickerHour"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"/>
+
+                <TextView
+                    android:layout_width="20dp"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:text=":"
+                    android:textColor="#E7E7E7"
+                    android:textSize="24sp"
+                    android:textStyle="bold"/>
+
+                <com.example.login_team.common.WheelNumberPicker
+                    android:id="@+id/pickerMinute"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"/>
+
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/btnWheelConfirm"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="24dp"
+                android:text="완료"
+                android:textColor="#3B3B3E"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                android:gravity="center"
+                android:background="@drawable/shape_btn_primary"
+                android:clickable="true"
+                android:focusable="true"/>
+
+        </LinearLayout>
+
+    </eightbitlab.com.blurview.BlurView>
+
+</FrameLayout>
