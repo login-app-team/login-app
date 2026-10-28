@@ -519,6 +519,9 @@ class EpisodeRecordActivity : AppCompatActivity() {
         dialog.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
             setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            // 액티비티 창과 같은 엣지투엣지 좌표계로 맞춘다 — 안 맞추면 다이얼로그 쪽만 상태바
+            // 높이만큼 안으로 들어와서, 칩 바로 아래 계산한 좌표가 아래로 밀려 보인다.
+            WindowCompat.setDecorFitsSystemWindows(this, false)
         }
         dialog.findViewById<View>(R.id.popupRoot).setOnClickListener { dialog.dismiss() }
 
@@ -526,7 +529,11 @@ class EpisodeRecordActivity : AppCompatActivity() {
         anchor.getLocationInWindow(anchorLoc)
         val rootLoc = IntArray(2)
         root.getLocationInWindow(rootLoc)
-        val anchorTop = anchorLoc[1] - rootLoc[1] + anchor.height + dp(4)
+        val anchorTop = anchorLoc[1] - rootLoc[1] + anchor.height
+        // 칩 바로 아래, 칩 중심에 맞춰서 뜨도록 — 화면 가장자리에 걸리면 안으로 당긴다.
+        val cardWidth = dp(104)
+        val anchorLeft = (anchorLoc[0] - rootLoc[0] + anchor.width / 2 - cardWidth / 2)
+            .coerceIn(dp(8), (root.width - cardWidth - dp(8)).coerceAtLeast(dp(8)))
 
         val container = dialog.findViewById<LinearLayout>(R.id.episodeContainer)
         // 수정 모드에서 기존 선택값이 totalEpisodes 범위 밖이면(과거에 16화 기준으로 저장된 기록)
@@ -557,6 +564,7 @@ class EpisodeRecordActivity : AppCompatActivity() {
         val card = dialog.findViewById<View>(R.id.episodeCard)
         card.layoutParams = (card.layoutParams as FrameLayout.LayoutParams).apply {
             topMargin = anchorTop
+            leftMargin = anchorLeft
             height = rowHeight * minOf(lastEpisode, 5)
         }
 

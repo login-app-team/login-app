@@ -198,7 +198,10 @@ class MyPageActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
 
-            addView(AvatarHelper.build(this@MyPageActivity, sdp(140), sdp(5)), LinearLayout.LayoutParams(sdp(116), sdp(116)))
+            addView(
+                AvatarHelper.build(this@MyPageActivity, sdp(140), sdp(5), AuthTokenStore.getDisplayAvatarUrl()),
+                LinearLayout.LayoutParams(sdp(116), sdp(116))
+            )
 
             addView(TextView(this@MyPageActivity).apply {
                 text = displayNickname.ifBlank { UNSET_LABEL }

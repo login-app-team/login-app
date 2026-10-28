@@ -21,6 +21,12 @@ object AuthTokenStore {
     @Volatile private var birthDate: String? = null
     @Volatile private var email: String? = null
     @Volatile private var refreshTokenCache: String? = null
+    // 사용자가 설정에서 고른 프로필 사진의 기기 로컬 URI. 명장면 사진과 같은 이유로 서버에는
+    // 올리지 않고(RecordRepository.saveHighlight 참고) 화면 간 공유 캐시로만 쓴다.
+    @Volatile private var avatarUri: String? = null
+    // 카카오·네이버 로그인 시 서버가 저장해 둔 소셜 프로필 사진 URL(https, GET/PATCH /api/auth/me
+    // 응답의 profileImageUrl). 갤러리 업로드 API가 아직 없어 avatarUri와 달리 앱에서 바꿀 수는 없다.
+    @Volatile private var profileImageUrl: String? = null
 
     @Volatile private var prefs: SharedPreferences? = null
 
@@ -55,16 +61,24 @@ object AuthTokenStore {
     fun getGender(): String? = gender
     fun getBirthDate(): String? = birthDate
     fun getEmail(): String? = email
+    fun getAvatarUri(): String? = avatarUri
+    fun setAvatarUri(uri: String?) { avatarUri = uri }
+    fun getProfileImageUrl(): String? = profileImageUrl
+
+    // 아바타로 보여줄 사진 하나를 고른다 — 사용자가 설정에서 직접 고른 사진(avatarUri)이 있으면
+    // 그게 우선이고, 없으면 소셜 로그인으로 받아온 서버 사진(profileImageUrl)을 쓴다.
+    fun getDisplayAvatarUrl(): String? = avatarUri ?: profileImageUrl
 
     // GET/PATCH /api/auth/me 응답을 받을 때마다 호출해 화면 간 공유 캐시를 최신 상태로 둔다.
     // 토큰은 그대로 두고 프로필 필드만 갱신한다(서버 응답이 항상 전체 스냅샷이므로 null도 그대로 덮어쓴다).
     // 예: 내 정보 수정 화면에서 저장 직후 마이페이지로 돌아오면, 마이페이지가 서버 재조회를
     // 끝내기 전에도 이 캐시 덕분에 방금 수정한 값을 바로 보여준다(이전엔 닉네임만 이렇게 캐시됐음).
-    fun updateProfile(nickname: String?, gender: String?, birthDate: String?, email: String?) {
+    fun updateProfile(nickname: String?, gender: String?, birthDate: String?, email: String?, profileImageUrl: String?) {
         this.nickname = nickname
         this.gender = gender
         this.birthDate = birthDate
         this.email = email
+        this.profileImageUrl = profileImageUrl
     }
 
     fun hasSession(): Boolean = !getRefreshToken().isNullOrBlank()
@@ -76,6 +90,8 @@ object AuthTokenStore {
         gender = null
         birthDate = null
         email = null
+        avatarUri = null
+        profileImageUrl = null
         refreshTokenCache = null
         prefs?.edit()?.remove(KEY_REFRESH_TOKEN)?.apply()
     }

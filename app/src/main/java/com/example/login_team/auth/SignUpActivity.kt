@@ -255,7 +255,7 @@ class SignUpActivity : AppCompatActivity() {
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: Editable?) {
                     nameValue = s?.toString() ?: ""
-                    if (revealStep == 1 && nameValue.isNotBlank()) {
+                    if (revealStep == 1 && nameValue.trim().length >= 2) {
                         revealStep = 2
                         appendEmailSection()
                     } else {

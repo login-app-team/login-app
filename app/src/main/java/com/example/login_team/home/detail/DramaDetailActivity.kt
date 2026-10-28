@@ -43,6 +43,10 @@ class DramaDetailActivity : AppCompatActivity() {
     companion object {
         private const val EPISODE_TAB_COLOR = "#DAFF9E"
         private const val REVIEW_TAB_COLOR = "#C9E6FF"
+        // 기록이 있을 때 카드 배경 — 피그마 node 2022:6378(회차별)/2455:5617(총평)의
+        // rgba(218,255,158,0.1) / rgba(201,230,255,0.2)를 ARGB 헥스로 변환한 값
+        private const val EPISODE_RECORD_BG = "#1ADAFF9E"
+        private const val REVIEW_RECORD_BG = "#33C9E6FF"
     }
 
     private var isFavorite = false
@@ -545,7 +549,7 @@ class DramaDetailActivity : AppCompatActivity() {
             mainText = r.note,
             metaText = "${r.savedAt}ㆍ${r.episode}",
             mascotRes = EmotionIcons.resFor(r.emotionIndex),
-            borderColor = EPISODE_TAB_COLOR
+            backgroundColor = EPISODE_RECORD_BG
         ) {
             startActivity(
                 Intent(this@DramaDetailActivity, EpisodeDetailActivity::class.java)
@@ -567,7 +571,7 @@ class DramaDetailActivity : AppCompatActivity() {
             mainText = r.reviewText,
             metaText = r.savedAt,
             mascotRes = EmotionIcons.resFor(r.emotionIndex),
-            borderColor = REVIEW_TAB_COLOR
+            backgroundColor = REVIEW_RECORD_BG
         ) {
             startActivity(
                 Intent(this@DramaDetailActivity, ReviewDetailActivity::class.java)
@@ -584,19 +588,18 @@ class DramaDetailActivity : AppCompatActivity() {
         }
     }
 
-    private fun buildRecordMascotCard(mainText: String, metaText: String, mascotRes: Int, borderColor: String, onClick: () -> Unit): FrameLayout {
+    private fun buildRecordMascotCard(mainText: String, metaText: String, mascotRes: Int, backgroundColor: String, onClick: () -> Unit): FrameLayout {
         return FrameLayout(this).apply {
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#3B3B3E"))
+                setColor(Color.parseColor(backgroundColor))
                 cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), Color.parseColor(borderColor))
             }
 
             addView(ImageView(this@DramaDetailActivity).apply {
                 setImageResource(mascotRes)
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }, FrameLayout.LayoutParams(dp(90), dp(90), Gravity.CENTER_VERTICAL).apply {
-                leftMargin = dp(210)
+                leftMargin = dp(220)
             })
 
             addView(TextView(this@DramaDetailActivity).apply {

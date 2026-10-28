@@ -343,6 +343,10 @@ class ReviewDetailActivity : AppCompatActivity() {
                         .putExtra("editEmotionIndex", emotionIndex)
                         .putExtra("posterUrl", posterUrl)
                 )
+                // 이 화면(기록 상세)은 수정 화면과 콘텐츠 상세 사이 경유지라 바로 닫는다 —
+                // 그래야 수정 화면에서 뒤로가기를 눌렀을 때(저장하든 취소하든) 다시 이 화면을
+                // 거치지 않고 콘텐츠 상세로 바로 돌아간다.
+                finish()
             }
         }
     }

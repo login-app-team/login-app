@@ -1,16 +1,20 @@
 package com.example.login_team.mypage
 
+import android.app.Dialog
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
+import android.provider.MediaStore
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.Window
+import android.view.WindowManager
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -18,7 +22,10 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.FileProvider
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -32,6 +39,7 @@ import com.example.login_team.common.AuthTokenStore
 import com.example.login_team.common.AvatarHelper
 import com.example.login_team.common.KeyboardUtils
 import kotlinx.coroutines.launch
+import java.io.File
 import java.util.Calendar
 
 // PATCH/DELETE /api/auth/me로 실제 서버에 저장되는 내 정보 수정 화면.
@@ -58,6 +66,20 @@ class EditProfileActivity : AppCompatActivity() {
     private var displayEmail = "미입력"
     private var activePicker: View? = null
     private var isSaving = false
+
+    // 프로필 사진 — 명장면 기록과 같은 카메라/앨범 선택 모달(popup_photo_source)을 그대로 쓴다.
+    // 기기에서 직접 고른 사진이 없으면 소셜 로그인으로 받아온 서버 사진(profileImageUrl)을 보여준다.
+    private lateinit var avatarContainer: FrameLayout
+    private var avatarUri: String? = AuthTokenStore.getDisplayAvatarUrl()
+    private var pendingCameraUri: Uri? = null
+
+    private val cameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        if (success) pendingCameraUri?.let { onAvatarPicked(it) }
+    }
+
+    private val galleryLauncher = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) onAvatarPicked(uri)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -203,15 +225,18 @@ class EditProfileActivity : AppCompatActivity() {
     }
 
     private fun avatarEditBlock(): FrameLayout {
-        return FrameLayout(this).apply {
-            val avatar = AvatarHelper.build(this@EditProfileActivity, sdp(140), sdp(5))
-            addView(avatar, FrameLayout.LayoutParams(sdp(116), sdp(116)))
+        avatarContainer = FrameLayout(this)
+        return avatarContainer.apply {
+            addView(buildAvatarView(), FrameLayout.LayoutParams(sdp(116), sdp(116)))
 
             addView(FrameLayout(this@EditProfileActivity).apply {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(Color.parseColor("#E7E7E7"))
                 }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { showPhotoSourceDialog() }
                 addView(ImageView(this@EditProfileActivity).apply {
                     setImageResource(R.drawable.ic_edit)
                 }, FrameLayout.LayoutParams(sdp(20), sdp(20), Gravity.CENTER))
@@ -220,6 +245,65 @@ class EditProfileActivity : AppCompatActivity() {
                 bottomMargin = sdp(3)
             })
         }
+    }
+
+    private fun buildAvatarView(): View = AvatarHelper.build(this, sdp(140), sdp(5), avatarUri)
+
+    private fun refreshAvatar() {
+        avatarContainer.removeViewAt(0)
+        avatarContainer.addView(buildAvatarView(), 0, FrameLayout.LayoutParams(sdp(116), sdp(116)))
+    }
+
+    // 명장면 기록(HighlightRecordActivity)과 같은 카메라 촬영/앨범선택 모달.
+    private fun showPhotoSourceDialog() {
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.popup_photo_source)
+        dialog.window?.apply {
+            setBackgroundDrawableResource(android.R.color.transparent)
+            setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
+            addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            val lp = attributes
+            lp.dimAmount = 0.49f
+            attributes = lp
+        }
+        dialog.setCanceledOnTouchOutside(true)
+        dialog.findViewById<View>(R.id.btnCamera).setOnClickListener {
+            dialog.dismiss()
+            launchAvatarCamera()
+        }
+        dialog.findViewById<View>(R.id.btnGallery).setOnClickListener {
+            dialog.dismiss()
+            launchAvatarGallery()
+        }
+        dialog.findViewById<View>(R.id.btnCancelPhoto).setOnClickListener { dialog.dismiss() }
+        dialog.show()
+    }
+
+    private fun launchAvatarCamera() {
+        if (Intent(MediaStore.ACTION_IMAGE_CAPTURE).resolveActivity(packageManager) == null) {
+            Toast.makeText(this, "이 기기에서는 카메라를 사용할 수 없어요.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val imagesDir = File(cacheDir, "profile_images").apply { mkdirs() }
+        val file = File.createTempFile("profile_", ".jpg", imagesDir)
+        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        pendingCameraUri = uri
+        cameraLauncher.launch(uri)
+    }
+
+    private fun launchAvatarGallery() {
+        galleryLauncher.launch(
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+        )
+    }
+
+    // 명장면 사진과 같은 이유로 서버에는 올리지 않고 기기 로컬 URI를 그대로 쓴다
+    // (RecordRepository.saveHighlight 참고). 화면 간에는 AuthTokenStore 캐시로 공유된다.
+    private fun onAvatarPicked(uri: Uri) {
+        avatarUri = uri.toString()
+        AuthTokenStore.setAvatarUri(avatarUri)
+        refreshAvatar()
     }
 
     private fun formFields(): LinearLayout {
