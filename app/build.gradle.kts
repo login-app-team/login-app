@@ -24,7 +24,7 @@ val googleWebClientId: String = localProperties.getProperty(
 val naverClientId: String = localProperties.getProperty("naver.clientId", "I6KZBmVM7joKGzFrOLKd").trim()
 val naverClientSecret: String = localProperties.getProperty("naver.clientSecret", "").trim()
 val naverClientName: String = localProperties.getProperty("naver.clientName", "Log-In").trim()
-val apiBaseUrl: String = localProperties.getProperty("litcut.apiBaseUrl", "http://52.53.12.26:3000/api/").trim()
+val apiBaseUrl: String = localProperties.getProperty("litcut.apiBaseUrl", "http://3.36.183.31:3000/api/").trim()
 
 android {
     namespace = "com.example.login_team"
