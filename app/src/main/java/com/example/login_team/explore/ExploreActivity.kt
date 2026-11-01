@@ -337,7 +337,8 @@ class ExploreActivity : AppCompatActivity() {
         })
     }
 
-    // 피그마 node 2563:5859: 밝은 반투명 회색(#E7E7E7 60%) + 옅은 테두리(#E5E5E5) + 살짝 블러.
+    // 피그마 node 2614:9472 / 1817:3962: 밝은 반투명 회색(#E7E7E7 70%) + 옅은 테두리(#E5E5E5) + 살짝 블러
+    // 위에 구름 마스코트 아이콘(ic_chatbot_fab).
     private fun chatbotFab(): View {
         return BlurView(this).apply {
             outlineProvider = object : ViewOutlineProvider() {
@@ -367,7 +368,7 @@ class ExploreActivity : AppCompatActivity() {
             isFocusable = true
             addView(ImageView(this@ExploreActivity).apply {
                 setImageResource(R.drawable.ic_chatbot_fab)
-            }, FrameLayout.LayoutParams(sdp(58), sdp(57), Gravity.CENTER))
+            }, FrameLayout.LayoutParams(sdp(80), sdp(80), Gravity.CENTER))
             setOnClickListener {
                 startActivity(Intent(this@ExploreActivity, ChatbotActivity::class.java))
             }

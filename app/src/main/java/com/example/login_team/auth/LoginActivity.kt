@@ -233,6 +233,9 @@ class LoginActivity : AppCompatActivity() {
                 textSize = ssp(14)
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 includeFontPadding = false
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { goToForgotPassword() }
             }, LinearLayout.LayoutParams(wrapContent, wrapContent))
         }
     }
@@ -312,6 +315,10 @@ class LoginActivity : AppCompatActivity() {
 
     private fun goToOnboarding() {
         startActivity(Intent(this, OnboardingActivity::class.java))
+    }
+
+    private fun goToForgotPassword() {
+        startActivity(Intent(this, ForgotPasswordActivity::class.java))
     }
 
     // ─── 카카오 로그인 (KAKAO_LOGIN_SIGNUP_API_SPEC.md) ───

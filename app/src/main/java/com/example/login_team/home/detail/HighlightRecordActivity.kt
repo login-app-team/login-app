@@ -429,7 +429,8 @@ class HighlightRecordActivity : AppCompatActivity() {
         anchor.getLocationInWindow(anchorLoc)
         val rootLoc = IntArray(2)
         rootLayout.getLocationInWindow(rootLoc)
-        val anchorTop = anchorLoc[1] - rootLoc[1] + anchor.height
+        // 피그마 node 2064:9693 기준 칩과 살짝 간격을 두고 아래로 내려서 띄운다.
+        val anchorTop = anchorLoc[1] - rootLoc[1] + anchor.height + dp(8)
         // 칩 바로 아래, 칩 중심에 맞춰서 뜨도록 — 화면 가장자리에 걸리면 안으로 당긴다.
         val cardWidth = dp(104)
         val anchorLeft = (anchorLoc[0] - rootLoc[0] + anchor.width / 2 - cardWidth / 2)

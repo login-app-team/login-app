@@ -444,22 +444,18 @@ class TourActivity : AppCompatActivity() {
         })
     }
 
-    // 피그마 node 2517:7598/7599: 홈 챗봇 FAB와 같은 새 마스코트 아이콘(ic_chatbot_fab)으로 교체.
-    // 배지 배경은 피그마 node 2563:5859 기준 rgba(231,231,231,0.6) + #E5E5E5 테두리로
-    // 맞춰서 뒤 목업 스크린샷이 비친다.
+    // 피그마 node 2620:6501: 홈/추천 챗봇 FAB와 같은 구름 마스코트(ic_chatbot_badge, 배경 원 포함)를
+    // #DAFF9E 1dp 테두리 링 안에 넣는다.
     private fun mascotBadge(): View {
         return FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.argb(153, 231, 231, 231))
-                setStroke(sdp(1), Color.parseColor("#E5E5E5"))
+                setColor(Color.TRANSPARENT)
+                setStroke(sdp(1), Color.parseColor("#DAFF9E"))
             }
             addView(ImageView(this@TourActivity).apply {
-                setImageResource(R.drawable.ic_chatbot_fab)
-            }, FrameLayout.LayoutParams(sdp(80), sdp(81), Gravity.CENTER).apply {
-                // 원형 배지는 그대로 두고 안의 아이콘만 살짝 위로.
-                topMargin = -sdp(4)
-            })
+                setImageResource(R.drawable.ic_chatbot_badge)
+            }, FrameLayout.LayoutParams(sdp(94), sdp(94), Gravity.CENTER))
         }
     }
 

@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Figma: LogIn_Design node 2108:10516 (온보딩 #6) 안의 구름 마스코트 배지. ic_chatbot_fab과 같은
+     아이콘이지만 실시간 블러 대신 정적 반투명 원(E7E7E7 70%) 배경을 포함한다 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="80dp"
+    android:height="80dp"
+    android:viewportWidth="80"
+    android:viewportHeight="80">
+
+    <!-- 배경 원 -->
+    <path
+        android:pathData="M0.5,40A39.5,39.5 0 1,1 79.5,40A39.5,39.5 0 1,1 0.5,40Z"
+        android:fillColor="#B3E7E7E7"
+        android:strokeWidth="1">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="40" android:startY="0"
+                android:endX="40" android:endY="37.5">
+                <item android:offset="0" android:color="#E5E5E5"/>
+                <item android:offset="1" android:color="#BFBFBF"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 왼쪽 귀(코드) -->
+    <path android:pathData="M12.4736,18.7553C11.6491,18.8363 11.0464,19.5703 11.1274,20.3948C11.1912,21.0444 11.6611,21.5541 12.2606,21.7024L12.5647,24.7988C9.79962,25.3242 7.84351,27.8826 8.12393,30.7378C8.42081,33.7609 11.1121,35.9708 14.1352,35.6739C17.1582,35.3771 19.3681,32.6857 19.0713,29.6627C18.7908,26.8075 16.3744,24.6785 13.5599,24.7011L13.2558,21.6046C13.8151,21.3426 14.1768,20.7512 14.113,20.1015C14.0321,19.2771 13.2981,18.6744 12.4736,18.7553Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="12.4736" android:startY="18.7553"
+                android:endX="14.1352" android:endY="35.6739">
+                <item android:offset="0" android:color="#7D7D7F"/>
+                <item android:offset="1" android:color="#191919"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 오른쪽 귀(코드) -->
+    <path android:pathData="M67.1348,18.7553C67.9593,18.8363 68.562,19.5703 68.481,20.3948C68.4172,21.0444 67.9473,21.5541 67.3478,21.7024L67.0437,24.7988C69.8088,25.3242 71.7649,27.8826 71.4845,30.7378C71.1876,33.7609 68.4963,35.9708 65.4732,35.6739C62.4502,35.3771 60.2403,32.6857 60.5371,29.6627C60.8176,26.8075 63.234,24.6785 66.0485,24.7011L66.3526,21.6046C65.7933,21.3426 65.4316,20.7512 65.4954,20.1015C65.5763,19.2771 66.3103,18.6744 67.1348,18.7553Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="67.1348" android:startY="18.7553"
+                android:endX="65.4732" android:endY="35.6739">
+                <item android:offset="0" android:color="#7D7D7F"/>
+                <item android:offset="1" android:color="#191919"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 구름 몸체: 메인 그라디언트 -->
+    <path android:pathData="M18.6204,18.8382C15.5958,21.8629 14.5034,26.0881 15.3434,29.9799C11.9975,32.138 9.78223,35.8981 9.78223,40.1756C9.78223,44.453 11.9975,48.2131 15.3434,50.3713C14.5034,54.263 15.5958,58.4882 18.6204,61.513C21.6451,64.5375 25.8703,65.6299 29.7622,64.7901C31.9202,68.136 35.6803,70.3512 39.9578,70.3512C44.2352,70.3512 47.9954,68.136 50.1535,64.7901C54.0453,65.6299 58.2705,64.5375 61.2953,61.513C64.3198,58.4882 65.4121,54.263 64.5723,50.3713C67.9182,48.2131 70.1334,44.453 70.1334,40.1756C70.1334,35.8981 67.9182,32.138 64.5723,29.9799C65.4121,26.0881 64.3198,21.8629 61.2953,18.8382C58.2705,15.8136 54.0453,14.7212 50.1535,15.5612C47.9954,12.2153 44.2352,10 39.9578,10C35.6803,10 31.9202,12.2153 29.7622,15.5611C25.8703,14.7212 21.6451,15.8136 18.6204,18.8382Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="42.835" android:centerY="29.6025"
+                android:gradientRadius="33.8288">
+                <item android:offset="0.197115" android:color="#DAFF9E"/>
+                <item android:offset="1" android:color="#C9E6FF"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 구름 몸체: 상단 하이라이트 오버레이 -->
+    <path android:pathData="M18.6204,18.8382C15.5958,21.8629 14.5034,26.0881 15.3434,29.9799C11.9975,32.138 9.78223,35.8981 9.78223,40.1756C9.78223,44.453 11.9975,48.2131 15.3434,50.3713C14.5034,54.263 15.5958,58.4882 18.6204,61.513C21.6451,64.5375 25.8703,65.6299 29.7622,64.7901C31.9202,68.136 35.6803,70.3512 39.9578,70.3512C44.2352,70.3512 47.9954,68.136 50.1535,64.7901C54.0453,65.6299 58.2705,64.5375 61.2953,61.513C64.3198,58.4882 65.4121,54.263 64.5723,50.3713C67.9182,48.2131 70.1334,44.453 70.1334,40.1756C70.1334,35.8981 67.9182,32.138 64.5723,29.9799C65.4121,26.0881 64.3198,21.8629 61.2953,18.8382C58.2705,15.8136 54.0453,14.7212 50.1535,15.5612C47.9954,12.2153 44.2352,10 39.9578,10C35.6803,10 31.9202,12.2153 29.7622,15.5611C25.8703,14.7212 21.6451,15.8136 18.6204,18.8382Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="39.9578" android:centerY="40.1756"
+                android:gradientRadius="30.1756">
+                <item android:offset="0.65" android:color="#00FFFFFF"/>
+                <item android:offset="1" android:color="#CCFFFFFF"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 구름 몸체: 테두리 -->
+    <path
+        android:pathData="M18.6204,18.8382C15.5958,21.8629 14.5034,26.0881 15.3434,29.9799C11.9975,32.138 9.78223,35.8981 9.78223,40.1756C9.78223,44.453 11.9975,48.2131 15.3434,50.3713C14.5034,54.263 15.5958,58.4882 18.6204,61.513C21.6451,64.5375 25.8703,65.6299 29.7622,64.7901C31.9202,68.136 35.6803,70.3512 39.9578,70.3512C44.2352,70.3512 47.9954,68.136 50.1535,64.7901C54.0453,65.6299 58.2705,64.5375 61.2953,61.513C64.3198,58.4882 65.4121,54.263 64.5723,50.3713C67.9182,48.2131 70.1334,44.453 70.1334,40.1756C70.1334,35.8981 67.9182,32.138 64.5723,29.9799C65.4121,26.0881 64.3198,21.8629 61.2953,18.8382C58.2705,15.8136 54.0453,14.7212 50.1535,15.5612C47.9954,12.2153 44.2352,10 39.9578,10C35.6803,10 31.9202,12.2153 29.7622,15.5611C25.8703,14.7212 21.6451,15.8136 18.6204,18.8382Z"
+        android:fillColor="#00000000"
+        android:strokeWidth="1">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="47.7525" android:startY="11.2499"
+                android:endX="41.6703" android:endY="33.9492">
+                <item android:offset="0" android:color="#D6D6D6"/>
+                <item android:offset="1" android:color="#C5C5C5"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 입 받침(알약) -->
+    <path android:pathData="M32.5,24.2178H48.5A12.5,12.5 0 0,1 48.5,49.2178H32.5A12.5,12.5 0 0,1 32.5,24.2178Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="40.5" android:startY="24.2178"
+                android:endX="40.5" android:endY="49.2178">
+                <item android:offset="0" android:color="#FFFFFF"/>
+                <item android:offset="1" android:color="#E4E4E4"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 왼쪽 눈 -->
+    <path android:pathData="M28,33.7178A3.5,3.5 0 0,1 31.5,30.2178A3.5,3.5 0 0,1 35,33.7178L35,40.7178A3.5,3.5 0 0,1 31.5,44.2178A3.5,3.5 0 0,1 28,40.7178Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="31.5" android:startY="30.2178"
+                android:endX="31.5" android:endY="44.2178">
+                <item android:offset="0" android:color="#404040"/>
+                <item android:offset="1" android:color="#000000"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 오른쪽 눈 -->
+    <path android:pathData="M45,33.7178A3.5,3.5 0 0,1 48.5,30.2178A3.5,3.5 0 0,1 52,33.7178L52,40.7178A3.5,3.5 0 0,1 48.5,44.2178A3.5,3.5 0 0,1 45,40.7178Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="48.5" android:startY="30.2178"
+                android:endX="48.5" android:endY="44.2178">
+                <item android:offset="0" android:color="#404040"/>
+                <item android:offset="1" android:color="#000000"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+
+</vector>
