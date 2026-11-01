@@ -599,7 +599,7 @@ class DramaDetailActivity : AppCompatActivity() {
                 setImageResource(mascotRes)
                 scaleType = ImageView.ScaleType.FIT_CENTER
             }, FrameLayout.LayoutParams(dp(90), dp(90), Gravity.CENTER_VERTICAL).apply {
-                leftMargin = dp(220)
+                leftMargin = dp(228)
             })
 
             addView(TextView(this@DramaDetailActivity).apply {
