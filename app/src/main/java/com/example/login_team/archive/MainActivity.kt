@@ -6,6 +6,7 @@ import android.util.Log
 import android.view.MotionEvent
 import android.view.Window
 import android.widget.FrameLayout
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -69,17 +70,55 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        lifecycleScope.launch { reloadArchive() }
+    }
+
+    private suspend fun reloadArchive() {
+        val recorded = try {
+            RecordRepository.getRecordedContents()
+        } catch (e: Exception) {
+            Log.e("ArchiveMainActivity", "getRecordedContents error: ${e.message}", e)
+            emptyList()
+        }
+        archiveItems.clear()
+        archiveItems.addAll(recorded.map { it.toArchiveItem() })
+        hasLoadedOnce = true
+        renderArchive()
+    }
+
+    // 스와이프 → 체크 버튼: 총평 없이 바로 "기록 완료"로 옮긴다(FRONT_ARCHIVE_COMPLETE.md).
+    // 화면에서만 상태를 바꾸지 않고, 서버 응답을 받은 뒤 목록을 다시 불러와 반영한다.
+    private fun completeArchive(item: ArchiveItem, onResult: (success: Boolean) -> Unit) {
         lifecycleScope.launch {
-            val recorded = try {
-                RecordRepository.getRecordedContents()
-            } catch (e: Exception) {
-                Log.e("ArchiveMainActivity", "getRecordedContents error: ${e.message}", e)
-                emptyList()
+            when (val result = RecordRepository.completeArchive(item.contentId)) {
+                is RecordRepository.ArchiveStatusResult.Success -> {
+                    onResult(true)
+                    reloadArchive()
+                }
+                is RecordRepository.ArchiveStatusResult.ApiError -> {
+                    onResult(false)
+                    showArchiveCompleteError(result)
+                }
+                is RecordRepository.ArchiveStatusResult.NetworkError -> {
+                    onResult(false)
+                    Toast.makeText(this@MainActivity, "네트워크 연결을 확인해 주세요", Toast.LENGTH_SHORT).show()
+                }
             }
-            archiveItems.clear()
-            archiveItems.addAll(recorded.map { it.toArchiveItem() })
-            hasLoadedOnce = true
-            renderArchive()
+        }
+    }
+
+    private fun showArchiveCompleteError(error: RecordRepository.ArchiveStatusResult.ApiError) {
+        val message = when (error.code) {
+            "NOT_FOUND" -> "작품 정보를 찾을 수 없어요"
+            "ARCHIVE_RECORD_REQUIRED" -> "기록이 있는 작품만 완료할 수 있어요"
+            "OVERALL_REVIEW_EXISTS" -> "총평이 있는 작품은 기록 완료로 유지돼요. 총평을 지우면 기록 중으로 바뀌어요"
+            "DATABASE_ERROR" -> "잠시 후 다시 시도해 주세요"
+            else -> error.message ?: "잠시 후 다시 시도해 주세요"
+        }
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+        // 404/409는 서버 상태가 화면과 달라졌을 수 있으니 목록을 다시 불러온다.
+        if (error.code == "NOT_FOUND" || error.code == "ARCHIVE_RECORD_REQUIRED" || error.code == "OVERALL_REVIEW_EXISTS") {
+            lifecycleScope.launch { reloadArchive() }
         }
     }
 
@@ -104,7 +143,7 @@ class MainActivity : AppCompatActivity() {
         val view = if (selectedStatus == ArchiveStatus.COMPLETED) {
             ArchiveCompletedView(this, selectedType, archiveItems, statusBarInset, navigationBarInset, hasLoadedOnce, ::setType, ::setStatus)
         } else {
-            ArchiveWatchingView(this, selectedType, archiveItems, statusBarInset, navigationBarInset, hasLoadedOnce, ::setType, ::setStatus)
+            ArchiveWatchingView(this, selectedType, archiveItems, statusBarInset, navigationBarInset, hasLoadedOnce, ::setType, ::setStatus, ::completeArchive)
         }
         root.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
     }

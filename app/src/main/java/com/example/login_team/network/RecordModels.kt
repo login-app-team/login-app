@@ -172,3 +172,14 @@ data class RecordedContentsResponse(
     val size: Int = 0,
     val totalElements: Int = 0
 )
+
+// ─── 아카이빙: 총평 없이 기록 완료 처리 (PUT /api/contents/{contentId}/archive-status) ───
+
+data class ArchiveStatusUpdateRequest(
+    val completed: Boolean
+)
+
+data class ArchiveStatusUpdateResponse(
+    val success: Boolean = false,
+    val contentId: Int = 0
+)

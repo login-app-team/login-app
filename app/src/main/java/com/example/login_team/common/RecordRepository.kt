@@ -2,6 +2,8 @@ package com.example.login_team.common
 
 import android.util.Log
 import com.example.login_team.network.ApiClient
+import com.example.login_team.network.ArchiveStatusUpdateRequest
+import com.example.login_team.network.AuthErrorBody
 import com.example.login_team.network.EpisodeRecordCreateRequest
 import com.example.login_team.network.EpisodeRecordUpdateRequest
 import com.example.login_team.network.OverallReviewCreateRequest
@@ -9,6 +11,8 @@ import com.example.login_team.network.OverallReviewUpdateRequest
 import com.example.login_team.network.RecordedContentDto
 import com.example.login_team.network.SceneRecordCreateRequest
 import com.example.login_team.network.SceneRecordUpdateRequest
+import com.google.gson.Gson
+import retrofit2.Response
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -368,5 +372,32 @@ object RecordRepository {
             Log.e(TAG, "getRecordedContents error: ${e.message}", e)
             all
         }
+    }
+
+    // ─── 아카이빙: 총평 없이 기록 완료 처리 (FRONT_ARCHIVE_COMPLETE.md) ───
+
+    sealed class ArchiveStatusResult {
+        object Success : ArchiveStatusResult()
+        data class ApiError(val httpCode: Int, val code: String?, val message: String?) : ArchiveStatusResult()
+        data class NetworkError(val throwable: Throwable) : ArchiveStatusResult()
+    }
+
+    suspend fun completeArchive(contentId: Int): ArchiveStatusResult {
+        return try {
+            val response = ApiClient.service.updateArchiveStatus(
+                contentId,
+                ArchiveStatusUpdateRequest(completed = true)
+            )
+            if (response.isSuccessful) ArchiveStatusResult.Success else archiveApiError(response)
+        } catch (e: Exception) {
+            Log.e(TAG, "completeArchive error: ${e.message}", e)
+            ArchiveStatusResult.NetworkError(e)
+        }
+    }
+
+    private fun archiveApiError(response: Response<*>): ArchiveStatusResult.ApiError {
+        val raw = response.errorBody()?.string()
+        val parsed = raw?.let { runCatching { Gson().fromJson(it, AuthErrorBody::class.java) }.getOrNull() }
+        return ArchiveStatusResult.ApiError(response.code(), parsed?.code, parsed?.message)
     }
 }
