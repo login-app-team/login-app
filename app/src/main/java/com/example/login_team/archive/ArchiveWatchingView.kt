@@ -20,7 +20,6 @@ import com.example.login_team.common.ContentType
 import com.example.login_team.home.HomeActivity
 import com.example.login_team.home.detail.ContentDetailActivity
 import com.example.login_team.home.detail.DramaDetailActivity
-import com.example.login_team.home.detail.ReviewRecordActivity
 import kotlin.math.abs
 
 class ArchiveWatchingView(
@@ -31,7 +30,8 @@ class ArchiveWatchingView(
     navigationBarInset: Int,
     private val loaded: Boolean,
     onTypeChange: (ContentType) -> Unit,
-    onStatusChange: (ArchiveStatus) -> Unit
+    onStatusChange: (ArchiveStatus) -> Unit,
+    private val onCompleteArchive: (ArchiveItem, (success: Boolean) -> Unit) -> Unit
 ) : ArchiveBaseView(
     context,
     selectedType,
@@ -47,9 +47,9 @@ class ArchiveWatchingView(
 
     private lateinit var rowContainer: LinearLayout
 
-    // "기록 완료" 전환은 서버가 총평 작성 여부로 판단한다. 스와이프로 화면에서만 상태를
-    // 바꾸면 새로고침 시 다시 "기록 중"으로 돌아오므로, 체크 버튼은 실제 완료 조건인
-    // 총평 작성 화면으로 보낸다. 저장되면 다음 진입 시 서버 응답으로 기록완료에 반영된다.
+    // 체크 버튼은 총평 없이도 바로 "기록 완료"로 옮긴다(FRONT_ARCHIVE_COMPLETE.md).
+    // 화면에서만 상태를 바꾸지 않고 서버에 완료 처리를 호출한 뒤, 그 응답을 기준으로
+    // 목록을 다시 불러온다(onCompleteArchive → MainActivity.completeArchive).
     private var openRow: View? = null
 
     init {
@@ -102,8 +102,11 @@ class ArchiveWatchingView(
                 setImageResource(R.drawable.ic_check)
             }, LayoutParams(sdp(24), sdp(24), Gravity.CENTER))
             setOnClickListener {
+                isEnabled = false
                 closeRow(foreground)
-                navigateToReview(item)
+                onCompleteArchive(item) { success ->
+                    if (!success) isEnabled = true
+                }
             }
         }
 
@@ -233,17 +236,6 @@ class ArchiveWatchingView(
                 putExtra("title", item.title)
                 putExtra("releaseDate", item.year)
                 putExtra("posterRes", item.posterRes)
-                putExtra("posterUrl", item.posterUrl)
-                putExtra("contentId", item.contentId)
-            }
-        )
-    }
-
-    private fun navigateToReview(item: ArchiveItem) {
-        context.startActivity(
-            Intent(context, ReviewRecordActivity::class.java).apply {
-                putExtra("title", item.title)
-                putExtra("releaseDate", item.year)
                 putExtra("posterUrl", item.posterUrl)
                 putExtra("contentId", item.contentId)
             }

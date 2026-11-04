@@ -244,4 +244,11 @@ interface ApiService {
         @Query("page") page: Int? = null,
         @Query("size") size: Int? = null
     ): Response<RecordedContentsResponse>
+
+    // ─── 아카이빙: 총평 없이 기록 완료 처리 (FRONT_ARCHIVE_COMPLETE.md) ───
+    @PUT("contents/{contentId}/archive-status")
+    suspend fun updateArchiveStatus(
+        @Path("contentId") contentId: Int,
+        @Body body: ArchiveStatusUpdateRequest
+    ): Response<ArchiveStatusUpdateResponse>
 }
