@@ -39,6 +39,12 @@ object ApiClient {
         .authenticator(TokenAuthenticator { refreshAccessToken() })
         .build()
 
+    // 챗봇 응답은 10~20초 걸릴 수 있어(CHAT_API_SPEC.md) 이 호출만 읽기 타임아웃을 60초로 늘린다.
+    private val chatOkHttpClient = okHttpClient.newBuilder()
+        .readTimeout(60, TimeUnit.SECONDS)
+        .writeTimeout(60, TimeUnit.SECONDS)
+        .build()
+
     @Volatile
     var service: ApiService = buildService(okHttpClient)
         private set
@@ -46,6 +52,10 @@ object ApiClient {
     // Bearer 자동 부착·401 재시도가 없는 인증 전용 서비스 (토큰 갱신 호출용).
     @Volatile
     var authService: ApiService = buildService(authOkHttpClient)
+        private set
+
+    @Volatile
+    var chatService: ApiService = buildService(chatOkHttpClient)
         private set
 
     private fun buildService(client: OkHttpClient): ApiService {
@@ -69,6 +79,7 @@ object ApiClient {
         baseUrl = url
         service = buildService(okHttpClient)
         authService = buildService(authOkHttpClient)
+        chatService = buildService(chatOkHttpClient)
     }
 
     fun resetBaseUrlForTesting() {

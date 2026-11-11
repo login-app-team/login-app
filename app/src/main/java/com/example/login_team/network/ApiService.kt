@@ -251,4 +251,11 @@ interface ApiService {
         @Path("contentId") contentId: Int,
         @Body body: ArchiveStatusUpdateRequest
     ): Response<ArchiveStatusUpdateResponse>
+
+    // ─── 챗봇 (CHAT_API_SPEC.md) ───
+    // 응답이 10~20초 걸릴 수 있어 ApiClient.chatService(읽기 타임아웃 60초)로만 호출한다.
+    @POST("chat")
+    suspend fun chat(
+        @Body body: ChatRequest
+    ): Response<ChatResponse>
 }

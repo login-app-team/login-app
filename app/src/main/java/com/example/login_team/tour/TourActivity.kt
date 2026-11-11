@@ -365,6 +365,19 @@ class TourActivity : AppCompatActivity() {
                 topMargin = sdp(235)
             }
         )
+        // 피그마 디자인: 목업 위에 28% 불투명도의 어두운 틴트를 깔아 비활성 상태처럼 보이게 한다.
+        root.addView(
+            View(this).apply {
+                background = GradientDrawable().apply {
+                    setColor(Color.argb(71, 0x21, 0x21, 0x21))
+                    cornerRadius = sdp(71).toFloat()
+                }
+            },
+            FrameLayout.LayoutParams(sdp(255), sdp(359)).apply {
+                leftMargin = sdp(53)
+                topMargin = sdp(235)
+            }
+        )
         root.addView(
             ImageView(this).apply { setImageResource(R.drawable.tour5_card_peek) },
             FrameLayout.LayoutParams(sdp(308), sdp(58)).apply {
@@ -373,7 +386,7 @@ class TourActivity : AppCompatActivity() {
             }
         )
         root.addView(
-            ImageView(this).apply { setImageResource(R.drawable.tour5_nav_highlight) },
+            navHighlightBadge(),
             FrameLayout.LayoutParams(sdp(76), sdp(76)).apply {
                 leftMargin = sdp(216)
                 topMargin = sdp(554)
@@ -443,6 +456,29 @@ class TourActivity : AppCompatActivity() {
         root.addView(headlineText(headline), FrameLayout.LayoutParams(matchParent, wrapContent).apply {
             topMargin = sdp(151 - lift)
         })
+    }
+
+    // 5페이지 하단 내비게이션 "추천" 아이콘 강조. 스크린샷 에셋 자체엔 테두리가 없어서
+    // #DAFF9E 1dp 링을 코드에서 덧그린다(mascotBadge와 같은 패턴).
+    private fun navHighlightBadge(): View {
+        return FrameLayout(this).apply {
+            addView(ImageView(this@TourActivity).apply {
+                setImageResource(R.drawable.tour5_nav_highlight)
+                clipToOutline = true
+                outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: Outline) {
+                        outline.setOval(0, 0, view.width, view.height)
+                    }
+                }
+            }, FrameLayout.LayoutParams(sdp(76), sdp(76)))
+            addView(View(this@TourActivity).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.TRANSPARENT)
+                    setStroke(sdp(1), Color.parseColor("#DAFF9E"))
+                }
+            }, FrameLayout.LayoutParams(sdp(76), sdp(76)))
+        }
     }
 
     // 피그마 node 2620:6501: 홈/추천 챗봇 FAB와 같은 구름 마스코트(ic_chatbot_badge, 배경 원 포함)를
