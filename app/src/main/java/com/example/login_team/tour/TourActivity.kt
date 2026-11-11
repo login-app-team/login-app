@@ -381,12 +381,13 @@ class TourActivity : AppCompatActivity() {
         )
 
         val headline = spannable(
-            "릿컷은\n" to false,
-            "세분화된 추천 " to true,
-            "기능을 제공합니다." to false
+            "릿컷의 " to false,
+            "개인화된 추천 " to true,
+            "기능은 \n" to false,
+            "추천 페이지와" to false
         )
         root.addView(headlineText(headline), FrameLayout.LayoutParams(matchParent, wrapContent).apply {
-            topMargin = sdp(151)
+            topMargin = sdp(129)
         })
     }
 

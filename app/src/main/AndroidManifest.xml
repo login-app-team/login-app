@@ -5,9 +5,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
-    <!-- 카카오톡 설치 여부 확인 (Android 11+ 패키지 가시성) -->
+    <!-- 카카오톡 설치 여부 확인, 카메라 앱 호출 (Android 11+ 패키지 가시성) -->
     <queries>
         <package android:name="com.kakao.talk" />
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
     </queries>
 
     <application

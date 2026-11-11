@@ -420,9 +420,6 @@ class HomeActivity : AppCompatActivity() {
                 }
             }
             clipToOutline = true
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { goToContentDetail(content) }
 
             // 포스터 이미지 (우측, left=76dp부터 카드 끝까지)
             addView(ImageView(this@HomeActivity).apply {

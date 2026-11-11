@@ -305,7 +305,7 @@ class OttSelectionActivity : AppCompatActivity() {
             includeFontPadding = false
             gravity = Gravity.CENTER
             setPadding(sdp(10), sdp(16), sdp(10), sdp(16))
-            background = GradientDrawable().apply { cornerRadius = sdp(12).toFloat() }
+            background = GradientDrawable().apply { cornerRadius = sdp(16).toFloat() }
             setOnClickListener { onCompleteClicked() }
         }
         return completeButton

@@ -144,7 +144,7 @@ class EpisodeArchiveActivity : AppCompatActivity() {
         if (items.isEmpty()) {
             listContainer.addView(
                 TextView(this).apply {
-                    text = "아직 기록된 회차별 기록이 없습니다."
+                    text = "아직 기록된 회차가 없습니다."
                     setTextColor(Color.parseColor("#9F9FA1"))
                     textSize = 14f
                     gravity = Gravity.CENTER
@@ -174,22 +174,6 @@ class EpisodeArchiveActivity : AppCompatActivity() {
                 cornerRadius = dp(12).toFloat()
             }
             setPadding(dp(20), dp(28), dp(20), dp(28))
-            isClickable = true
-            isFocusable = true
-            setOnClickListener {
-                startActivity(
-                    Intent(this@EpisodeArchiveActivity, EpisodeDetailActivity::class.java)
-                        .putExtra("contentTitle", contentTitle)
-                        .putExtra("episode", record.episode)
-                        .putExtra("note", record.note)
-                        .putExtra("savedAt", record.savedAt)
-                        .putExtra("releaseDate", releaseDate)
-                        .putExtra("emotionIndex", record.emotionIndex)
-                        .putExtra("contentId", contentId)
-                        .putExtra("editRecordId", record.id)
-                        .putExtra("posterUrl", posterUrl)
-                )
-            }
 
             addView(LinearLayout(this@EpisodeArchiveActivity).apply {
                 orientation = LinearLayout.VERTICAL
@@ -218,6 +202,22 @@ class EpisodeArchiveActivity : AppCompatActivity() {
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
                         setColor(Color.parseColor("#FEFEFE"))
+                    }
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener {
+                        startActivity(
+                            Intent(this@EpisodeArchiveActivity, EpisodeDetailActivity::class.java)
+                                .putExtra("contentTitle", contentTitle)
+                                .putExtra("episode", record.episode)
+                                .putExtra("note", record.note)
+                                .putExtra("savedAt", record.savedAt)
+                                .putExtra("releaseDate", releaseDate)
+                                .putExtra("emotionIndex", record.emotionIndex)
+                                .putExtra("contentId", contentId)
+                                .putExtra("editRecordId", record.id)
+                                .putExtra("posterUrl", posterUrl)
+                        )
                     }
                     addView(ImageView(this@EpisodeArchiveActivity).apply {
                         setImageResource(R.drawable.ic_arrow_forward)

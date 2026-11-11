@@ -584,7 +584,10 @@ class ExploreActivity : AppCompatActivity() {
     ): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(sdp(16), 0, sdp(16), 0)
+            // 히어로(snap) 캐러셀은 옆 포스터가 화면 양 끝까지 차야 해서(피그마 node 2573:6203)
+            // 섹션 전체에 좌우 여백을 주지 않는다 — 제목에만 margin으로 넣고, 캐러셀은
+            // posterRow 안에서 스크롤 패딩(clipToPadding=false)으로 처리한다.
+            if (!snap) setPadding(sdp(16), 0, sdp(16), 0)
             addView(TextView(this@ExploreActivity).apply {
                 text = title
                 setTextColor(Color.parseColor("#E7E7E7"))
@@ -595,9 +598,17 @@ class ExploreActivity : AppCompatActivity() {
                 // "<작품명>을"처럼 조사 앞이 떨어져 보인다 — palt(없으면 halt)로 괄호 폭을 좁힌다.
                 fontFeatureSettings = "palt"
                 if (centerTitle) gravity = Gravity.CENTER_HORIZONTAL
-            }, lpVertical(matchParent, wrapContent))
+            }, lpVertical(matchParent, wrapContent).apply {
+                if (snap) {
+                    leftMargin = sdp(16)
+                    rightMargin = sdp(16)
+                }
+            })
             addView(
-                posterRow(items, snap = snap, initialIndex = initialIndex, onFocusChange = onFocusChange),
+                posterRow(
+                    items, snap = snap, initialIndex = initialIndex, onFocusChange = onFocusChange,
+                    edgeInset = if (snap) sdp(16) else 0
+                ),
                 lpVertical(matchParent, wrapContent).apply { topMargin = sdp(16) }
             )
         }
@@ -667,7 +678,8 @@ class ExploreActivity : AppCompatActivity() {
         items: List<PosterItem>,
         snap: Boolean = false,
         initialIndex: Int = 0,
-        onFocusChange: ((PosterItem) -> Unit)? = null
+        onFocusChange: ((PosterItem) -> Unit)? = null,
+        edgeInset: Int = 0
     ): HorizontalScrollView {
         lateinit var row: LinearLayout
         val scrollView = if (snap) SnapHorizontalScrollView(this) else HorizontalScrollView(this)
@@ -675,6 +687,7 @@ class ExploreActivity : AppCompatActivity() {
         scrollView.apply {
             isHorizontalScrollBarEnabled = false
             clipToPadding = false
+            setPadding(edgeInset, 0, edgeInset, 0)
             row = LinearLayout(this@ExploreActivity).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
