@@ -1,6 +1,7 @@
 package com.example.login_team.home
 
 import android.animation.ValueAnimator
+import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -8,8 +9,10 @@ import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
+import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -21,14 +24,32 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
+import coil.load
 import com.example.login_team.R
+import com.example.login_team.common.AuthTokenStore
+import com.example.login_team.common.ContentType
 import com.example.login_team.common.KeyboardUtils
+import com.example.login_team.common.OttLogos
 import com.example.login_team.common.expandTouchArea
+import com.example.login_team.home.detail.ContentDetailActivity
+import com.example.login_team.home.detail.DramaDetailActivity
+import com.example.login_team.network.ApiClient
+import com.example.login_team.network.ChatOttProvider
+import com.example.login_team.network.ChatRecommendation
+import com.example.login_team.network.ChatRequest
+import com.example.login_team.network.contentIdOrNull
+import com.example.login_team.network.toContentType
+import com.example.login_team.network.toDisplayGenre
+import com.example.login_team.network.toTypeLabel
+import com.example.login_team.network.toContentSummary
+import kotlinx.coroutines.launch
 
 class ChatbotActivity : AppCompatActivity() {
 
@@ -49,6 +70,12 @@ class ChatbotActivity : AppCompatActivity() {
 
     // 보낸 질문이 있으면 대화 결과 화면, 없으면 첫 화면(인사말 + 추천 질문)
     private var selectedQuery: String? = null
+
+    // POST /api/chat 응답 상태. isSending인 동안은 입력창·전송 버튼을 막고 로딩 표시를 보여준다.
+    private var isSending = false
+    private var chatReply: String? = null
+    private var chatRecommendations: List<ChatRecommendation> = emptyList()
+    private var errorMessage: String? = null
 
     private val suggestions = listOf(
         "😢 우울할 때 볼 영화 추천해줘",
@@ -153,9 +180,11 @@ class ChatbotActivity : AppCompatActivity() {
             setBottomMargin(inputRowView, inputRowMargin)
         }
 
+        // 패딩만 다시 잡는다 — 여기서 fullScroll(FOCUS_DOWN)까지 같이 하면 resultContent()가
+        // 막 정해둔 "새 답변 맨 위" 스크롤 위치를 buildUI() 직후에 곧바로 덮어써 버린다
+        // (이 함수가 buildUI() 끝에서 항상 한 번 더 호출되기 때문).
         resultScroll?.let { sv ->
             sv.setPadding(sv.paddingLeft, sv.paddingTop, sv.paddingRight, bottomInset + reservedSpace)
-            sv.post { sv.fullScroll(View.FOCUS_DOWN) }
         }
 
         // 인사말/추천 질문은 전체를 키보드 높이만큼 다 밀어 올리지 않고, 입력창 위 남은 공간 안에서만
@@ -207,7 +236,12 @@ class ChatbotActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_HORIZONTAL
 
             addView(TextView(this@ChatbotActivity).apply {
-                text = "안녕하세요. 정윤님!\n어떤 콘텐츠를\n추천해드릴까요?"
+                val nickname = AuthTokenStore.getNickname().orEmpty()
+                text = if (nickname.isBlank()) {
+                    "안녕하세요!\n어떤 콘텐츠를\n추천해드릴까요?"
+                } else {
+                    "안녕하세요. ${nickname}님!\n어떤 콘텐츠를\n추천해드릴까요?"
+                }
                 setTextColor(Color.parseColor("#FEFEFE"))
                 textSize = ssp(24)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
@@ -252,7 +286,7 @@ class ChatbotActivity : AppCompatActivity() {
         }
     }
 
-    // ─── 대화 결과 화면: 내 질문 + (더미) 추천 응답 ───
+    // ─── 대화 결과 화면: 내 질문 + 챗봇 응답(로딩/에러/안내문구+추천 카드) ───
     private fun resultContent(query: String): ScrollView {
         return ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
@@ -276,24 +310,67 @@ class ChatbotActivity : AppCompatActivity() {
                 setPadding(sdp(16), sdp(12), sdp(16), sdp(12))
             }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { gravity = Gravity.END })
 
-            // TODO: 실제 추천 API 연결 전까지는 더미 응답으로 고정
-            col.addView(recommendationCard(), LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
-                topMargin = sdp(75)
-            })
+            when {
+                isSending -> col.addView(botTextBubble("답변을 준비하고 있어요..."), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
+                    topMargin = sdp(24)
+                })
+                errorMessage != null -> col.addView(botTextBubble(errorMessage.orEmpty()), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
+                    topMargin = sdp(24)
+                })
+                else -> {
+                    val reply = chatReply
+                    if (!reply.isNullOrBlank()) {
+                        col.addView(botTextBubble(reply), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
+                            topMargin = sdp(24)
+                        })
+                    }
+                    chatRecommendations.forEachIndexed { index, rec ->
+                        col.addView(recommendationCard(rec), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
+                            topMargin = if (index == 0 && reply.isNullOrBlank()) sdp(24) else sdp(16)
+                        })
+                    }
+                }
+            }
 
             addView(col, ViewGroup.LayoutParams(matchParent, wrapContent))
 
             resultScroll = this
-            post { fullScroll(View.FOCUS_DOWN) }
+            // 추천 카드가 여러 개라 내용이 길어지면, 맨 아래로 스크롤하면 사용자가 질문·답변을
+            // 보려고 위로 스크롤해야 해서 불편하다. 답변이 새로 올 때는 이 턴의 맨 위(내 질문)가
+            // 보이게 하고, 더 보고 싶으면 아래로 스크롤하게 한다.
+            post { scrollTo(0, 0) }
         }
     }
 
-    private fun recommendationCard(): LinearLayout {
+    private fun botTextBubble(text: String): TextView {
+        return TextView(this).apply {
+            this.text = text
+            setTextColor(Color.parseColor("#FEFEFE"))
+            textSize = ssp(15)
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            includeFontPadding = false
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#2C2C2E"))
+                cornerRadius = sdp(12).toFloat()
+            }
+            setPadding(sdp(16), sdp(12), sdp(16), sdp(12))
+        }
+    }
+
+    private fun recommendationCard(rec: ChatRecommendation): LinearLayout {
+        val summary = rec.toContentSummary()
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { openContentDetail(rec) }
 
             addView(ImageView(this@ChatbotActivity).apply {
-                setImageResource(R.drawable.archive_poster_01)
+                if (rec.posterUrl != null) {
+                    load(rec.posterUrl) { crossfade(true); allowHardware(false) }
+                } else {
+                    setImageResource(R.drawable.archive_poster_01)
+                }
                 scaleType = ImageView.ScaleType.CENTER_CROP
                 background = GradientDrawable().apply { cornerRadius = sdp(8).toFloat() }
                 clipToOutline = true
@@ -305,20 +382,146 @@ class ChatbotActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(sdp(102), sdp(153)))
 
             addView(TextView(this@ChatbotActivity).apply {
-                text = "드라마, 코미디 영화\n\"포레스트 검프\" 추천드립니다."
-                setTextColor(Color.parseColor("#FEFEFE"))
-                textSize = ssp(16)
+                val genre = summary.toDisplayGenre()
+                text = if (genre != null) "${summary.toTypeLabel()} · $genre" else summary.toTypeLabel()
+                setTextColor(Color.parseColor("#B7B7B8"))
+                textSize = ssp(13)
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 includeFontPadding = false
-            }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { topMargin = sdp(20) })
+            }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { topMargin = sdp(12) })
+
+            addView(TextView(this@ChatbotActivity).apply {
+                text = rec.title
+                setTextColor(Color.parseColor("#FEFEFE"))
+                textSize = ssp(16)
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+            }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { topMargin = sdp(4) })
+
+            rec.reason?.takeIf { it.isNotBlank() }?.let { reason ->
+                addView(TextView(this@ChatbotActivity).apply {
+                    text = reason
+                    setTextColor(Color.parseColor("#DAFF9E"))
+                    textSize = ssp(14)
+                    typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                    includeFontPadding = false
+                }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { topMargin = sdp(8) })
+            }
+
+            rec.overview?.takeIf { it.isNotBlank() }?.let { overview ->
+                addView(TextView(this@ChatbotActivity).apply {
+                    text = overview
+                    setTextColor(Color.parseColor("#E7E7E7"))
+                    textSize = ssp(14)
+                    typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                    includeFontPadding = false
+                    maxLines = 3
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { topMargin = sdp(8) })
+            }
+
+            if (rec.ottProviders.isNotEmpty()) {
+                addView(ottRow(rec.ottProviders), LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
+                    topMargin = sdp(12)
+                })
+            }
         }
     }
 
+    private fun ottRow(providers: List<ChatOttProvider>): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            providers.forEachIndexed { index, provider ->
+                val localLogo = OttLogos.logoFor(provider.name)
+                if (provider.logoUrl == null && localLogo == null) return@forEachIndexed
+
+                addView(ImageView(this@ChatbotActivity).apply {
+                    contentDescription = provider.name
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    clipToOutline = true
+                    outlineProvider = object : android.view.ViewOutlineProvider() {
+                        override fun getOutline(view: View, outline: android.graphics.Outline) {
+                            outline.setRoundRect(0, 0, view.width, view.height, sdp(6).toFloat())
+                        }
+                    }
+                    if (provider.logoUrl != null) {
+                        load(provider.logoUrl) {
+                            crossfade(true)
+                            allowHardware(false)
+                            localLogo?.let { placeholder(it); error(it) }
+                        }
+                    } else if (localLogo != null) {
+                        setImageResource(localLogo)
+                    }
+                    val link = provider.watchUrl
+                    if (link != null) {
+                        isClickable = true
+                        isFocusable = true
+                        setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
+                    }
+                }, LinearLayout.LayoutParams(sdp(28), sdp(28)).apply {
+                    if (index < providers.lastIndex) marginEnd = sdp(10)
+                })
+            }
+        }
+    }
+
+    private fun openContentDetail(rec: ChatRecommendation) {
+        val contentId = rec.contentIdOrNull() ?: return
+        val target = if (rec.toContentSummary().toContentType() == ContentType.MOVIE) {
+            ContentDetailActivity::class.java
+        } else {
+            DramaDetailActivity::class.java
+        }
+        startActivity(Intent(this, target).apply {
+            putExtra("title", rec.title)
+            putExtra("description", rec.overview.orEmpty())
+            putExtra("posterUrl", rec.posterUrl)
+            putExtra("contentId", contentId)
+        })
+    }
+
     private fun sendQuery(text: String) {
-        if (text.isBlank()) return
-        selectedQuery = text
+        if (isSending) return
+        val trimmed = text.trim()
+        if (trimmed.isBlank()) return
+        if (trimmed.length > 2000) {
+            Toast.makeText(this, "메시지는 2000자 이내로 입력해주세요", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        selectedQuery = trimmed
         inputField.setText("")
+        isSending = true
+        chatReply = null
+        chatRecommendations = emptyList()
+        errorMessage = null
         buildUI()
+
+        lifecycleScope.launch {
+            try {
+                val response = ApiClient.chatService.chat(ChatRequest(message = trimmed, limit = 5))
+                if (response.isSuccessful) {
+                    val body = response.body()
+                    chatReply = body?.reply.orEmpty()
+                    chatRecommendations = body?.recommendations.orEmpty()
+                } else {
+                    errorMessage = errorMessageFor(response.code())
+                }
+            } catch (e: Exception) {
+                Log.e("ChatbotActivity", "chat API error: ${e.message}", e)
+                errorMessage = "네트워크 연결을 확인해주세요"
+            } finally {
+                isSending = false
+                buildUI()
+            }
+        }
+    }
+
+    private fun errorMessageFor(code: Int): String = when (code) {
+        429 -> "잠시 후 다시 시도해 주세요"
+        503 -> "지금은 챗봇을 사용할 수 없어요"
+        else -> "답변을 만들지 못했어요. 다시 시도해 주세요"
     }
 
     // ─── 배경 그라디언트 blob ───
@@ -369,6 +572,7 @@ class ChatbotActivity : AppCompatActivity() {
                 setSingleLine(true)
                 inputType = InputType.TYPE_CLASS_TEXT
                 setPadding(sdp(16), 0, sdp(16), 0)
+                isEnabled = !isSending
             }
             addView(inputField, LinearLayout.LayoutParams(0, sdp(48), 1f))
 
@@ -379,8 +583,9 @@ class ChatbotActivity : AppCompatActivity() {
                 }
                 setImageResource(R.drawable.ic_send)
                 scaleType = ImageView.ScaleType.CENTER
-                isClickable = true
-                isFocusable = true
+                isClickable = !isSending
+                isFocusable = !isSending
+                alpha = if (isSending) 0.5f else 1f
                 setOnClickListener { sendQuery(inputField.text.toString()) }
             }, LinearLayout.LayoutParams(sdp(48), sdp(48)).apply {
                 leftMargin = sdp(12)
