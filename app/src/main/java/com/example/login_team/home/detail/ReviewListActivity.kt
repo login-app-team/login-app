@@ -176,23 +176,6 @@ class ReviewListActivity : AppCompatActivity() {
                 setColor(Color.parseColor("#3B3B3E"))
                 cornerRadius = dp(12).toFloat()
             }
-            isClickable = true
-            isFocusable = true
-            setOnClickListener {
-                startActivity(
-                    Intent(this@ReviewListActivity, ReviewDetailActivity::class.java)
-                        .putExtra("contentTitle", contentTitle)
-                        .putExtra("reviewText", record.reviewText)
-                        .putExtra("savedAt", record.savedAt)
-                        .putExtra("releaseDate", releaseDate)
-                        .putExtra("contentType", contentType)
-                        .putExtra("emotionIndex", record.emotionIndex)
-                        .putExtra("contentId", contentId)
-                        .putExtra("editRecordId", record.id)
-                        .putExtra("posterUrl", posterUrl)
-                )
-            }
-
             addView(TextView(this@ReviewListActivity).apply {
                 text = record.reviewText
                 setTextColor(Color.parseColor("#E7E7E7"))
@@ -221,6 +204,22 @@ class ReviewListActivity : AppCompatActivity() {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(Color.parseColor("#FEFEFE"))
+                }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    startActivity(
+                        Intent(this@ReviewListActivity, ReviewDetailActivity::class.java)
+                            .putExtra("contentTitle", contentTitle)
+                            .putExtra("reviewText", record.reviewText)
+                            .putExtra("savedAt", record.savedAt)
+                            .putExtra("releaseDate", releaseDate)
+                            .putExtra("contentType", contentType)
+                            .putExtra("emotionIndex", record.emotionIndex)
+                            .putExtra("contentId", contentId)
+                            .putExtra("editRecordId", record.id)
+                            .putExtra("posterUrl", posterUrl)
+                    )
                 }
                 addView(ImageView(this@ReviewListActivity).apply {
                     setImageResource(R.drawable.ic_arrow_forward)

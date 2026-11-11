@@ -387,11 +387,12 @@ class ReviewRecordActivity : AppCompatActivity() {
         }
     }
 
-    // 수정 모드는 이모지를 비워둔 채로 시작하므로, 5개 중 하나를 다시 고르기 전까지 저장
-    // 버튼을 비활성화한다(피그마 node 2222:7017). 새로 작성하는 경우에는 항상 활성 상태를 유지한다.
+    // 이모지 선택은 필수라 5개 중 하나를 고르기 전까지 저장 버튼을 비활성화한다(피그마 node
+    // 2222:7017). 수정 모드는 이모지를 비워둔 채로 시작해서 다시 골라야 한다. 총평(텍스트)은
+    // 선택 입력이라 비어 있어도 저장할 수 있다.
     private fun refreshSaveButtonState() {
         if (!::btnSave.isInitialized) return
-        val enabled = !isEditMode || selectedEmotionIndex in emotionDrawables.indices
+        val enabled = selectedEmotionIndex in emotionDrawables.indices
         btnSave.isEnabled = enabled
         (btnSave.background as GradientDrawable).setColor(
             Color.parseColor(if (enabled) "#DAFF9E" else "#58585D")
@@ -401,10 +402,6 @@ class ReviewRecordActivity : AppCompatActivity() {
 
     private fun saveAndFinish() {
         val reviewText = etReview.text.toString().trim()
-        if (reviewText.isEmpty()) {
-            Toast.makeText(this, "총평을 입력해 주세요.", Toast.LENGTH_SHORT).show()
-            return
-        }
         if (contentId <= 0) {
             Toast.makeText(this, "콘텐츠 정보를 불러오지 못했어요. 다시 시도해주세요.", Toast.LENGTH_SHORT).show()
             return

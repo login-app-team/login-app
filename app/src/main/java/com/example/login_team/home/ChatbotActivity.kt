@@ -207,7 +207,7 @@ class ChatbotActivity : AppCompatActivity() {
             gravity = Gravity.CENTER_HORIZONTAL
 
             addView(TextView(this@ChatbotActivity).apply {
-                text = "안녕하세요. 00님!\n어떤 콘텐츠를\n추천해드릴까요?"
+                text = "안녕하세요. 정윤님!\n어떤 콘텐츠를\n추천해드릴까요?"
                 setTextColor(Color.parseColor("#FEFEFE"))
                 textSize = ssp(24)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
