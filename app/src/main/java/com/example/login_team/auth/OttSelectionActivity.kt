@@ -28,6 +28,7 @@ import com.example.login_team.common.expandTouchArea
 import com.example.login_team.common.OnboardingFlowState
 import com.example.login_team.common.OnboardingRepository
 import com.example.login_team.common.OttLogos
+import com.example.login_team.common.UserPreferencesStore
 import com.example.login_team.network.OnboardingNamedOption
 import com.example.login_team.tour.TourActivity
 import kotlinx.coroutines.launch
@@ -320,6 +321,7 @@ class OttSelectionActivity : AppCompatActivity() {
         lifecycleScope.launch {
             when (val result = OnboardingRepository.saveFlowState()) {
                 is OnboardingRepository.Result.Success -> {
+                    UserPreferencesStore.setOnboardingInProgress(this@OttSelectionActivity, false)
                     if (isEditMode) {
                         finish()
                     } else {

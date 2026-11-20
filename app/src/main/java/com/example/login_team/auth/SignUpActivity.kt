@@ -5,6 +5,7 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.os.CountDownTimer
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
@@ -65,6 +66,11 @@ class SignUpActivity : AppCompatActivity() {
     private var sendCodeInProgress = false
     private var verifyCodeInProgress = false
     private var isSubmitting = false
+
+    // 재전송 대기(resendAfter)·인증번호 만료(expiresIn) 카운트다운 (피그마: 인증번호 입력칸 안에 mm:ss 표시)
+    private var resendCountdownTimer: CountDownTimer? = null
+    private var codeExpiryTimer: CountDownTimer? = null
+    private lateinit var codeTimerText: TextView
 
     private lateinit var contentCol: LinearLayout
     private lateinit var emailSectionCol: LinearLayout
@@ -244,7 +250,30 @@ class SignUpActivity : AppCompatActivity() {
         button.isEnabled = enabled
     }
 
+    // ─── 안내/에러 문구 (피그마: 아이콘 + 문구, 필드 아래 오른쪽 정렬) ───
+    private fun errorHint(message: String, colorHex: String = "#878789"): TextView {
+        return TextView(this).apply {
+            text = message
+            setTextColor(Color.parseColor(colorHex))
+            textSize = ssp(12)
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            includeFontPadding = false
+            gravity = Gravity.CENTER_VERTICAL
+            setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_error, 0, 0, 0)
+            compoundDrawablePadding = sdp(4)
+            compoundDrawableTintList = android.content.res.ColorStateList.valueOf(Color.parseColor(colorHex))
+        }
+    }
+
+    private fun isPasswordValid(password: String): Boolean {
+        return password.length >= 8 &&
+            password.any { it.isLetter() } &&
+            password.any { it.isDigit() }
+    }
+
     // ─── 이름 ───
+    private lateinit var nameErrorHint: TextView
+
     private fun nameField(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -255,6 +284,7 @@ class SignUpActivity : AppCompatActivity() {
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: Editable?) {
                     nameValue = s?.toString() ?: ""
+                    nameErrorHint.visibility = if (nameValue.length > 6) View.VISIBLE else View.GONE
                     if (revealStep == 1 && nameValue.trim().length >= 2) {
                         revealStep = 2
                         appendEmailSection()
@@ -264,6 +294,12 @@ class SignUpActivity : AppCompatActivity() {
                 }
             })
             addView(inputBox(nameInput), lp(matchParent, wrapContent).apply { topMargin = sdp(12) })
+
+            nameErrorHint = errorHint("6글자 이내로 입력해 주세요.").apply { visibility = View.GONE }
+            addView(nameErrorHint, lp(wrapContent, wrapContent).apply {
+                gravity = Gravity.END
+                topMargin = sdp(8)
+            })
         }
     }
 
@@ -284,7 +320,7 @@ class SignUpActivity : AppCompatActivity() {
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
-                    if (isEnabled && !emailSent && !sendCodeInProgress) onSendCodeClicked(this)
+                    if (isEnabled && !sendCodeInProgress) onSendCodeClicked(this)
                 }
             }
             emailRow.addView(sendCodeButton, LinearLayout.LayoutParams(wrapContent, sdp(48)).apply { leftMargin = sdp(8) })
@@ -304,13 +340,34 @@ class SignUpActivity : AppCompatActivity() {
         contentCol.addView(emailSectionCol, lp(matchParent, wrapContent).apply { topMargin = sdp(24) })
     }
 
+    // 인증번호 칸 오른쪽에 남은 시간(mm:ss)을 같이 보여준다(피그마: 인증번호 재전송 화면).
+    private fun codeInputBox(input: EditText, timer: TextView): FrameLayout {
+        return FrameLayout(this).apply {
+            background = boxBackground()
+            setPadding(sdp(14), sdp(16), sdp(14), sdp(16))
+            addView(LinearLayout(this@SignUpActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(input, LinearLayout.LayoutParams(0, wrapContent, 1f))
+                addView(timer, LinearLayout.LayoutParams(wrapContent, wrapContent))
+            }, FrameLayout.LayoutParams(matchParent, wrapContent))
+        }
+    }
+
     private fun appendCodeRow() {
         val codeRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         codeInput = styledEditText("인증번호", codeValue, InputType.TYPE_CLASS_NUMBER)
-        codeRow.addView(inputBox(codeInput), LinearLayout.LayoutParams(0, wrapContent, 1f))
+        codeTimerText = TextView(this).apply {
+            text = ""
+            setTextColor(Color.parseColor("#DAFF9E"))
+            textSize = ssp(13)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            includeFontPadding = false
+        }
+        codeRow.addView(codeInputBox(codeInput, codeTimerText), LinearLayout.LayoutParams(0, wrapContent, 1f))
 
         verifyCodeButton = inlineButton(if (emailVerified) "인증완료" else "인증하기").apply {
             isClickable = true
@@ -337,17 +394,27 @@ class SignUpActivity : AppCompatActivity() {
     // ─── 이메일 인증번호 발송/확인 (FRONT_EMAIL_LOGIN.md 3-1) ───
     private fun onSendCodeClicked(button: TextView) {
         sendCodeInProgress = true
+        styleButton(button, enabled = false)
         lifecycleScope.launch {
             val result = AuthRepository.emailSignupSendCode(emailValue)
             sendCodeInProgress = false
             when (result) {
                 is AuthRepository.AuthResult.Success -> {
+                    val firstSend = !emailSent
                     emailSent = true
-                    styleButton(button, enabled = false)
-                    revealStep = 3
-                    appendCodeRow()
+                    button.text = "인증번호 재전송"
+                    codeValue = ""
+                    if (firstSend) {
+                        revealStep = 3
+                        appendCodeRow()
+                    } else {
+                        codeInput.setText("")
+                    }
+                    startResendCooldown(button, result.data.resendAfter)
+                    startCodeExpiryTimer(result.data.expiresIn)
                 }
                 is AuthRepository.AuthResult.ApiError -> {
+                    styleButton(button, enabled = !emailSent)
                     val message = when (result.code) {
                         "INVALID_EMAIL" -> "이메일 형식을 확인해 주세요"
                         "OTP_RESEND_LIMITED" -> "인증번호는 60초 뒤에 다시 보낼 수 있어요"
@@ -358,10 +425,40 @@ class SignUpActivity : AppCompatActivity() {
                     }
                     Toast.makeText(this@SignUpActivity, message, Toast.LENGTH_SHORT).show()
                 }
-                is AuthRepository.AuthResult.NetworkError ->
+                is AuthRepository.AuthResult.NetworkError -> {
+                    styleButton(button, enabled = !emailSent)
                     Toast.makeText(this@SignUpActivity, "네트워크 연결을 확인해 주세요", Toast.LENGTH_SHORT).show()
+                }
             }
         }
+    }
+
+    // 재전송 버튼은 resendAfter(기본 60초) 동안 비활성화했다가 다시 눌러 새 인증번호를 받을 수 있게 한다.
+    private fun startResendCooldown(button: TextView, seconds: Int) {
+        resendCountdownTimer?.cancel()
+        resendCountdownTimer = object : CountDownTimer(seconds * 1000L, 1000L) {
+            override fun onTick(millisUntilFinished: Long) {}
+            override fun onFinish() {
+                styleButton(button, enabled = true)
+            }
+        }.start()
+    }
+
+    // 인증번호 입력칸 오른쪽에 남은 유효시간(expiresIn, 기본 600초)을 mm:ss로 보여준다.
+    private fun startCodeExpiryTimer(seconds: Int) {
+        codeExpiryTimer?.cancel()
+        if (!::codeTimerText.isInitialized) return
+        codeTimerText.setTextColor(Color.parseColor("#DAFF9E"))
+        codeExpiryTimer = object : CountDownTimer(seconds * 1000L, 1000L) {
+            override fun onTick(millisUntilFinished: Long) {
+                val remaining = (millisUntilFinished / 1000).toInt()
+                codeTimerText.text = "%02d:%02d".format(remaining / 60, remaining % 60)
+            }
+            override fun onFinish() {
+                codeTimerText.text = "00:00"
+                codeTimerText.setTextColor(Color.parseColor("#FF7C73"))
+            }
+        }.start()
     }
 
     private fun onVerifyCodeClicked(button: TextView) {
@@ -375,6 +472,8 @@ class SignUpActivity : AppCompatActivity() {
                     emailVerified = true
                     button.text = "인증완료"
                     styleButton(button, enabled = false)
+                    codeExpiryTimer?.cancel()
+                    codeTimerText.text = ""
                     revealStep = 4
                     appendPasswordSection()
                 }
@@ -393,6 +492,9 @@ class SignUpActivity : AppCompatActivity() {
     }
 
     // ─── 비밀번호 ───
+    private lateinit var passwordRuleHint: TextView
+    private lateinit var passwordMismatchHint: TextView
+
     private fun appendPasswordSection() {
         val section = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -407,6 +509,7 @@ class SignUpActivity : AppCompatActivity() {
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: Editable?) {
                     password1Value = s?.toString() ?: ""
+                    refreshPasswordHints()
                     advanceFromPasswordIfReady()
                 }
             })
@@ -421,12 +524,36 @@ class SignUpActivity : AppCompatActivity() {
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: Editable?) {
                     password2Value = s?.toString() ?: ""
+                    refreshPasswordHints()
                     advanceFromPasswordIfReady()
                 }
             })
             addView(inputBox(password2Input), lp(matchParent, wrapContent).apply { topMargin = sdp(8) })
+
+            passwordRuleHint = errorHint("영문과 숫자를 모두 포함해 8자 이상 입력해 주세요.").apply { visibility = View.GONE }
+            addView(passwordRuleHint, lp(wrapContent, wrapContent).apply {
+                gravity = Gravity.END
+                topMargin = sdp(8)
+            })
+
+            passwordMismatchHint = errorHint("비밀번호가 일치 하지 않습니다", "#FF7C73").apply { visibility = View.GONE }
+            addView(passwordMismatchHint, lp(wrapContent, wrapContent).apply {
+                gravity = Gravity.END
+                topMargin = sdp(4)
+            })
         }
         contentCol.addView(section, lp(matchParent, wrapContent).apply { topMargin = sdp(24) })
+        refreshPasswordHints()
+    }
+
+    // 둘 다 비어있지 않을 때만 안내: 입력 중(한쪽이 아직 빈칸)엔 보여줄 필요 없는 조건이라
+    // 매 글자마다 깜빡이지 않는다.
+    private fun refreshPasswordHints() {
+        if (!::passwordRuleHint.isInitialized) return
+        passwordRuleHint.visibility =
+            if (password1Value.isNotEmpty() && !isPasswordValid(password1Value)) View.VISIBLE else View.GONE
+        passwordMismatchHint.visibility =
+            if (password1Value.isNotEmpty() && password2Value.isNotEmpty() && password1Value != password2Value) View.VISIBLE else View.GONE
     }
 
     private fun advanceFromPasswordIfReady() {
@@ -648,8 +775,9 @@ class SignUpActivity : AppCompatActivity() {
 
     private fun isFormValid(): Boolean {
         return nameValue.isNotBlank() &&
+            nameValue.length <= 6 &&
             emailVerified &&
-            password1Value.isNotBlank() &&
+            isPasswordValid(password1Value) &&
             password1Value == password2Value &&
             selectedGender != null &&
             selectedYear != null
@@ -677,6 +805,12 @@ class SignUpActivity : AppCompatActivity() {
         val widthDp = dm.widthPixels / dm.density
         val scale = (widthDp / 360f).coerceIn(1f, 1.12f)
         return value * scale
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        resendCountdownTimer?.cancel()
+        codeExpiryTimer?.cancel()
     }
 
     private val matchParent = ViewGroup.LayoutParams.MATCH_PARENT

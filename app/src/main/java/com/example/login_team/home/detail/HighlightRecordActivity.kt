@@ -42,6 +42,7 @@ import com.example.login_team.common.expandTouchArea
 import com.example.login_team.network.ApiClient
 import com.example.login_team.network.SeasonDto
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.Text
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import eightbitlab.com.blurview.BlurAlgorithm
@@ -53,6 +54,15 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
 class HighlightRecordActivity : AppCompatActivity() {
+
+    companion object {
+        private const val KEY_PENDING_CAMERA_URI = "pendingCameraUri"
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        pendingCameraUri?.let { outState.putString(KEY_PENDING_CAMERA_URI, it.toString()) }
+    }
 
     // 화면 아무 데나(EditText 바깥) 누르면 키보드가 내려가게.
     override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
@@ -94,6 +104,11 @@ class HighlightRecordActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // 카메라 앱이 떠 있는 동안 시스템이 메모리 확보를 위해 이 액티비티를 죽였다가 다시 만들 수
+        // 있다(카메라처럼 무거운 외부 앱을 띄울 때 흔함). pendingCameraUri가 plain var라
+        // 복원이 안 되면, 사진은 찍었는데 콜백에서 null이라 아무 일도 안 일어난 것처럼 보였다
+        // (사진도 안 뜨고 시간 인식도 안 됨) — 재생성 전 URI를 꺼내 되살린다.
+        pendingCameraUri = savedInstanceState?.getString(KEY_PENDING_CAMERA_URI)?.let { Uri.parse(it) }
         setContentView(R.layout.activity_highlight_record)
 
         val rootLayout = findViewById<ConstraintLayout>(R.id.rootLayout)
@@ -216,22 +231,53 @@ class HighlightRecordActivity : AppCompatActivity() {
         TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
             .process(image)
             .addOnSuccessListener { result ->
-                val timeText = findPlaybackTimeText(result.text)
+                val timeText = findPlaybackTimeText(result)
                 if (timeText != null) applyRecognizedStartTime(timeText) else showTimeNotFoundNotice()
             }
             .addOnFailureListener { showTimeNotFoundNotice() }
     }
 
-    // 재생시간 꼴("MM:SS" 또는 "H:MM:SS")로 보이는 텍스트를 전부 찾는다. 화면 위 상태바 시계
-    // (예: "12:30")까지 같이 인식될 수 있어서, 재생 컨트롤(현재 시간/전체 길이)은 보통 그 아래
-    // 있다고 보고 뒤에서 두 번째 값을 "현재 재생 시간"으로 쓴다. 하나만 찾았으면 그걸 그대로 쓴다.
-    private fun findPlaybackTimeText(text: String): String? {
-        val matches = Regex("""\d{1,2}:\d{2}(?::\d{2})?""").findAll(text).map { it.value }.toList()
+    // 한 줄 전체가(앞뒤 공백 제외) 시간 표기 하나, 또는 "현재 / 전체" 한 쌍으로만 이루어진
+    // 경우만 후보로 본다("12:34", "12:34 / 1:02:45" 등).
+    private val timeOnlyLine = Regex("""^(\d{1,2}:\d{2}(?::\d{2})?)(?:\s*[/~\-]\s*(\d{1,2}:\d{2}(?::\d{2})?))?$""")
+
+    // 재생 컨트롤의 시간 표시는 보통 그 줄에 시간 말고 다른 글자가 안 섞여 있다. 예전엔 사진
+    // 전체 텍스트에서 "숫자:숫자" 꼴을 다 긁어모았는데, 그러면 사진 속 가격표·전화번호·날짜처럼
+    // 시간과 무관한 숫자까지 시간으로 잘못 읽어들이기 쉬웠다(시간 표기가 아예 없는 사진에서도
+    // "인식됨"으로 나오던 원인). 그래서 줄(line) 단위로, 그 줄 전체가 시간 표기만으로 이루어진
+    // 경우만 후보로 삼는다.
+    private fun findPlaybackTimeText(result: Text): String? {
+        val lines = result.textBlocks.flatMap { it.lines }.map { it.text.trim() }
+
+        // "12:34 / 1:02:45"처럼 한 줄에 현재/전체가 같이 있으면 앞쪽이 현재 재생 시간이다.
+        lines.firstNotNullOfOrNull { line ->
+            val match = timeOnlyLine.matchEntire(line) ?: return@firstNotNullOfOrNull null
+            val current = match.groupValues[1]
+            val total = match.groupValues[2].takeIf { it.isNotBlank() } ?: return@firstNotNullOfOrNull null
+            current.takeIf { isPlausibleTime(it) && isPlausibleTime(total) }
+        }?.let { return it }
+
+        // 현재/전체가 따로따로 줄에 있는 경우: 화면 위 상태바 시계(예: "12:30")까지 같이
+        // 인식될 수 있어서, 재생 컨트롤은 보통 그 아래 있다고 보고 뒤에서 두 번째 값을 쓴다.
+        // 하나만 찾았으면 그걸 그대로 쓴다.
+        val singleTimeLines = lines.mapNotNull { line ->
+            val match = timeOnlyLine.matchEntire(line) ?: return@mapNotNull null
+            if (match.groupValues[2].isNotBlank()) return@mapNotNull null
+            match.groupValues[1].takeIf { isPlausibleTime(it) }
+        }
         return when {
-            matches.size >= 2 -> matches[matches.size - 2]
-            matches.size == 1 -> matches[0]
+            singleTimeLines.size >= 2 -> singleTimeLines[singleTimeLines.size - 2]
+            singleTimeLines.size == 1 -> singleTimeLines[0]
             else -> null
         }
+    }
+
+    // 분·초 자리는 항상 0~59여야 진짜 재생시간 표기로 본다. OCR이 글자나 다른 숫자를 잘못 읽어
+    // "87:40"처럼 분이 60을 넘는 값을 만들어내는 경우가 많아, 이 범위만 걸러도 오탐이 크게 준다.
+    private fun isPlausibleTime(text: String): Boolean {
+        val parts = text.split(":").mapNotNull { it.toIntOrNull() }
+        if (parts.size < 2) return false
+        return parts.takeLast(2).all { it in 0..59 }
     }
 
     // "MM:SS"/"H:MM:SS"를 시작 시간 칸(시간/분)에 채운다. 초 단위는 버린다(화면에 초 칸이 없음).

@@ -68,14 +68,19 @@ class ChatbotActivity : AppCompatActivity() {
     private var navigationBarInset = 0
     private var imeInset = 0
 
-    // 보낸 질문이 있으면 대화 결과 화면, 없으면 첫 화면(인사말 + 추천 질문)
-    private var selectedQuery: String? = null
+    // 질문-답변 한 턴. 재질문해도 이전 턴이 사라지지 않도록 화면을 나가기 전까지 계속 쌓아서 보여준다.
+    private class ChatTurn(val query: String) {
+        var isSending = true
+        var reply: String? = null
+        var recommendations: List<ChatRecommendation> = emptyList()
+        var errorMessage: String? = null
+    }
+
+    private val chatTurns = mutableListOf<ChatTurn>()
 
     // POST /api/chat 응답 상태. isSending인 동안은 입력창·전송 버튼을 막고 로딩 표시를 보여준다.
-    private var isSending = false
-    private var chatReply: String? = null
-    private var chatRecommendations: List<ChatRecommendation> = emptyList()
-    private var errorMessage: String? = null
+    private val isSending: Boolean
+        get() = chatTurns.lastOrNull()?.isSending == true
 
     private val suggestions = listOf(
         "😢 우울할 때 볼 영화 추천해줘",
@@ -131,15 +136,14 @@ class ChatbotActivity : AppCompatActivity() {
             leftMargin = sdp(156) - sdp(297)
         })
 
-        val query = selectedQuery
-        if (query == null) {
+        if (chatTurns.isEmpty()) {
             // 키보드가 올라오면 살짝 위로 올라와서 겹치지 않게 (applyKeyboardInset에서 조정)
             introScroll = introContent().also {
                 root.addView(it, FrameLayout.LayoutParams(matchParent, matchParent))
             }
         } else {
             // 채팅 내용이 길어지면 입력창 위에서 스크롤되도록 ScrollView로 구성
-            root.addView(resultContent(query), FrameLayout.LayoutParams(matchParent, matchParent).apply {
+            root.addView(resultContent(), FrameLayout.LayoutParams(matchParent, matchParent).apply {
                 topMargin = statusBarInset + sdp(66)
             })
         }
@@ -286,8 +290,9 @@ class ChatbotActivity : AppCompatActivity() {
         }
     }
 
-    // ─── 대화 결과 화면: 내 질문 + 챗봇 응답(로딩/에러/안내문구+추천 카드) ───
-    private fun resultContent(query: String): ScrollView {
+    // ─── 대화 결과 화면: 나간 적 없으면 지난 질문·답변이 전부 쌓여서 보인다 ───
+    private fun resultContent(): ScrollView {
+        lateinit var lastTurnView: View
         return ScrollView(this).apply {
             isVerticalScrollBarEnabled = false
             clipToPadding = false
@@ -297,8 +302,30 @@ class ChatbotActivity : AppCompatActivity() {
                 orientation = LinearLayout.VERTICAL
             }
 
-            col.addView(TextView(this@ChatbotActivity).apply {
-                text = query
+            chatTurns.forEachIndexed { index, turn ->
+                val turnView = turnView(turn)
+                col.addView(turnView, LinearLayout.LayoutParams(matchParent, wrapContent).apply {
+                    if (index > 0) topMargin = sdp(32)
+                })
+                lastTurnView = turnView
+            }
+
+            addView(col, ViewGroup.LayoutParams(matchParent, wrapContent))
+
+            resultScroll = this
+            // 추천 카드가 여러 개라 내용이 길어지면, 맨 아래로 스크롤하면 사용자가 질문·답변을
+            // 보려고 위로 스크롤해야 해서 불편하다. 답변이 새로 올 때는 그 턴의 맨 위(그 질문)가
+            // 보이게 하고, 더 보고 싶으면 아래로 스크롤하게 한다. 이전 턴들은 그 위에 그대로 남는다.
+            post { scrollTo(0, lastTurnView.top) }
+        }
+    }
+
+    private fun turnView(turn: ChatTurn): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+
+            addView(TextView(this@ChatbotActivity).apply {
+                text = turn.query
                 setTextColor(Color.parseColor("#212121"))
                 textSize = ssp(16)
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
@@ -311,34 +338,26 @@ class ChatbotActivity : AppCompatActivity() {
             }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { gravity = Gravity.END })
 
             when {
-                isSending -> col.addView(botTextBubble("답변을 준비하고 있어요..."), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
+                turn.isSending -> addView(botTextBubble("답변을 준비하고 있어요..."), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
                     topMargin = sdp(24)
                 })
-                errorMessage != null -> col.addView(botTextBubble(errorMessage.orEmpty()), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
+                turn.errorMessage != null -> addView(botTextBubble(turn.errorMessage.orEmpty()), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
                     topMargin = sdp(24)
                 })
                 else -> {
-                    val reply = chatReply
+                    val reply = turn.reply
                     if (!reply.isNullOrBlank()) {
-                        col.addView(botTextBubble(reply), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
+                        addView(botTextBubble(reply), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
                             topMargin = sdp(24)
                         })
                     }
-                    chatRecommendations.forEachIndexed { index, rec ->
-                        col.addView(recommendationCard(rec), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
+                    turn.recommendations.forEachIndexed { index, rec ->
+                        addView(recommendationCard(rec), LinearLayout.LayoutParams(matchParent, wrapContent).apply {
                             topMargin = if (index == 0 && reply.isNullOrBlank()) sdp(24) else sdp(16)
                         })
                     }
                 }
             }
-
-            addView(col, ViewGroup.LayoutParams(matchParent, wrapContent))
-
-            resultScroll = this
-            // 추천 카드가 여러 개라 내용이 길어지면, 맨 아래로 스크롤하면 사용자가 질문·답변을
-            // 보려고 위로 스크롤해야 해서 불편하다. 답변이 새로 올 때는 이 턴의 맨 위(내 질문)가
-            // 보이게 하고, 더 보고 싶으면 아래로 스크롤하게 한다.
-            post { scrollTo(0, 0) }
         }
     }
 
@@ -381,6 +400,20 @@ class ChatbotActivity : AppCompatActivity() {
                 }
             }, LinearLayout.LayoutParams(sdp(102), sdp(153)))
 
+            // 피그마 node 2024:6559: 포스터 바로 아래 OTT 아이콘, 그다음 장르, 그다음 추천 내용 순서.
+            // 콘텐츠 상세 화면(DramaDetailActivity.bindOttProviders)과 같은 규칙: 로고는 TMDB가
+            // 주는 원격 이미지 대신 앱의 로컬 드로어블(OttLogos)만 쓴다 — TMDB 로고는 제공처마다
+            // 비율이 들쭉날쭉해서(정사각형이 아닌 것도 있음) CENTER_CROP 시 이상하게 잘려 보였다
+            // (예: 왓챠). 매핑에 없는 제공처는 건너뛰고, 같은 로고로 매핑되면 하나만 보여준다.
+            val knownOtt = rec.ottProviders.mapNotNull { p -> OttLogos.logoFor(p.name)?.let { p to it } }
+                .distinctBy { it.second }
+            if (knownOtt.isNotEmpty()) {
+                addView(ottRow(knownOtt), LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
+                    topMargin = sdp(20)
+                })
+            }
+            val hasOtt = knownOtt.isNotEmpty()
+
             addView(TextView(this@ChatbotActivity).apply {
                 val genre = summary.toDisplayGenre()
                 text = if (genre != null) "${summary.toTypeLabel()} · $genre" else summary.toTypeLabel()
@@ -388,7 +421,7 @@ class ChatbotActivity : AppCompatActivity() {
                 textSize = ssp(13)
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
                 includeFontPadding = false
-            }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { topMargin = sdp(12) })
+            }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { topMargin = if (hasOtt) sdp(8) else sdp(20) })
 
             addView(TextView(this@ChatbotActivity).apply {
                 text = rec.title
@@ -396,7 +429,7 @@ class ChatbotActivity : AppCompatActivity() {
                 textSize = ssp(16)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 includeFontPadding = false
-            }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { topMargin = sdp(4) })
+            }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { topMargin = sdp(8) })
 
             rec.reason?.takeIf { it.isNotBlank() }?.let { reason ->
                 addView(TextView(this@ChatbotActivity).apply {
@@ -419,39 +452,21 @@ class ChatbotActivity : AppCompatActivity() {
                     ellipsize = android.text.TextUtils.TruncateAt.END
                 }, LinearLayout.LayoutParams(wrapContent, wrapContent).apply { topMargin = sdp(8) })
             }
-
-            if (rec.ottProviders.isNotEmpty()) {
-                addView(ottRow(rec.ottProviders), LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
-                    topMargin = sdp(12)
-                })
-            }
         }
     }
 
-    private fun ottRow(providers: List<ChatOttProvider>): LinearLayout {
+    // 콘텐츠 상세(DramaDetailActivity.bindOttProviders)와 같은 칩 스타일: 로고 바깥에 얇은
+    // 테두리(#6F6F73)를 둘러서, 배경이 거의 검정인 로고(왓챠·애플TV 등)도 어두운 화면 배경에
+    // 묻히지 않고 항상 같은 크기로 보이게 한다.
+    private fun ottRow(known: List<Pair<ChatOttProvider, Int>>): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            providers.forEachIndexed { index, provider ->
-                val localLogo = OttLogos.logoFor(provider.name)
-                if (provider.logoUrl == null && localLogo == null) return@forEachIndexed
-
-                addView(ImageView(this@ChatbotActivity).apply {
-                    contentDescription = provider.name
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                    clipToOutline = true
-                    outlineProvider = object : android.view.ViewOutlineProvider() {
-                        override fun getOutline(view: View, outline: android.graphics.Outline) {
-                            outline.setRoundRect(0, 0, view.width, view.height, sdp(6).toFloat())
-                        }
-                    }
-                    if (provider.logoUrl != null) {
-                        load(provider.logoUrl) {
-                            crossfade(true)
-                            allowHardware(false)
-                            localLogo?.let { placeholder(it); error(it) }
-                        }
-                    } else if (localLogo != null) {
-                        setImageResource(localLogo)
+            known.forEachIndexed { index, (provider, logoRes) ->
+                val chip = FrameLayout(this@ChatbotActivity).apply {
+                    background = GradientDrawable().apply {
+                        setColor(Color.TRANSPARENT)
+                        cornerRadius = sdp(6).toFloat()
+                        setStroke(sdp(1), Color.parseColor("#6F6F73"))
                     }
                     val link = provider.watchUrl
                     if (link != null) {
@@ -459,8 +474,20 @@ class ChatbotActivity : AppCompatActivity() {
                         isFocusable = true
                         setOnClickListener { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
                     }
-                }, LinearLayout.LayoutParams(sdp(28), sdp(28)).apply {
-                    if (index < providers.lastIndex) marginEnd = sdp(10)
+                    addView(ImageView(this@ChatbotActivity).apply {
+                        contentDescription = provider.name
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        setImageResource(logoRes)
+                        clipToOutline = true
+                        outlineProvider = object : android.view.ViewOutlineProvider() {
+                            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                                outline.setRoundRect(0, 0, view.width, view.height, sdp(5).toFloat())
+                            }
+                        }
+                    }, FrameLayout.LayoutParams(sdp(28), sdp(28), Gravity.CENTER))
+                }
+                addView(chip, LinearLayout.LayoutParams(sdp(30), sdp(30)).apply {
+                    if (index < known.lastIndex) marginEnd = sdp(10)
                 })
             }
         }
@@ -490,12 +517,9 @@ class ChatbotActivity : AppCompatActivity() {
             return
         }
 
-        selectedQuery = trimmed
+        val turn = ChatTurn(trimmed)
+        chatTurns.add(turn)
         inputField.setText("")
-        isSending = true
-        chatReply = null
-        chatRecommendations = emptyList()
-        errorMessage = null
         buildUI()
 
         lifecycleScope.launch {
@@ -503,16 +527,16 @@ class ChatbotActivity : AppCompatActivity() {
                 val response = ApiClient.chatService.chat(ChatRequest(message = trimmed, limit = 5))
                 if (response.isSuccessful) {
                     val body = response.body()
-                    chatReply = body?.reply.orEmpty()
-                    chatRecommendations = body?.recommendations.orEmpty()
+                    turn.reply = body?.reply.orEmpty()
+                    turn.recommendations = body?.recommendations.orEmpty()
                 } else {
-                    errorMessage = errorMessageFor(response.code())
+                    turn.errorMessage = errorMessageFor(response.code())
                 }
             } catch (e: Exception) {
                 Log.e("ChatbotActivity", "chat API error: ${e.message}", e)
-                errorMessage = "네트워크 연결을 확인해주세요"
+                turn.errorMessage = "네트워크 연결을 확인해주세요"
             } finally {
-                isSending = false
+                turn.isSending = false
                 buildUI()
             }
         }

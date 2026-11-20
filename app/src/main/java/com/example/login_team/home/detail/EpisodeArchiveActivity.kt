@@ -19,6 +19,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnAttach
 import com.example.login_team.R
 import com.example.login_team.common.expandTouchArea
+import com.example.login_team.common.DeleteRecordDialog
 import com.example.login_team.common.EmotionIcons
 import com.example.login_team.common.RecordRepository
 import androidx.lifecycle.lifecycleScope
@@ -41,6 +42,7 @@ class EpisodeArchiveActivity : AppCompatActivity() {
     private var sortAscending = false  // false = 최신순(기본), true = 과거순
     private lateinit var sortLabel: TextView
     private var sortMenuViews: Pair<View, View>? = null
+    private var openSwipeView: View? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -140,6 +142,7 @@ class EpisodeArchiveActivity : AppCompatActivity() {
 
     private fun rebuildList() {
         listContainer.removeAllViews()
+        openSwipeView = null
         val items = if (sortAscending) episodes.reversed() else episodes
         if (items.isEmpty()) {
             listContainer.addView(
@@ -156,11 +159,106 @@ class EpisodeArchiveActivity : AppCompatActivity() {
 
         items.forEachIndexed { idx, record ->
             listContainer.addView(
-                buildCard(record),
+                buildRow(record),
                 LinearLayout.LayoutParams(matchParent, wrapContent).apply {
                     if (idx > 0) topMargin = dp(8)
                 }
             )
+        }
+    }
+
+    // 피그마 node 2891:7874와 같은 패턴: 왼쪽으로 스와이프하면 카드 뒤에 고정된 원형 삭제
+    // 버튼(빨강 #FF7C73, 42dp)이 간격을 두고 드러난다.
+    private fun buildRow(record: RecordRepository.EpisodeRecord): FrameLayout {
+        val revealWidth = dp(58)
+        val front = buildCard(record)
+
+        val deleteCircle = FrameLayout(this).apply {
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#FF7C73"))
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { confirmDeleteEpisode(record) }
+
+            addView(ImageView(this@EpisodeArchiveActivity).apply {
+                setImageResource(R.drawable.ic_delete)
+                setColorFilter(Color.parseColor("#FEFEFE"))
+                contentDescription = "기록 삭제"
+            }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
+        }
+
+        attachSwipeToDelete(front, revealWidth)
+
+        return FrameLayout(this).apply {
+            addView(deleteCircle, FrameLayout.LayoutParams(dp(42), dp(42)).apply {
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            })
+            addView(front, FrameLayout.LayoutParams(matchParent, wrapContent))
+        }
+    }
+
+    // 드래그 중인지(가로 스와이프) 아닌지를 터치 슬롭으로 구분해서, 탭은 기존 클릭 동작으로
+    // 넘기고 가로 드래그일 때만 카드를 좌우로 민다. 다른 카드가 열려 있으면 먼저 닫는다.
+    private fun attachSwipeToDelete(card: View, revealWidth: Int) {
+        var downX = 0f
+        var downTransX = 0f
+        var dragging = false
+        val touchSlop = android.view.ViewConfiguration.get(this).scaledTouchSlop
+
+        card.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX
+                    downTransX = v.translationX
+                    dragging = false
+                    if (openSwipeView != null && openSwipeView !== v) {
+                        openSwipeView?.animate()?.translationX(0f)?.setDuration(150)?.start()
+                        openSwipeView = null
+                    }
+                    false
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downX
+                    if (!dragging && kotlin.math.abs(dx) > touchSlop) {
+                        dragging = true
+                        v.parent.requestDisallowInterceptTouchEvent(true)
+                    }
+                    if (dragging) {
+                        v.translationX = (downTransX + dx).coerceIn(-revealWidth.toFloat(), 0f)
+                    }
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    v.parent.requestDisallowInterceptTouchEvent(false)
+                    if (dragging) {
+                        val shouldOpen = v.translationX < -revealWidth / 2f
+                        v.animate().translationX(if (shouldOpen) -revealWidth.toFloat() else 0f).setDuration(150).start()
+                        openSwipeView = if (shouldOpen) v else null
+                    } else {
+                        v.performClick()
+                    }
+                    dragging = false
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    private fun confirmDeleteEpisode(record: RecordRepository.EpisodeRecord) {
+        DeleteRecordDialog.show(this) { dismiss ->
+            lifecycleScope.launch {
+                val ok = RecordRepository.deleteEpisode(record.id)
+                dismiss()
+                if (ok) {
+                    episodes = RecordRepository.getEpisodes(contentId, contentTitle)
+                    rebuildList()
+                } else {
+                    Toast.makeText(this@EpisodeArchiveActivity, "삭제에 실패했어요. 다시 시도해주세요.", Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 

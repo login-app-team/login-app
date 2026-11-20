@@ -70,7 +70,7 @@ class ArchiveWatchingView(
             rowContainer = vertical().apply {
                 setPadding(sdp(15), sdp(24), sdp(17), sdp(24))
                 visibleItems.forEach { item ->
-                    addView(rowContent(item), LinearLayout.LayoutParams(match, sdp(76)).apply {
+                    addView(rowContent(item), LinearLayout.LayoutParams(match, sdp(120)).apply {
                         bottomMargin = sdp(12)
                     })
                 }
@@ -86,21 +86,24 @@ class ArchiveWatchingView(
         val filtered = if (query.isBlank()) visibleItems
                        else visibleItems.filter { it.title.contains(query, ignoreCase = true) }
         filtered.forEach { item ->
-            rowContainer.addView(rowContent(item), LinearLayout.LayoutParams(match, sdp(76)).apply {
+            rowContainer.addView(rowContent(item), LinearLayout.LayoutParams(match, sdp(120)).apply {
                 bottomMargin = sdp(12)
             })
         }
     }
 
+    // 피그마 node 2891:7106: 카드가 포스터(80x120) + 제목 + 줄거리 한두 줄 + 칩 묶음으로
+    // 커졌다. node 2891:7726: 왼쪽으로 스와이프하면 카드 뒤에 고정된 원형 완료 버튼(초록
+    // #FF7C73 아님 — 코랄, 42dp)이 간격을 두고 드러난다(카드가 각지지 않고 그대로 밀림).
     private fun rowContent(item: ArchiveItem): View {
-        val revealWidth = sdp(70).toFloat()
+        val revealWidth = sdp(58).toFloat()
         lateinit var foreground: View
 
         val reveal = FrameLayout(context).apply {
-            background = rounded("#FF7C73", 12f)
+            background = rounded("#FF7C73", 999f)
             addView(ImageView(context).apply {
                 setImageResource(R.drawable.ic_check)
-            }, LayoutParams(sdp(24), sdp(24), Gravity.CENTER))
+            }, LayoutParams(dp(24), dp(24), Gravity.CENTER))
             setOnClickListener {
                 isEnabled = false
                 closeRow(foreground)
@@ -120,28 +123,30 @@ class ArchiveWatchingView(
                     setImageResource(item.posterRes)
                 }
                 scaleType = ImageView.ScaleType.CENTER_CROP
-                background = rounded("#303033", 12f)
+                background = rounded("#303033", 9f)
                 clipToOutline = true
-            }, LinearLayout.LayoutParams(sdp(114), sdp(76)))
+            }, LinearLayout.LayoutParams(sdp(80), sdp(120)))
             addView(vertical().apply {
-                gravity = Gravity.CENTER_VERTICAL
                 addView(text(item.title, 16, "#FFFFFF", false), LinearLayout.LayoutParams(match, wrap))
+                addView(text(item.synopsis, 12, "#E7E7E7", false).apply {
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                }, LinearLayout.LayoutParams(match, wrap).apply { topMargin = sdp(8) })
                 addView(horizontal().apply {
-                    addView(chip(item.type.label, "#DAFF9E"), LinearLayout.LayoutParams(dp(40), dp(16)))
-                    addView(chip(item.year, "#FFEF9E"), LinearLayout.LayoutParams(dp(40), dp(16)).apply {
+                    addView(chip(item.type.label, "#DAFF9E"), LinearLayout.LayoutParams(wrap, wrap))
+                    addView(chip(item.year, "#FFEF9E"), LinearLayout.LayoutParams(wrap, wrap).apply {
                         leftMargin = sdp(4)
                     })
                     if (item.genre.isNotBlank()) {
-                        addView(
-                            chip(item.genre, "#C9E6FF").apply { setPadding(sdp(6), 0, sdp(6), 0) },
-                            LinearLayout.LayoutParams(wrap, dp(16)).apply { leftMargin = sdp(4) }
-                        )
+                        addView(chip(item.genre, "#C9E6FF"), LinearLayout.LayoutParams(wrap, wrap).apply {
+                            leftMargin = sdp(4)
+                        })
                     }
-                }, LinearLayout.LayoutParams(match, dp(16)).apply {
-                    topMargin = sdp(12)
+                }, LinearLayout.LayoutParams(match, wrap).apply {
+                    topMargin = sdp(16)
                 })
             }, LinearLayout.LayoutParams(0, wrap, 1f).apply {
-                leftMargin = sdp(20)
+                leftMargin = sdp(24)
             })
             isClickable = true
             isFocusable = true
@@ -157,8 +162,8 @@ class ArchiveWatchingView(
         attachSwipe(foreground, revealWidth)
 
         return FrameLayout(context).apply {
-            addView(reveal, LayoutParams(sdp(70), sdp(76), Gravity.END or Gravity.CENTER_VERTICAL))
-            addView(foreground, LayoutParams(match, sdp(76)))
+            addView(reveal, LayoutParams(dp(42), dp(42), Gravity.END or Gravity.CENTER_VERTICAL))
+            addView(foreground, LayoutParams(match, match))
         }
     }
 
@@ -243,11 +248,11 @@ class ArchiveWatchingView(
     }
 
     private fun chip(label: String, fill: String): TextView {
-        return text(label, 10, "#000000", false).apply {
+        return text(label, 11, "#000000", false).apply {
             gravity = Gravity.CENTER
             includeFontPadding = false
-            textSize = 10f
             background = rounded(fill, 999f)
+            setPadding(sdp(10), sdp(4), sdp(10), sdp(4))
         }
     }
 }

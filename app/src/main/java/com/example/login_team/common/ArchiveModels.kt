@@ -19,6 +19,7 @@ data class ArchiveItem(
     val posterRes: Int,
     val year: String = "2026",
     val genre: String = "",
+    val synopsis: String = "",
     val contentId: Int = 0,
     val posterUrl: String? = null
 ) {

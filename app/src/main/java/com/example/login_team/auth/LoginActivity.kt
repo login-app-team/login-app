@@ -353,7 +353,7 @@ class LoginActivity : AppCompatActivity() {
 
     private fun onKakaoSdkResult(token: OAuthToken?, error: Throwable?) {
         if (token != null) {
-            lifecycleScope.launch { handleSocialLoginResult(AuthRepository.kakaoLogin(token.accessToken)) }
+            lifecycleScope.launch { handleSocialLoginResult(AuthRepository.kakaoLogin(token.accessToken), "카카오") }
             return
         }
         socialLoginInProgress = false
@@ -383,7 +383,7 @@ class LoginActivity : AppCompatActivity() {
                     credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
                 ) {
                     val idToken = GoogleIdTokenCredential.createFrom(credential.data).idToken
-                    handleSocialLoginResult(AuthRepository.googleLogin(idToken))
+                    handleSocialLoginResult(AuthRepository.googleLogin(idToken), "구글")
                 } else {
                     socialLoginInProgress = false
                     Toast.makeText(this@LoginActivity, "구글 로그인 정보를 받지 못했어요", Toast.LENGTH_SHORT).show()
@@ -419,7 +419,7 @@ class LoginActivity : AppCompatActivity() {
                     socialLoginInProgress = false
                     Toast.makeText(this@LoginActivity, "네이버 로그인 정보를 받지 못했어요", Toast.LENGTH_SHORT).show()
                 } else {
-                    lifecycleScope.launch { handleSocialLoginResult(AuthRepository.naverLogin(accessToken)) }
+                    lifecycleScope.launch { handleSocialLoginResult(AuthRepository.naverLogin(accessToken), "네이버") }
                 }
             }
             override fun onFailure(httpStatus: Int, message: String) {
@@ -468,12 +468,12 @@ class LoginActivity : AppCompatActivity() {
     }
 
     // 카카오/구글/네이버 공통 결과 처리.
-    private fun handleSocialLoginResult(result: AuthRepository.AuthResult<AuthRepository.SocialLoginOutcome>) {
+    private fun handleSocialLoginResult(result: AuthRepository.AuthResult<AuthRepository.SocialLoginOutcome>, provider: String) {
         socialLoginInProgress = false
         when (result) {
             is AuthRepository.AuthResult.Success -> when (val outcome = result.data) {
                 is AuthRepository.SocialLoginOutcome.LoggedIn -> goToHome()
-                is AuthRepository.SocialLoginOutcome.NeedsSignup -> goToSocialSignup(outcome.info)
+                is AuthRepository.SocialLoginOutcome.NeedsSignup -> goToSocialSignup(outcome.info, provider)
             }
             is AuthRepository.AuthResult.ApiError -> if (result.code == "EMAIL_ALREADY_REGISTERED") {
                 Toast.makeText(this, AuthRepository.existingLoginMethodsMessage(result.existingLoginMethods), Toast.LENGTH_LONG).show()
@@ -492,10 +492,11 @@ class LoginActivity : AppCompatActivity() {
         })
     }
 
-    private fun goToSocialSignup(info: AuthRepository.SignupRequired) {
+    private fun goToSocialSignup(info: AuthRepository.SignupRequired, provider: String) {
         startActivity(Intent(this, SocialSignupActivity::class.java).apply {
             putExtra(SocialSignupActivity.EXTRA_SOCIAL_SIGNUP_TOKEN, info.socialSignupToken)
             putExtra(SocialSignupActivity.EXTRA_EXPIRES_IN, info.expiresIn)
+            putExtra(SocialSignupActivity.EXTRA_PROVIDER, provider)
         })
     }
 

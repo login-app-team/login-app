@@ -32,6 +32,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.doOnLayout
 import com.example.login_team.R
+import com.example.login_team.auth.ContentPreferenceActivity
 import com.example.login_team.auth.LoginActivity
 import com.example.login_team.common.AuthTokenStore
 import com.example.login_team.common.UserPreferencesStore
@@ -57,6 +58,17 @@ class TourActivity : AppCompatActivity() {
         // 앱을 처음 켤 때(런처 진입)만 분기한다: 세션이 있으면 홈, 없으면 로그인 화면으로 보낸다.
         // 회원가입 직후 forceShow로 들어온 경우는 이 분기를 거치지 않고 투어를 그대로 보여준다.
         if (page == 0 && !forceShow) {
+            // 온보딩(콘텐츠 선호→장르→분위기→OTT) 진행 중 앱이 죽었다가 런처로 다시 열리면,
+            // 세션이 있다는 이유만으로 홈으로 보내던 게 버그였다 — 온보딩을 끝내지 않았는데
+            // 홈이 떠 버렸다. 온보딩 1단계로 돌려보낸다(정확히 하던 단계로 못 돌아가는 대신
+            // 처음부터 다시 — 선택값은 서버에 아직 저장 전이라 어차피 다시 골라야 한다).
+            if (AuthTokenStore.hasSession() && UserPreferencesStore.isOnboardingInProgress(this)) {
+                startActivity(Intent(this, ContentPreferenceActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+                })
+                finish()
+                return
+            }
             val destination = startDestination(
                 hasSession = AuthTokenStore.hasSession(),
                 tourCompleted = UserPreferencesStore.hasCompletedTour(this)

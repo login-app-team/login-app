@@ -595,11 +595,12 @@ class DramaDetailActivity : AppCompatActivity() {
                 cornerRadius = dp(12).toFloat()
             }
 
+            // 회차별 기록 더보기(EpisodeArchiveActivity) 카드와 같은 간격: 오른쪽 20dp에 맞춰 붙인다.
             addView(ImageView(this@DramaDetailActivity).apply {
                 setImageResource(mascotRes)
                 scaleType = ImageView.ScaleType.FIT_CENTER
-            }, FrameLayout.LayoutParams(dp(90), dp(90), Gravity.CENTER_VERTICAL).apply {
-                leftMargin = dp(228)
+            }, FrameLayout.LayoutParams(dp(90), dp(90), Gravity.END or Gravity.CENTER_VERTICAL).apply {
+                rightMargin = dp(20)
             })
 
             addView(TextView(this@DramaDetailActivity).apply {
