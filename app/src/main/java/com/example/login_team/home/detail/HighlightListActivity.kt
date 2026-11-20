@@ -188,19 +188,15 @@ class HighlightListActivity : AppCompatActivity() {
         )
     }
 
-    // 피그마 node 2455:5764: 스와이프하면 카드가 왼쪽으로 밀리면서 뒤에 깔린 삭제 박스(빨강,
-    // #FF7C73)가 드러난다. 삭제 아이콘을 누르면 확인 다이얼로그 후 삭제한다.
+    // 피그마 node 2891:7874: 스와이프하면 카드가 왼쪽으로 밀리면서, 카드 뒤에 고정돼 있던 원형
+    // 삭제 버튼(빨강 #FF7C73, 42dp)이 간격을 두고 드러난다. 카드 자체는 열려도 네 모서리가
+    // 그대로 둥글다(이전처럼 각지지 않는다).
     private fun buildCard(record: RecordRepository.HighlightRecord): FrameLayout {
-        val revealWidth = dp(53)
+        val revealWidth = dp(58)
 
-        val deleteBox = FrameLayout(this).apply {
+        val deleteCircle = FrameLayout(this).apply {
             background = GradientDrawable().apply {
-                cornerRadii = floatArrayOf(
-                    0f, 0f,
-                    dp(12).toFloat(), dp(12).toFloat(),
-                    dp(12).toFloat(), dp(12).toFloat(),
-                    0f, 0f
-                )
+                shape = GradientDrawable.OVAL
                 setColor(Color.parseColor("#FF7C73"))
             }
             isClickable = true
@@ -209,9 +205,9 @@ class HighlightListActivity : AppCompatActivity() {
 
             addView(ImageView(this@HighlightListActivity).apply {
                 setImageResource(R.drawable.ic_delete)
-                setColorFilter(Color.parseColor("#212121"))
+                setColorFilter(Color.parseColor("#FEFEFE"))
                 contentDescription = "기록 삭제"
-            }, FrameLayout.LayoutParams(dp(24), dp(24), Gravity.CENTER))
+            }, FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER))
         }
 
         val dragHandle = ImageView(this@HighlightListActivity).apply {
@@ -222,7 +218,7 @@ class HighlightListActivity : AppCompatActivity() {
         }
 
         val front = FrameLayout(this).apply {
-            background = cardBackground(open = false)
+            background = cardBackground()
 
             addView(LinearLayout(this@HighlightListActivity).apply {
                 orientation = LinearLayout.VERTICAL
@@ -255,7 +251,9 @@ class HighlightListActivity : AppCompatActivity() {
 
         val rowContainer = FrameLayout(this).apply {
             tag = record
-            addView(deleteBox, FrameLayout.LayoutParams(revealWidth, matchParent).apply { gravity = Gravity.END })
+            addView(deleteCircle, FrameLayout.LayoutParams(dp(42), dp(42)).apply {
+                gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            })
             addView(front, FrameLayout.LayoutParams(matchParent, matchParent))
         }
 
@@ -387,17 +385,10 @@ class HighlightListActivity : AppCompatActivity() {
         }
     }
 
-    // 피그마 node 2455:5772: 스와이프로 열린 카드는 오른쪽 모서리가 각지게 바뀌어 삭제 박스와
-    // 이음매 없이 붙는다(닫혀 있을 때만 4모서리가 전부 둥글다). open=false면 기본(4모서리 둥긂).
-    private fun cardBackground(open: Boolean): GradientDrawable {
-        val r = dp(12).toFloat()
+    private fun cardBackground(): GradientDrawable {
         return GradientDrawable().apply {
             setColor(Color.parseColor("#3B3B3E"))
-            cornerRadii = if (open) {
-                floatArrayOf(r, r, 0f, 0f, 0f, 0f, r, r)
-            } else {
-                floatArrayOf(r, r, r, r, r, r, r, r)
-            }
+            cornerRadius = dp(12).toFloat()
         }
     }
 
@@ -418,9 +409,7 @@ class HighlightListActivity : AppCompatActivity() {
                     dragging = false
                     if (openSwipeView != null && openSwipeView !== v) {
                         val previouslyOpen = openSwipeView
-                        previouslyOpen?.animate()?.translationX(0f)?.setDuration(150)
-                            ?.withEndAction { previouslyOpen.background = cardBackground(open = false) }
-                            ?.start()
+                        previouslyOpen?.animate()?.translationX(0f)?.setDuration(150)?.start()
                         openSwipeView = null
                     }
                     true
@@ -429,7 +418,6 @@ class HighlightListActivity : AppCompatActivity() {
                     val dx = event.rawX - downX
                     if (!dragging && kotlin.math.abs(dx) > touchSlop) {
                         dragging = true
-                        v.background = cardBackground(open = true)
                         v.parent.requestDisallowInterceptTouchEvent(true)
                     }
                     if (dragging) {
@@ -441,9 +429,7 @@ class HighlightListActivity : AppCompatActivity() {
                     v.parent.requestDisallowInterceptTouchEvent(false)
                     if (dragging) {
                         val shouldOpen = v.translationX < -revealWidth / 2f
-                        val animator = v.animate().translationX(if (shouldOpen) -revealWidth.toFloat() else 0f).setDuration(150)
-                        if (!shouldOpen) animator.withEndAction { v.background = cardBackground(open = false) }
-                        animator.start()
+                        v.animate().translationX(if (shouldOpen) -revealWidth.toFloat() else 0f).setDuration(150).start()
                         openSwipeView = if (shouldOpen) v else null
                     } else {
                         v.performClick()

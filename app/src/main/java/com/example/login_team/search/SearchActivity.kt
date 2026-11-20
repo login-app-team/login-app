@@ -38,6 +38,7 @@ import com.example.login_team.R
 import com.example.login_team.common.ContentType
 import com.example.login_team.common.KeyboardUtils
 import com.example.login_team.common.NavBarHelper
+import com.example.login_team.common.TransparentAsset
 import com.example.login_team.home.detail.ContentDetailActivity
 import com.example.login_team.home.detail.DramaDetailActivity
 import com.example.login_team.network.ApiClient
@@ -72,6 +73,7 @@ class SearchActivity : AppCompatActivity() {
     private var recommendedItems: List<SearchItem> = emptyList()
     private var searchResults: List<SearchItem> = emptyList()
     private var searchJob: Job? = null
+    private var contentPaddingTop = 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -167,7 +169,7 @@ class SearchActivity : AppCompatActivity() {
 
         val searchBarTop = statusBarInset + sdp(16)
         val searchBarHeight = sdp(14) + sdp(20) + sdp(14)
-        val contentPaddingTop = searchBarTop + searchBarHeight + sdp(12)
+        contentPaddingTop = searchBarTop + searchBarHeight + sdp(12)
 
         val scroll = ScrollView(this).apply {
             clipToPadding = false
@@ -230,10 +232,64 @@ class SearchActivity : AppCompatActivity() {
             }
             listContainer.addView(itemsLayout, lpVertical(matchParent, wrapContent).apply { topMargin = sdp(12) })
         } else {
-            // 검색 중: API 검색 결과 포스터만 3열 그리드
+            // 검색 중: API 검색 결과 포스터만 3열 그리드, 결과 없으면 엠티뷰(피그마 node 2891:6885)
             if (searchResults.isNotEmpty()) {
                 listContainer.addView(posterGrid(searchResults), lpVertical(matchParent, wrapContent))
+            } else {
+                listContainer.addView(emptySearchState(), lpVertical(matchParent, emptySearchStateHeight()))
             }
+        }
+    }
+
+    // 서치바 아래 실제로 보이는 영역(화면 높이 - 서치바 - 하단 내비게이션) 전체를 기준으로 높이를
+    // 잡아서, 그 안에서 엠티뷰 묶음을 가운데 정렬한다 — 고정 margin을 썼더니 서치바 바로 아래
+    // 붙어 보이던 문제(부자연스러움) 수정.
+    private fun emptySearchStateHeight(): Int {
+        val screenHeightPx = resources.displayMetrics.heightPixels
+        val bottomReserved = navigationBarInset + sdp(96)
+        return (screenHeightPx - contentPaddingTop - bottomReserved).coerceAtLeast(sdp(320))
+    }
+
+    // 피그마 node 2891:6885: 아카이빙 빈 상태와 같은 "텅" + 고스트 일러스트 + 안내 문구 조합을
+    // 가운데 정렬. 묶음 내부 간격은 피그마 그대로: "텅"이 일러스트 위쪽에 19dp 겹치고, 안내
+    // 문구는 일러스트 상단에서 226dp 아래(일러스트 하단과 약간 겹침)에 온다.
+    //
+    // empty_state_illustration.png는 투명 배경이 아니라 앱 배경색(#212121)으로 꽉 채워진
+    // 정사각형 에셋이다(아카이빙 빈 화면처럼 배경이 단색일 때만 자연스럽게 섞인다). 이 화면은
+    // 뒤에 그라디언트 블롭을 그대로 보여줘야 해서(요청: 흐린 배경 유지) 그 배경색을 깔아 가리는
+    // 대신, TransparentAsset으로 그 배경색만 실제로 투명하게 걷어낸 비트맵을 쓴다. "텅"보다
+    // 일러스트를 먼저 그려서 겹치는 부분(위쪽 19dp)에서도 텍스트가 항상 보이게 한다.
+    private fun emptySearchState(): FrameLayout {
+        return FrameLayout(this).apply {
+            val cluster = FrameLayout(this@SearchActivity).apply {
+                addView(ImageView(this@SearchActivity).apply {
+                    setImageBitmap(TransparentAsset.keyedOut(this@SearchActivity, R.drawable.empty_state_illustration))
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                }, FrameLayout.LayoutParams(sdp(239), sdp(243), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                    topMargin = sdp(19)
+                })
+
+                addView(TextView(this@SearchActivity).apply {
+                    text = "텅"
+                    setTextColor(Color.parseColor("#DAFF9E"))
+                    textSize = ssp(32)
+                    typeface = Typeface.create("sans-serif", Typeface.BOLD)
+                    gravity = Gravity.CENTER
+                    includeFontPadding = false
+                }, FrameLayout.LayoutParams(wrapContent, wrapContent, Gravity.TOP or Gravity.CENTER_HORIZONTAL))
+
+                addView(TextView(this@SearchActivity).apply {
+                    text = "검색 결과가 없어요"
+                    setTextColor(Color.parseColor("#E7E7E7"))
+                    textSize = ssp(14)
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    gravity = Gravity.CENTER
+                    includeFontPadding = false
+                }, FrameLayout.LayoutParams(matchParent, wrapContent, Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply {
+                    topMargin = sdp(19 + 226)
+                })
+            }
+            addView(cluster, FrameLayout.LayoutParams(matchParent, wrapContent, Gravity.CENTER))
         }
     }
 
@@ -314,6 +370,7 @@ class SearchActivity : AppCompatActivity() {
         }
     }
 
+    // 피그마 node 2404:5973: 제목 아래 줄거리 한두 줄이 먼저 오고, 그다음 칩 묶음.
     private fun textSection(item: SearchItem): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -328,23 +385,33 @@ class SearchActivity : AppCompatActivity() {
                 ellipsize = TextUtils.TruncateAt.END
             }, lpVertical(matchParent, wrapContent))
 
-            addView(chipRow(item), lpVertical(wrapContent, wrapContent).apply { topMargin = sdp(12) })
+            if (item.description.isNotBlank()) {
+                addView(TextView(this@SearchActivity).apply {
+                    text = item.description
+                    setTextColor(Color.parseColor("#E7E7E7"))
+                    textSize = ssp(12)
+                    typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                    includeFontPadding = false
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
+                }, lpVertical(matchParent, wrapContent).apply { topMargin = sdp(8) })
+            }
+
+            addView(chipRow(item), lpVertical(wrapContent, wrapContent).apply {
+                topMargin = if (item.description.isNotBlank()) sdp(16) else sdp(12)
+            })
         }
     }
 
     private fun chipRow(item: SearchItem): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            addView(chip(item.typeLabel, "#DAFF9E"), LinearLayout.LayoutParams(sdp(40), sdp(16)).apply { rightMargin = sdp(4) })
+            addView(chip(item.typeLabel, "#DAFF9E"), LinearLayout.LayoutParams(wrapContent, wrapContent).apply { rightMargin = sdp(4) })
             if (item.year.isNotBlank()) {
-                addView(chip(item.year, "#FFEF9E"), LinearLayout.LayoutParams(sdp(40), sdp(16)).apply { rightMargin = sdp(4) })
+                addView(chip(item.year, "#FFEF9E"), LinearLayout.LayoutParams(wrapContent, wrapContent).apply { rightMargin = sdp(4) })
             }
             if (item.genre.isNotBlank()) {
-                // 장르 칩만 wrap_content: "역사·시대극" 같은 5~6자 이름이 고정폭(sdp(40))에서 잘리는 것 방지.
-                addView(
-                    chip(item.genre, "#C9E6FF").apply { setPadding(sdp(6), 0, sdp(6), 0) },
-                    LinearLayout.LayoutParams(wrapContent, sdp(16))
-                )
+                addView(chip(item.genre, "#C9E6FF"), LinearLayout.LayoutParams(wrapContent, wrapContent))
             }
         }
     }
@@ -353,10 +420,11 @@ class SearchActivity : AppCompatActivity() {
         return TextView(this).apply {
             this.text = text
             setTextColor(Color.BLACK)
-            textSize = ssp(8)
+            textSize = ssp(11)
             typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             includeFontPadding = false
             gravity = Gravity.CENTER
+            setPadding(sdp(10), sdp(4), sdp(10), sdp(4))
             background = GradientDrawable().apply {
                 setColor(Color.parseColor(bgColor))
                 cornerRadius = sdp(999).toFloat()

@@ -133,6 +133,7 @@ class MainActivity : AppCompatActivity() {
         posterRes = 0,
         year = releaseYear?.toString() ?: "",
         genre = genre ?: genres?.split(",")?.firstOrNull()?.trim() ?: "",
+        synopsis = overview ?: "",
         contentId = contentId,
         posterUrl = posterUrl
     )

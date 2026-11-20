@@ -100,6 +100,13 @@ class LikedContentActivity : AppCompatActivity() {
         if (isRecentlyViewed) loadRecentlyViewed() else loadFavorites()
     }
 
+    // 콘텐츠 상세에서 좋아요를 취소하고 돌아왔을 때 목록이 바로 반영되게 다시 불러온다
+    // (onCreate에서만 불렀으면 이 화면이 백스택에 남아있는 동안은 재조회가 안 됨).
+    override fun onResume() {
+        super.onResume()
+        if (isRecentlyViewed) loadRecentlyViewed() else loadFavorites()
+    }
+
     private fun loadFavorites() {
         lifecycleScope.launch {
             try {

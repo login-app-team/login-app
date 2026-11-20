@@ -24,6 +24,7 @@ import com.example.login_team.R
 import com.example.login_team.common.expandTouchArea
 import com.example.login_team.common.OnboardingFlowState
 import com.example.login_team.common.OnboardingRepository
+import com.example.login_team.common.UserPreferencesStore
 import kotlinx.coroutines.launch
 
 // 온보딩 1단계(진입점): "어떤 콘텐츠를 주로 보시나요?" — GET /api/onboarding/options로 받은
@@ -46,6 +47,9 @@ class ContentPreferenceActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         OnboardingFlowState.reset()
+        // 온보딩 진행 중 앱이 죽었다가 다시 열려도(TourActivity) 홈으로 보내지 않고 이 화면으로
+        // 돌아오게 하는 플래그. 마지막 단계(OttSelectionActivity) 저장 성공 시 false로 되돌린다.
+        UserPreferencesStore.setOnboardingInProgress(this, true)
 
         requestWindowFeature(Window.FEATURE_NO_TITLE)
         WindowCompat.setDecorFitsSystemWindows(window, false)

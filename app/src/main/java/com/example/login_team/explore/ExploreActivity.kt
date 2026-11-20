@@ -16,7 +16,9 @@ import android.os.Looper
 import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.Window
@@ -64,6 +66,12 @@ private class SnapHorizontalScrollView(context: Context) : HorizontalScrollView(
         private set
     private var downX = 0f
     private var dragged = false
+    private var velocityTracker: VelocityTracker? = null
+    // 빠르게 휙 넘기면(fling) 손가락이 실제로 움직인 거리(dx)는 짧을 수 있다 — 관성 스크롤을
+    // 꺼둬서 그 거리만 보면 "스와이프가 안 먹는다"고 느껴진다. 속도도 같이 봐서 짧고 빠른
+    // 스와이프도 한 칸 넘어가게 한다. 기본 최소 플링 속도보다도 낮춰서(0.6배) 약하게 스와이프해도
+    // (특히 엄지 각도상 더 약해지기 쉬운 방향도) 한 칸 넘어가게 한다.
+    private val flingVelocity = ViewConfiguration.get(context).scaledMinimumFlingVelocity * 0.6f
 
     override fun fling(velocityX: Int) {
         // 기본 관성 스크롤 비활성화: 스냅은 onTouchEvent의 ACTION_UP에서만 결정한다
@@ -74,18 +82,50 @@ private class SnapHorizontalScrollView(context: Context) : HorizontalScrollView(
             MotionEvent.ACTION_DOWN -> {
                 downX = ev.x
                 dragged = false
+                velocityTracker?.recycle()
+                velocityTracker = VelocityTracker.obtain()
+                // 이 캐러셀이 세로 ScrollView 안에 있어서, 이걸 안 해두면 빠른 스와이프 중간에
+                // 바깥 세로 스크롤이 터치를 가로채 제스처가 둘로 쪼개진다 — 한 번 스와이프했는데
+                // 쪼개진 각 조각이 따로 ACTION_UP으로 끝나 한 칸씩 두세 번 넘어가 버렸다.
+                requestDisallowParentIntercept(true)
             }
             MotionEvent.ACTION_MOVE -> if (abs(ev.x - downX) > 10) dragged = true
         }
+        velocityTracker?.addMovement(ev)
         val result = super.onTouchEvent(ev)
         if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
+            requestDisallowParentIntercept(false)
             var target = currentIndex
+            var wrapped = false
             if (dragged) {
+                velocityTracker?.computeCurrentVelocity(1000)
+                val vx = velocityTracker?.xVelocity ?: 0f
                 val dx = ev.x - downX
-                if (dx < -20 && currentIndex < centers.size - 1) target = currentIndex + 1
-                else if (dx > 20 && currentIndex > 0) target = currentIndex - 1
+                val forward = dx < -10 || vx < -flingVelocity
+                val backward = dx > 10 || vx > flingVelocity
+                // 마지막 카드에서 더 넘기면 처음으로, 첫 카드에서 반대로 넘기면 마지막으로 — 끝에서
+                // "더 안 넘어가는" 느낌 대신 계속 도는 캐러셀처럼 보이게 한다.
+                if (forward) {
+                    if (currentIndex < centers.size - 1) {
+                        target = currentIndex + 1
+                    } else {
+                        target = 0
+                        wrapped = true
+                    }
+                } else if (backward) {
+                    if (currentIndex > 0) {
+                        target = currentIndex - 1
+                    } else {
+                        target = centers.size - 1
+                        wrapped = true
+                    }
+                }
             }
-            snapTo(target)
+            velocityTracker?.recycle()
+            velocityTracker = null
+            // 끝에서 처음으로(또는 그 반대로) 되돌아갈 땐 전체 줄을 가로질러 스크롤하는 대신
+            // 바로 그 자리로 이동시켜 "루프"처럼 보이게 한다.
+            snapTo(target, animate = !wrapped)
         }
         return result
     }
@@ -95,8 +135,16 @@ private class SnapHorizontalScrollView(context: Context) : HorizontalScrollView(
         val clamped = index.coerceIn(0, centers.size - 1)
         val changed = clamped != currentIndex
         currentIndex = clamped
-        scrollToCenter(clamped, animate)
-        if (changed || !animate) onIndexChanged?.invoke(clamped)
+        val willRefocus = changed || !animate
+        // 포커스가 바뀌면(willRefocus) 곧바로 onIndexChanged → applyFocusSize가 카드 크기를
+        // 바꾸고 재중앙정렬(recenterOnCurrent)까지 한 번 더 애니메이션으로 움직인다. 그런데 지금
+        // scrollToCenter는 아직 리사이즈 전 좌표라 "맞는 자리"가 아니다 — 이걸 애니메이션으로
+        // 보여주면 "틀린 자리로 한 번 움직였다가 바로 또 움직이는" 이중 점프가 생겨서 카드가
+        // 두세 개 건너뛰는 것처럼 보였다. 바뀔 때는 여기서 즉시 이동만 해두고, 눈에 보이는
+        // 애니메이션은 뒤이은 재중앙정렬 쪽에서 한 번만 하게 한다. 스와이프가 기준에 못 미쳐
+        // 제자리로 되돌아가는 경우(willRefocus=false)만 지금 애니메이션을 보여준다.
+        scrollToCenter(clamped, animate = animate && !willRefocus)
+        if (willRefocus) onIndexChanged?.invoke(clamped)
     }
 
     // 포커스된 포스터가 실제로 커져서(centers) 레이아웃이 바뀐 뒤 스크롤 위치만 다시 맞춘다.
@@ -111,6 +159,14 @@ private class SnapHorizontalScrollView(context: Context) : HorizontalScrollView(
         val maxScroll = ((getChildAt(0)?.width ?: 0) - width).coerceAtLeast(0)
         val target = (centers[index] - width / 2).coerceIn(0, maxScroll)
         if (animate) smoothScrollTo(target, 0) else scrollTo(target, 0)
+    }
+
+    private fun requestDisallowParentIntercept(disallow: Boolean) {
+        var p = parent
+        while (p != null) {
+            p.requestDisallowInterceptTouchEvent(disallow)
+            p = p.parent
+        }
     }
 }
 
@@ -684,6 +740,52 @@ class ExploreActivity : AppCompatActivity() {
         lateinit var row: LinearLayout
         val scrollView = if (snap) SnapHorizontalScrollView(this) else HorizontalScrollView(this)
         val childViews = mutableListOf<View>()
+        val itemColumns = mutableListOf<View>()
+
+        // 피그마 요청대로 "무한 루프"처럼 보이게: 맨 앞에 마지막 포스터의, 맨 뒤에 첫 포스터의
+        // 미리보기(클릭 불가, 장식용)를 하나씩 더 둔다. 이 덕에 ① 마지막/첫 포스터가 가운데로
+        // 포커스돼도 그 옆(바깥쪽)에 실제로 보여줄 포스터가 있어서 평소 카드처럼 자연스럽게
+        // 가운데 정렬되고(이전엔 빈 공간이라 한쪽으로 쏠려 "끊겨" 보였다), ② 끝에서 반대쪽
+        // 끝 포스터가 살짝 미리 보인다.
+        fun buildPosterStack(item: PosterItem, interactive: Boolean): FrameLayout {
+            val radius = sdp(if (item.width >= 200) 18 else 12).toFloat()
+            val iv = ImageView(this@ExploreActivity).apply {
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#303033"))
+                    cornerRadius = radius
+                }
+                if (item.posterUrl != null) {
+                    load(item.posterUrl) { crossfade(true); allowHardware(false) }
+                } else {
+                    setImageResource(item.posterRes)
+                }
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                clipToOutline = true
+                outlineProvider = object : ViewOutlineProvider() {
+                    override fun getOutline(view: View, outline: Outline) {
+                        outline.setRoundRect(0, 0, view.width, view.height, radius)
+                    }
+                }
+            }
+            // 피그마 node 2573:6753: 그리드(히어로가 아닌) 포스터 왼쪽 하단에 작은 OTT 정보
+            // 배지. 히어로 캐러셀(item.width>=200)과 장식용 미리보기에는 배지를 넣지 않는다.
+            return FrameLayout(this@ExploreActivity).apply {
+                addView(iv, FrameLayout.LayoutParams(matchParent, matchParent))
+                if (interactive && item.contentId > 0) {
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { openContentDetail(item) }
+                }
+                if (interactive && item.width < 200) addOttBadge(this, item)
+            }
+        }
+
+        fun peekColumn(item: PosterItem): LinearLayout = LinearLayout(this@ExploreActivity).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(buildPosterStack(item, interactive = false), LinearLayout.LayoutParams(sdp(item.width), sdp(item.height)))
+        }
+
+        val wraps = snap && items.size > 1
         scrollView.apply {
             isHorizontalScrollBarEnabled = false
             clipToPadding = false
@@ -692,45 +794,23 @@ class ExploreActivity : AppCompatActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
+            if (wraps) row.addView(peekColumn(items.last()), LinearLayout.LayoutParams(wrapContent, wrapContent))
             items.forEachIndexed { idx, item ->
-                val radius = sdp(if (item.width >= 200) 18 else 12).toFloat()
-                val iv = ImageView(this@ExploreActivity).apply {
-                    background = GradientDrawable().apply {
-                        setColor(Color.parseColor("#303033"))
-                        cornerRadius = radius
-                    }
-                    if (item.posterUrl != null) {
-                        load(item.posterUrl) { crossfade(true); allowHardware(false) }
-                    } else {
-                        setImageResource(item.posterRes)
-                    }
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                    clipToOutline = true
-                    outlineProvider = object : ViewOutlineProvider() {
-                        override fun getOutline(view: View, outline: Outline) {
-                            outline.setRoundRect(0, 0, view.width, view.height, radius)
-                        }
-                    }
-                }
-                // 피그마 node 2573:6753: 그리드(히어로가 아닌) 포스터 왼쪽 하단에 작은 OTT 정보
-                // 배지. 히어로 캐러셀(item.width>=200)에는 배지를 넣지 않는다(피그마에도 없음).
-                val posterStack = FrameLayout(this@ExploreActivity).apply {
-                    addView(iv, FrameLayout.LayoutParams(matchParent, matchParent))
-                    if (item.contentId > 0) {
-                        isClickable = true
-                        isFocusable = true
-                        setOnClickListener { openContentDetail(item) }
-                    }
-                    if (item.width < 200) addOttBadge(this, item)
-                }
+                val posterStack = buildPosterStack(item, interactive = true)
                 // 포스터만 보여준다 — 아래 장르/추천 사유 캡션은 넣지 않는다.
                 val itemColumn = LinearLayout(this@ExploreActivity).apply {
                     orientation = LinearLayout.VERTICAL
                     addView(posterStack, LinearLayout.LayoutParams(sdp(item.width), sdp(item.height)))
                 }
                 childViews.add(posterStack)
+                itemColumns.add(itemColumn)
                 row.addView(itemColumn, LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
-                    if (idx > 0) leftMargin = sdp(if (item.width >= 200) 16 else 12)
+                    if (idx > 0 || wraps) leftMargin = sdp(if (item.width >= 200) 16 else 12)
+                })
+            }
+            if (wraps) {
+                row.addView(peekColumn(items.first()), LinearLayout.LayoutParams(wrapContent, wrapContent).apply {
+                    leftMargin = sdp(if (items.first().width >= 200) 16 else 12)
                 })
             }
             addView(row, ViewGroup.LayoutParams(wrapContent, wrapContent))
@@ -752,10 +832,7 @@ class ExploreActivity : AppCompatActivity() {
             row.requestLayout()
             row.post {
                 val sv = scrollView as SnapHorizontalScrollView
-                sv.centers = (0 until row.childCount).map { i ->
-                    val child = row.getChildAt(i)
-                    child.left + child.width / 2
-                }
+                sv.centers = itemColumns.map { it.left + it.width / 2 }
                 sv.recenterOnCurrent(animate = !isFirstFocus)
                 isFirstFocus = false
             }
@@ -767,10 +844,7 @@ class ExploreActivity : AppCompatActivity() {
                 onFocusChange?.invoke(items[idx])
             }
             row.post {
-                scrollView.centers = (0 until row.childCount).map { i ->
-                    val child = row.getChildAt(i)
-                    child.left + child.width / 2
-                }
+                scrollView.centers = itemColumns.map { it.left + it.width / 2 }
                 scrollView.snapTo(initialIndex, animate = false)
             }
         } else if (onFocusChange != null) {

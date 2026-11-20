@@ -39,6 +39,7 @@ class SocialSignupActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_SOCIAL_SIGNUP_TOKEN = "extra_social_signup_token"
         const val EXTRA_EXPIRES_IN = "extra_expires_in"
+        const val EXTRA_PROVIDER = "extra_provider"
     }
 
     private lateinit var root: FrameLayout
@@ -50,10 +51,14 @@ class SocialSignupActivity : AppCompatActivity() {
     private var isSubmitting = false
 
     private var socialSignupToken: String = ""
+    // 로그인에 쓴 소셜 제공자(카카오/구글/네이버) — 안내 문구에 그대로 쓴다. 값이 없으면(예상 밖
+    // 경로로 들어온 경우) 과거 기본값이던 "카카오"로 둔다.
+    private var provider: String = "카카오"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         socialSignupToken = intent.getStringExtra(EXTRA_SOCIAL_SIGNUP_TOKEN).orEmpty()
+        provider = intent.getStringExtra(EXTRA_PROVIDER)?.takeIf { it.isNotBlank() } ?: provider
         if (socialSignupToken.isBlank()) {
             // 가입 토큰 없이는 /social/signup을 호출할 수 없다. 카카오 로그인부터 다시 시작한다.
             finish()
@@ -104,7 +109,7 @@ class SocialSignupActivity : AppCompatActivity() {
 
         root.addView(
             TextView(this).apply {
-                text = "카카오 계정으로 처음 로그인하셨네요.\n릿컷에서 사용할 이름을 정해주세요."
+                text = "${provider} 계정으로 처음 로그인하셨네요.\n릿컷에서 사용할 이름을 정해주세요."
                 setTextColor(Color.parseColor("#B7B7B8"))
                 textSize = ssp(13)
                 typeface = Typeface.create("sans-serif", Typeface.NORMAL)
