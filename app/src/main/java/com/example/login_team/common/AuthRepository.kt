@@ -1,6 +1,12 @@
 package com.example.login_team.common
 
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.net.Uri
 import android.util.Log
+import androidx.exifinterface.media.ExifInterface
 import com.example.login_team.network.ApiClient
 import com.example.login_team.network.AuthErrorBody
 import com.example.login_team.network.AuthSessionBody
@@ -18,9 +24,15 @@ import com.example.login_team.network.SocialSignupRequest
 import com.example.login_team.network.TokenRefreshRequest
 import com.google.gson.Gson
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import retrofit2.Response
+import java.io.ByteArrayOutputStream
 
 // 카카오·구글·네이버·이메일 로그인/회원가입 서버 연동
 // (KAKAO_LOGIN_SIGNUP_API_SPEC.md, FRONT_GOOGLE_LOGIN.md, FRONT_NAVER_LOGIN.md, FRONT_EMAIL_LOGIN.md 기준).
@@ -361,6 +373,115 @@ object AuthRepository {
             Log.e(TAG, "updateMe error: ${e.message}", e)
             AuthResult.NetworkError(e)
         }
+    }
+
+    // ─── 프로필 사진 업로드 (FRONT_PROFILE_IMAGE_UPLOAD.md) ───
+    // 기기 사진을 긴 변 1024px, JPEG 품질 85로 변환해 올린다. 변환은 로컬 문제이므로 실패하면
+    // 서버 코드와 같은 "INVALID_IMAGE"로 맞춰서 호출부가 메시지 매핑을 하나로 쓸 수 있게 한다.
+    suspend fun uploadProfileImage(context: Context, uri: Uri): AuthResult<MeUserDto> {
+        val jpegBytes = try {
+            prepareProfileImageJpeg(context, uri)
+        } catch (e: Exception) {
+            Log.e(TAG, "prepareProfileImageJpeg error: ${e.message}", e)
+            return AuthResult.ApiError(400, "INVALID_IMAGE", "이미지를 읽을 수 없습니다")
+        }
+        return try {
+            val body = jpegBytes.toRequestBody("image/jpeg".toMediaTypeOrNull())
+            val part = MultipartBody.Part.createFormData("image", "profile.jpg", body)
+            val response = ApiClient.service.uploadProfileImage(part)
+            val user = response.body()?.user
+            when {
+                !response.isSuccessful -> apiError(response)
+                user == null -> AuthResult.ApiError(response.code(), null, "서버 응답 형식이 올바르지 않습니다")
+                else -> {
+                    AuthTokenStore.updateProfile(user.nickname, user.gender, user.birthDate, user.email, user.profileImageUrl)
+                    AuthResult.Success(user)
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "uploadProfileImage error: ${e.message}", e)
+            AuthResult.NetworkError(e)
+        }
+    }
+
+    suspend fun deleteProfileImage(): AuthResult<MeUserDto> {
+        return try {
+            val response = ApiClient.service.deleteProfileImage()
+            val user = response.body()?.user
+            when {
+                !response.isSuccessful -> apiError(response)
+                user == null -> AuthResult.ApiError(response.code(), null, "서버 응답 형식이 올바르지 않습니다")
+                else -> {
+                    AuthTokenStore.updateProfile(user.nickname, user.gender, user.birthDate, user.email, user.profileImageUrl)
+                    AuthResult.Success(user)
+                }
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "deleteProfileImage error: ${e.message}", e)
+            AuthResult.NetworkError(e)
+        }
+    }
+
+    private const val PROFILE_IMAGE_MAX_DIMENSION = 1024
+    private const val PROFILE_IMAGE_JPEG_QUALITY = 85
+
+    // EXIF 회전을 먼저 적용한 뒤 JPEG로 다시 인코딩한다 — 디코딩만 하면 방향 정보가 사라진다.
+    private suspend fun prepareProfileImageJpeg(context: Context, uri: Uri): ByteArray =
+        withContext(Dispatchers.IO) {
+            val resolver = context.contentResolver
+            val orientation = resolver.openInputStream(uri)?.use { stream ->
+                ExifInterface(stream).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL
+                )
+            } ?: ExifInterface.ORIENTATION_NORMAL
+
+            val boundsOptions = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, boundsOptions) }
+
+            var sampleSize = 1
+            while (boundsOptions.outWidth / (sampleSize * 2) >= PROFILE_IMAGE_MAX_DIMENSION &&
+                boundsOptions.outHeight / (sampleSize * 2) >= PROFILE_IMAGE_MAX_DIMENSION
+            ) {
+                sampleSize *= 2
+            }
+
+            val decoded = resolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, BitmapFactory.Options().apply { inSampleSize = sampleSize })
+            } ?: throw IllegalStateException("이미지를 디코딩할 수 없습니다: $uri")
+
+            val finalBitmap = decoded.rotateAndScale(orientation, PROFILE_IMAGE_MAX_DIMENSION)
+            val output = ByteArrayOutputStream()
+            finalBitmap.compress(Bitmap.CompressFormat.JPEG, PROFILE_IMAGE_JPEG_QUALITY, output)
+            finalBitmap.recycle()
+            output.toByteArray()
+        }
+
+    private fun Bitmap.rotateAndScale(orientation: Int, maxDimension: Int): Bitmap {
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.postRotate(90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.postRotate(270f)
+                matrix.postScale(-1f, 1f)
+            }
+        }
+        val longSide = maxOf(width, height)
+        if (longSide > maxDimension) {
+            val scale = maxDimension.toFloat() / longSide
+            matrix.postScale(scale, scale)
+        }
+        val rotated = Bitmap.createBitmap(this, 0, 0, width, height, matrix, true)
+        if (rotated !== this) recycle()
+        return rotated
     }
 
     // ─── 회원 탈퇴 ───

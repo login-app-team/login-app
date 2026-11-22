@@ -38,6 +38,7 @@ import com.example.login_team.common.AuthRepository
 import com.example.login_team.common.AuthTokenStore
 import com.example.login_team.common.AvatarHelper
 import com.example.login_team.common.KeyboardUtils
+import com.example.login_team.common.nicknameLength
 import kotlinx.coroutines.launch
 import java.io.File
 import java.util.Calendar
@@ -68,17 +69,23 @@ class EditProfileActivity : AppCompatActivity() {
     private var isSaving = false
 
     // 프로필 사진 — 명장면 기록과 같은 카메라/앨범 선택 모달(popup_photo_source)을 그대로 쓴다.
-    // 기기에서 직접 고른 사진이 없으면 소셜 로그인으로 받아온 서버 사진(profileImageUrl)을 보여준다.
+    // 고르는 즉시 POST /api/auth/me/profile-image로 올라가고, 서버 사진(profileImageUrl)만 쓴다.
     private lateinit var avatarContainer: FrameLayout
     private var avatarUri: String? = AuthTokenStore.getDisplayAvatarUrl()
     private var pendingCameraUri: Uri? = null
+    private var pendingCameraFile: File? = null
+    private var isUploadingAvatar = false
 
     private val cameraLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-        if (success) pendingCameraUri?.let { onAvatarPicked(it) }
+        val file = pendingCameraFile
+        val uri = pendingCameraUri
+        pendingCameraFile = null
+        pendingCameraUri = null
+        if (success && uri != null) onAvatarPicked(uri, file) else file?.delete()
     }
 
     private val galleryLauncher = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) onAvatarPicked(uri)
+        if (uri != null) onAvatarPicked(uri, cameraFile = null)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -159,6 +166,10 @@ class EditProfileActivity : AppCompatActivity() {
         val nickname = nicknameEditText.text.toString().trim()
         if (nickname.isEmpty()) {
             showNicknameError("이름을 입력해 주세요")
+            return
+        }
+        if (nickname.nicknameLength() > 6) {
+            showNicknameError("이름은 6자 이내로 입력해 주세요")
             return
         }
         hideNicknameError()
@@ -288,6 +299,7 @@ class EditProfileActivity : AppCompatActivity() {
         val imagesDir = File(cacheDir, "profile_images").apply { mkdirs() }
         val file = File.createTempFile("profile_", ".jpg", imagesDir)
         val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+        pendingCameraFile = file
         pendingCameraUri = uri
         cameraLauncher.launch(uri)
     }
@@ -298,12 +310,55 @@ class EditProfileActivity : AppCompatActivity() {
         )
     }
 
-    // 명장면 사진과 같은 이유로 서버에는 올리지 않고 기기 로컬 URI를 그대로 쓴다
-    // (RecordRepository.saveHighlight 참고). 화면 간에는 AuthTokenStore 캐시로 공유된다.
-    private fun onAvatarPicked(uri: Uri) {
+    // 고르면 바로 미리 보여주고 업로드한다. 실패하면 이전 사진으로 되돌리고, 업로드 중 다시
+    // 고르면(중복 업로드 방지) 새 선택은 버린다. cameraFile은 카메라로 찍었을 때만 있고,
+    // 업로드 시도가 끝나면 cacheDir/profile_images에 남은 임시 파일이라 바로 지운다.
+    private fun onAvatarPicked(uri: Uri, cameraFile: File?) {
+        if (isUploadingAvatar) {
+            cameraFile?.delete()
+            return
+        }
+        val previousAvatarUri = avatarUri
         avatarUri = uri.toString()
-        AuthTokenStore.setAvatarUri(avatarUri)
         refreshAvatar()
+
+        isUploadingAvatar = true
+        lifecycleScope.launch {
+            val result = AuthRepository.uploadProfileImage(applicationContext, uri)
+            isUploadingAvatar = false
+            when (result) {
+                is AuthRepository.AuthResult.Success -> {
+                    avatarUri = AuthTokenStore.getDisplayAvatarUrl()
+                    refreshAvatar()
+                }
+                is AuthRepository.AuthResult.ApiError -> {
+                    avatarUri = previousAvatarUri
+                    refreshAvatar()
+                    profileImageUploadErrorMessage(result.code)?.let {
+                        Toast.makeText(this@EditProfileActivity, it, Toast.LENGTH_SHORT).show()
+                    }
+                }
+                is AuthRepository.AuthResult.NetworkError -> {
+                    avatarUri = previousAvatarUri
+                    refreshAvatar()
+                    Toast.makeText(this@EditProfileActivity, "네트워크 연결을 확인해 주세요", Toast.LENGTH_SHORT).show()
+                }
+            }
+            cameraFile?.delete()
+        }
+    }
+
+    // 2절 에러 코드별 안내 문구. 401류는 null을 반환해 토스트를 띄우지 않는다 —
+    // TokenAuthenticator/AuthInterceptor가 이미 세션 만료 처리를 하고 있어서다.
+    private fun profileImageUploadErrorMessage(code: String?): String? = when (code) {
+        "AUTHENTICATION_REQUIRED", "INVALID_ACCESS_TOKEN" -> null
+        "IMAGE_REQUIRED" -> "사진을 다시 선택해 주세요"
+        "INVALID_IMAGE" -> "사진을 읽을 수 없어요. 다른 사진을 선택해 주세요"
+        "IMAGE_TOO_LARGE" -> "사진이 너무 커요. 다른 사진을 선택해 주세요"
+        "UNSUPPORTED_IMAGE_TYPE" -> "JPG, PNG, WEBP 사진만 올릴 수 있어요"
+        "RATE_LIMITED" -> "잠시 후 다시 시도해 주세요"
+        "IMAGE_STORAGE_UNAVAILABLE" -> "지금은 사진을 올릴 수 없어요. 잠시 후 다시 시도해 주세요"
+        else -> "사진을 올리지 못했어요. 잠시 후 다시 시도해 주세요"
     }
 
     private fun formFields(): LinearLayout {

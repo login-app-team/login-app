@@ -56,15 +56,11 @@ object RecordRepository {
     private fun episodeNumberToLabel(episodeNumber: Int?): String =
         if (episodeNumber == null) "" else "${episodeNumber}화"
 
-    // "MM:SS" 또는 "H:MM:SS"(60분 이상) 한 구간을 초 단위로 변환. 분 칸은 60 이상도 들어올 수 있다
-    // (HighlightRecordActivity 입력 상한 0~999분).
+    // "H:MM" 한 구간을 초 단위로 변환. UI에 시간/분 칸만 있어 초 단위는 항상 0으로 본다.
     private fun timePartToSeconds(part: String): Int? {
         val nums = part.split(":").mapNotNull { it.toIntOrNull() }
-        return when (nums.size) {
-            3 -> nums[0] * 3600 + nums[1] * 60 + nums[2]
-            2 -> nums[0] * 60 + nums[1]
-            else -> null
-        }
+        if (nums.size < 2) return null
+        return nums[0] * 3600 + nums[1] * 60
     }
 
     // "00:12 ~ 01:34" 중 시작 시간만 초 단위로 변환
@@ -73,20 +69,19 @@ object RecordRepository {
         return timePartToSeconds(startPart) ?: 0
     }
 
-    // "00:12 ~ 01:34" 중 종료 시간을 초 단위로 변환. 종료 구간이 없으면(단일 "MM:SS") null.
+    // "00:12 ~ 01:34" 중 종료 시간을 초 단위로 변환. 종료 구간이 없으면(단일 "H:MM") null.
     private fun endTimeToSeconds(timeRange: String): Int? {
         val endPart = timeRange.split(Regex(" [~\\-] ")).getOrNull(1) ?: return null
         return timePartToSeconds(endPart)
     }
 
-    // 종료 시간이 있으면 "MM:SS ~ MM:SS", 없으면(기존에 저장된 명장면) 단일 "MM:SS" 표기.
-    // 60분 넘는 값은 "H:MM:SS"로 표기(한국 드라마는 회차가 70~110분이라 넘는 경우가 흔함).
+    // 종료 시간이 있으면 "H:MM ~ H:MM", 없으면(기존에 저장된 명장면) 단일 "H:MM" 표기.
+    // 초 단위는 UI에 입력 칸이 없어 항상 버린다.
     private fun sceneTimeToLabel(start: Int, end: Int?): String {
         fun fmt(v: Int): String {
             val h = v / 3600
             val m = (v % 3600) / 60
-            val s = v % 60
-            return if (h > 0) "%d:%02d:%02d".format(h, m, s) else "%02d:%02d".format(m, s)
+            return "%02d:%02d".format(h, m)
         }
         return if (end != null) "${fmt(start)} ~ ${fmt(end)}" else fmt(start)
     }

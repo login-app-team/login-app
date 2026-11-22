@@ -20,3 +20,10 @@ fun View.expandTouchArea(extraDp: Int = 12) {
         }
     }
 }
+
+// 닉네임 글자 수. 서버와 동일한 기준(앞뒤 공백 제외, 코드포인트 단위)으로 세야 한다 — String.length는
+// UTF-16 코드 단위라 서로게이트 페어로 인코딩되는 이모지를 2글자로 센다.
+fun String.nicknameLength(): Int {
+    val t = trim()
+    return t.codePointCount(0, t.length)
+}

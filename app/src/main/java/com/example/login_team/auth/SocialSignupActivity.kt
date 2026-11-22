@@ -23,6 +23,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import com.example.login_team.common.AuthRepository
 import com.example.login_team.common.KeyboardUtils
+import com.example.login_team.common.nicknameLength
 import kotlinx.coroutines.launch
 
 // 카카오 로그인 결과가 requiresSignup=true일 때 들어오는 이름(서버 필드명은 nickname) 입력 화면
@@ -186,8 +187,8 @@ class SocialSignupActivity : AppCompatActivity() {
     private fun onSubmit() {
         if (isSubmitting) return
         val nickname = nicknameInput.text?.toString()?.trim().orEmpty()
-        if (nickname.isEmpty() || nickname.length > 100) {
-            errorText.text = "이름은 1~100자로 입력해 주세요"
+        if (nickname.isEmpty() || nickname.nicknameLength() > 6) {
+            errorText.text = "이름은 1~6자로 입력해 주세요"
             return
         }
 
@@ -215,6 +216,8 @@ class SocialSignupActivity : AppCompatActivity() {
                         backToLogin()
                     }
                     "ACCOUNT_CONFLICT" -> errorText.text = "가입 처리 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요"
+                    "EMAIL_ALREADY_REGISTERED" ->
+                        errorText.text = AuthRepository.existingLoginMethodsMessage(result.existingLoginMethods)
                     else -> errorText.text = "가입에 실패했습니다. 잠시 후 다시 시도해 주세요"
                 }
 

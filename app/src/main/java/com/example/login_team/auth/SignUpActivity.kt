@@ -32,6 +32,7 @@ import com.example.login_team.R
 import com.example.login_team.common.AuthRepository
 import com.example.login_team.common.KeyboardUtils
 import com.example.login_team.common.expandTouchArea
+import com.example.login_team.common.nicknameLength
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -266,8 +267,9 @@ class SignUpActivity : AppCompatActivity() {
     }
 
     private fun isPasswordValid(password: String): Boolean {
+        // isLetter()는 한글도 통과시켜 서버 규칙(영문+숫자)과 어긋나므로 영문만 허용한다.
         return password.length >= 8 &&
-            password.any { it.isLetter() } &&
+            password.any { it in 'A'..'Z' || it in 'a'..'z' } &&
             password.any { it.isDigit() }
     }
 
@@ -284,7 +286,7 @@ class SignUpActivity : AppCompatActivity() {
                 override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
                 override fun afterTextChanged(s: Editable?) {
                     nameValue = s?.toString() ?: ""
-                    nameErrorHint.visibility = if (nameValue.length > 6) View.VISIBLE else View.GONE
+                    nameErrorHint.visibility = if (nameValue.nicknameLength() > 6) View.VISIBLE else View.GONE
                     if (revealStep == 1 && nameValue.trim().length >= 2) {
                         revealStep = 2
                         appendEmailSection()
@@ -775,7 +777,7 @@ class SignUpActivity : AppCompatActivity() {
 
     private fun isFormValid(): Boolean {
         return nameValue.isNotBlank() &&
-            nameValue.length <= 6 &&
+            nameValue.nicknameLength() <= 6 &&
             emailVerified &&
             isPasswordValid(password1Value) &&
             password1Value == password2Value &&
