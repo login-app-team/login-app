@@ -80,6 +80,7 @@ dependencies {
     implementation(libs.androidx.constraintlayout)
     implementation(libs.androidx.recyclerview)
     implementation(libs.mlkit.text.recognition)
+    implementation(libs.androidx.exifinterface)
     implementation("com.github.Dimezis:BlurView:version-2.0.3")
     implementation(libs.retrofit)
     implementation(libs.retrofit.converter.gson)

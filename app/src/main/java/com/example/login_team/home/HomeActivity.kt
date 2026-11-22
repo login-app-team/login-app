@@ -35,6 +35,7 @@ import com.example.login_team.auth.ContentPreferenceActivity
 import com.example.login_team.common.AuthTokenStore
 import com.example.login_team.common.AvatarHelper
 import com.example.login_team.common.ContentData
+import com.example.login_team.common.TitleIdStore
 import com.example.login_team.network.ApiClient
 import com.example.login_team.network.HomeRecentRecord
 import com.example.login_team.network.HomeRow
@@ -79,10 +80,10 @@ class HomeActivity : AppCompatActivity() {
 
     // GET /api/home의 recommendedMovies/recommendedDramas. 최초 로드 전까지는 비어있고,
     // buildHome()이 이 상태를 "아직 추천 작품이 없어요" 빈 상태로 그린다(더미 포스터로 채우지 않음).
-    private var recommendRows: List<List<ContentData>> = emptyList()
+    private var recommendItems: List<ContentData> = emptyList()
 
     // ?layout=rows 응답의 홈 5줄(FRONT_HOME_EXPLORE.md). null이면 구버전 응답(rows 없음)이라
-    // 위 recommendRows(합산 추천)로 그린다. 둘 다 null/비어있지 않게 유지되는 구버전 서버 대비다.
+    // 위 recommendItems(합산 추천)로 그린다. 둘 다 null/비어있지 않게 유지되는 구버전 서버 대비다.
     private var homeRows: List<HomeRow>? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -130,12 +131,17 @@ class HomeActivity : AppCompatActivity() {
     private fun loadHome() {
         lifecycleScope.launch {
             try {
-                val response = ApiClient.service.getHome(layout = "rows")
+                val prevTitleIds = TitleIdStore.getPrevTitleIds(this@HomeActivity)
+                val response = ApiClient.service.getHome(
+                    layout = "rows",
+                    prevTitleIds = prevTitleIds.joinToString(",").ifBlank { null }
+                )
                 val data = if (response.isSuccessful) response.body()?.data else null
                 if (data == null) {
                     Log.e("HomeActivity", "home API error: HTTP ${response.code()}")
                     return@launch
                 }
+                TitleIdStore.recordTitleIds(this@HomeActivity, data.rows.orEmpty().mapNotNull { it.titleId })
 
                 // 신규/온보딩 미완료 사용자는 온보딩 플로우로 보내고 홈은 그리지 않는다.
                 if (data.onboardingStatus == "REQUIRED" && !redirectingToOnboarding) {
@@ -150,7 +156,7 @@ class HomeActivity : AppCompatActivity() {
                 // rows가 있으면(새 서버) 그것만 쓰고, 없으면(구버전 서버) 기존 합산 추천으로 그린다.
                 homeRows = data.rows
                 val items = (data.recommendedMovies + data.recommendedDramas).map { it.toContentData() }
-                recommendRows = items.chunked(5)
+                recommendItems = items
                 if (::root.isInitialized) buildHome()
             } catch (e: Exception) {
                 Log.e("HomeActivity", "home API error: ${e.message}", e)
@@ -212,15 +218,13 @@ class HomeActivity : AppCompatActivity() {
                         sectionLabel(row.title!!, 16),
                         lpVertical(matchParent, wrapContent).apply { topMargin = sdp(24) }
                     )
-                    row.items.map { it.toContentData() }.chunked(5).forEach { chunk ->
-                        contentCol.addView(
-                            recommendRow(chunk, hasNavigation = true),
-                            lpVertical(matchParent, wrapContent).apply { topMargin = sdp(8) }
-                        )
-                    }
+                    contentCol.addView(
+                        recommendRow(row.items.map { it.toContentData() }, hasNavigation = true),
+                        lpVertical(matchParent, wrapContent).apply { topMargin = sdp(8) }
+                    )
                 }
             }
-        } else if (recommendRows.isEmpty()) {
+        } else if (recommendItems.isEmpty()) {
             contentCol.addView(
                 sectionLabel("추천 콘텐츠", 16),
                 lpVertical(matchParent, wrapContent).apply { topMargin = sdp(24) }
@@ -230,16 +234,14 @@ class HomeActivity : AppCompatActivity() {
                 lpVertical(matchParent, sdp(120)).apply { topMargin = sdp(8) }
             )
         } else {
-            recommendRows.forEachIndexed { rowIndex, row ->
-                contentCol.addView(
-                    sectionLabel("추천 콘텐츠", 16),
-                    lpVertical(matchParent, wrapContent).apply { topMargin = sdp(24) }
-                )
-                contentCol.addView(
-                    recommendRow(row, hasNavigation = true),
-                    lpVertical(matchParent, wrapContent).apply { topMargin = sdp(8) }
-                )
-            }
+            contentCol.addView(
+                sectionLabel("추천 콘텐츠", 16),
+                lpVertical(matchParent, wrapContent).apply { topMargin = sdp(24) }
+            )
+            contentCol.addView(
+                recommendRow(recommendItems, hasNavigation = true),
+                lpVertical(matchParent, wrapContent).apply { topMargin = sdp(8) }
+            )
         }
         scroll.addView(contentCol, ViewGroup.LayoutParams(matchParent, wrapContent))
         root.addView(scroll, FrameLayout.LayoutParams(matchParent, matchParent))
@@ -408,7 +410,8 @@ class HomeActivity : AppCompatActivity() {
     private fun lastRecordCard(): View {
         val content = recentRecord ?: return emptyLastRecordCard()
         val date = RecordRepository.formatSavedAt(content.recentRecordAt ?: content.createdAt)
-        val reviewText = content.description.ifBlank { "명장면·회차 기록을 확인해보세요" }
+        // 한줄평(총평)이 없으면 대체 문구 없이 그냥 숨긴다.
+        val reviewText = content.description
         return FrameLayout(this).apply {
             background = GradientDrawable().apply {
                 setColor(Color.parseColor("#3B3B3E"))
@@ -619,16 +622,19 @@ class HomeActivity : AppCompatActivity() {
             }
             addView(titleBlock, lpVertical(matchParent, wrapContent))
 
-            // 리뷰 텍스트 (2줄 말줄임, 피그마 h=25dp)
-            addView(TextView(this@HomeActivity).apply {
-                text = reviewText
-                setTextColor(Color.parseColor("#E7E7E7"))
-                textSize = ssp(11)
-                typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-                includeFontPadding = false
-                maxLines = 2
-                ellipsize = TextUtils.TruncateAt.END
-            }, lpVertical(matchParent, sdp(25)).apply { topMargin = sdp(16) })
+            // 리뷰 텍스트 (2줄 말줄임, 피그마 h=25dp). 한줄평이 없으면 추가하지 않는다 — 다음
+            // 요소(기록 보러가기 버튼)가 titleBlock 바로 아래 16dp로 자연스럽게 붙는다.
+            if (reviewText.isNotBlank()) {
+                addView(TextView(this@HomeActivity).apply {
+                    text = reviewText
+                    setTextColor(Color.parseColor("#E7E7E7"))
+                    textSize = ssp(11)
+                    typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+                    includeFontPadding = false
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
+                }, lpVertical(matchParent, sdp(25)).apply { topMargin = sdp(16) })
+            }
 
             // "기록 보러가기" 버튼
             addView(goRecordButton(content), lpVertical(wrapContent, wrapContent).apply { topMargin = sdp(16) })

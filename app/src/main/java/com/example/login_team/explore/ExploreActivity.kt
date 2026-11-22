@@ -45,6 +45,7 @@ import com.example.login_team.common.AuthTokenStore
 import com.example.login_team.common.NavBarHelper
 import com.example.login_team.common.OttLogos
 import com.example.login_team.common.RecordRepository
+import com.example.login_team.common.TitleIdStore
 import com.example.login_team.home.ChatbotActivity
 import com.example.login_team.home.detail.ContentDetailActivity
 import com.example.login_team.home.detail.DramaDetailActivity
@@ -67,6 +68,7 @@ private class SnapHorizontalScrollView(context: Context) : HorizontalScrollView(
     private var downX = 0f
     private var dragged = false
     private var velocityTracker: VelocityTracker? = null
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
     // 빠르게 휙 넘기면(fling) 손가락이 실제로 움직인 거리(dx)는 짧을 수 있다 — 관성 스크롤을
     // 꺼둬서 그 거리만 보면 "스와이프가 안 먹는다"고 느껴진다. 속도도 같이 봐서 짧고 빠른
     // 스와이프도 한 칸 넘어가게 한다. 기본 최소 플링 속도보다도 낮춰서(0.6배) 약하게 스와이프해도
@@ -77,7 +79,12 @@ private class SnapHorizontalScrollView(context: Context) : HorizontalScrollView(
         // 기본 관성 스크롤 비활성화: 스냅은 onTouchEvent의 ACTION_UP에서만 결정한다
     }
 
-    override fun onTouchEvent(ev: MotionEvent): Boolean {
+    // 포스터 카드가 클릭 가능해서, 스와이프 시작 지점이 카드 위(화면 대부분)면 ACTION_DOWN을
+    // 그 카드가 먼저 가져가 버려 이 뷰의 onTouchEvent가 DOWN을 못 받는 경우가 있었다 — 그러면
+    // downX가 초기화되지 않아 드래그 거리(dx)가 "이동 거리"가 아니라 "뗀 지점의 좌표" 자체가
+    // 돼버려서, 카드 사이 좁은 여백에서 시작할 때만 "운 좋게" 스와이프가 먹혔다. dispatchTouchEvent는
+    // 어떤 자식이 가져가든 상관없이 항상 호출되므로 위치/속도 추적을 여기서 한다.
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
         when (ev.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = ev.x
@@ -89,9 +96,20 @@ private class SnapHorizontalScrollView(context: Context) : HorizontalScrollView(
                 // 쪼개진 각 조각이 따로 ACTION_UP으로 끝나 한 칸씩 두세 번 넘어가 버렸다.
                 requestDisallowParentIntercept(true)
             }
-            MotionEvent.ACTION_MOVE -> if (abs(ev.x - downX) > 10) dragged = true
+            MotionEvent.ACTION_MOVE -> if (!dragged && abs(ev.x - downX) > touchSlop) dragged = true
         }
         velocityTracker?.addMovement(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
+    override fun onInterceptTouchEvent(ev: MotionEvent): Boolean {
+        // 가로로 끌었다고 확정되면(dragged) 카드의 클릭 처리보다 이 캐러셀이 제스처를 가져간다.
+        // 그래야 스와이프 시작 지점이 카드 위여도 항상 스와이프로 인식된다.
+        if (dragged) return true
+        return super.onInterceptTouchEvent(ev)
+    }
+
+    override fun onTouchEvent(ev: MotionEvent): Boolean {
         val result = super.onTouchEvent(ev)
         if (ev.actionMasked == MotionEvent.ACTION_UP || ev.actionMasked == MotionEvent.ACTION_CANCEL) {
             requestDisallowParentIntercept(false)
@@ -289,13 +307,18 @@ class ExploreActivity : AppCompatActivity() {
     private fun loadRecommendedContents() {
         lifecycleScope.launch {
             try {
-                val response = ApiClient.service.getExploreRecommendations()
+                val prevTitleIds = TitleIdStore.getPrevTitleIds(this@ExploreActivity)
+                val response = ApiClient.service.getExploreRecommendations(
+                    prevTitleIds = prevTitleIds.joinToString(",").ifBlank { null }
+                )
                 val data = if (response.isSuccessful) response.body()?.data else null
                 if (data == null) {
                     Log.e("ExploreActivity", "explore API error: HTTP ${response.code()}")
                     displaySections = emptyList()
                     return@launch
                 }
+                val newTitleIds = data.sections.mapNotNull { it.titleId } + listOfNotNull(data.header?.titleId)
+                TitleIdStore.recordTitleIds(this@ExploreActivity, newTitleIds)
 
                 // status가 OK인 섹션만, 순서 그대로 그린다. 첫 섹션은 히어로 캐러셀(큰 포스터),
                 // 나머지는 가로 줄(작은 포스터)이다.

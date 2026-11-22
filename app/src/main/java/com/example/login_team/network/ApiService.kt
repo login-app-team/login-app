@@ -1,13 +1,16 @@
 package com.example.login_team.network
 
+import okhttp3.MultipartBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
 import retrofit2.http.PUT
+import retrofit2.http.Part
 import retrofit2.http.Path
 import retrofit2.http.Query
 
@@ -81,15 +84,30 @@ interface ApiService {
     @DELETE("auth/me")
     suspend fun deleteMe(): Response<SuccessResponse>
 
+    // ─── 프로필 사진 (FRONT_PROFILE_IMAGE_UPLOAD.md) ───
+    // 파트 이름은 "image" 하나만, 응답은 GET/PATCH auth/me와 같은 MeResponse.
+    @Multipart
+    @POST("auth/me/profile-image")
+    suspend fun uploadProfileImage(
+        @Part image: MultipartBody.Part
+    ): Response<MeResponse>
+
+    @DELETE("auth/me/profile-image")
+    suspend fun deleteProfileImage(): Response<MeResponse>
+
     // ─── 홈 ───
     @GET("home")
     suspend fun getHome(
-        @Query("layout") layout: String? = null
+        @Query("layout") layout: String? = null,
+        // 이전에 받은 줄 제목 titleId들(쉼표 구분). 서버가 같은 문구를 반복하지 않게 참고한다.
+        @Query("prevTitleIds") prevTitleIds: String? = null
     ): Response<HomeResponse>
 
     // ─── 추천 탭 (FRONT_HOME_EXPLORE.md) ───
     @GET("recommendations/explore")
-    suspend fun getExploreRecommendations(): Response<ExploreResponse>
+    suspend fun getExploreRecommendations(
+        @Query("prevTitleIds") prevTitleIds: String? = null
+    ): Response<ExploreResponse>
 
     // ─── 온보딩 ───
     @GET("onboarding")

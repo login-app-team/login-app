@@ -331,6 +331,14 @@ class HighlightRecordActivity : AppCompatActivity() {
             Toast.makeText(this, "콘텐츠 정보를 불러오지 못했어요. 다시 시도해주세요.", Toast.LENGTH_SHORT).show()
             return
         }
+        val startTotalMinutes = (tvStartHour.text.toString().toIntOrNull() ?: 0) * 60 +
+            (tvStartMinute.text.toString().toIntOrNull() ?: 0)
+        val endTotalMinutes = (tvEndHour.text.toString().toIntOrNull() ?: 0) * 60 +
+            (tvEndMinute.text.toString().toIntOrNull() ?: 0)
+        if (endTotalMinutes < startTotalMinutes) {
+            Toast.makeText(this, "종료 시간이 시작 시간보다 빠를 수 없어요.", Toast.LENGTH_SHORT).show()
+            return
+        }
         val comment = findViewById<EditText>(R.id.etComment).text.toString().trim()
         val episode = if (intent.getStringExtra("contentType") == "drama") "${selectedEpisode}화" else ""
 

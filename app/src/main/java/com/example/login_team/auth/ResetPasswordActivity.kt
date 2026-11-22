@@ -220,8 +220,14 @@ class ResetPasswordActivity : AppCompatActivity() {
         return nextButton
     }
 
+    private fun isPasswordValid(password: String): Boolean {
+        return password.length >= 8 &&
+            password.any { it in 'A'..'Z' || it in 'a'..'z' } &&
+            password.any { it.isDigit() }
+    }
+
     private fun isFormValid(): Boolean =
-        password1Value.isNotBlank() && password1Value == password2Value
+        isPasswordValid(password1Value) && password1Value == password2Value
 
     private fun refreshNextButtonState() {
         val valid = isFormValid()
