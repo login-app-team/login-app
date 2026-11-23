@@ -34,6 +34,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.doOnAttach
+import androidx.core.view.doOnNextLayout
 import androidx.lifecycle.lifecycleScope
 import coil.imageLoader
 import coil.load
@@ -853,7 +854,11 @@ class ExploreActivity : AppCompatActivity() {
                 childViews[i].layoutParams = lp
             }
             row.requestLayout()
-            row.post {
+            // post{}는 requestLayout()이 예약한 실제 측정/배치 패스보다 먼저 실행될 때가 있어서
+            // (레이아웃 패스는 Choreographer 프레임 콜백으로 도는데, 그 타이밍이 보장되지 않음)
+            // .left/.width를 리사이즈 전 값으로 읽어 가운데 정렬이 한쪽으로 쏠리는 경우가 있었다.
+            // doOnNextLayout은 실제로 onLayout이 한 번 더 불린 뒤에만 실행되어 항상 최신 좌표를 본다.
+            row.doOnNextLayout {
                 val sv = scrollView as SnapHorizontalScrollView
                 sv.centers = itemColumns.map { it.left + it.width / 2 }
                 sv.recenterOnCurrent(animate = !isFirstFocus)
@@ -866,7 +871,7 @@ class ExploreActivity : AppCompatActivity() {
                 applyFocusSize(idx)
                 onFocusChange?.invoke(items[idx])
             }
-            row.post {
+            row.doOnNextLayout {
                 scrollView.centers = itemColumns.map { it.left + it.width / 2 }
                 scrollView.snapTo(initialIndex, animate = false)
             }

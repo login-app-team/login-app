@@ -41,6 +41,8 @@ import com.example.login_team.common.expandTouchArea
 import com.example.login_team.home.detail.ContentDetailActivity
 import com.example.login_team.home.detail.DramaDetailActivity
 import com.example.login_team.network.ApiClient
+import com.example.login_team.network.ChatHistoryEntry
+import com.example.login_team.network.ChatIntent
 import com.example.login_team.network.ChatOttProvider
 import com.example.login_team.network.ChatRecommendation
 import com.example.login_team.network.ChatRequest
@@ -73,6 +75,7 @@ class ChatbotActivity : AppCompatActivity() {
         var isSending = true
         var reply: String? = null
         var recommendations: List<ChatRecommendation> = emptyList()
+        var intent: ChatIntent? = null
         var errorMessage: String? = null
     }
 
@@ -517,6 +520,7 @@ class ChatbotActivity : AppCompatActivity() {
             return
         }
 
+        val history = buildChatHistory()
         val turn = ChatTurn(trimmed)
         chatTurns.add(turn)
         inputField.setText("")
@@ -524,11 +528,14 @@ class ChatbotActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             try {
-                val response = ApiClient.chatService.chat(ChatRequest(message = trimmed, limit = 5))
+                val response = ApiClient.chatService.chat(
+                    ChatRequest(message = trimmed, limit = 5, history = history)
+                )
                 if (response.isSuccessful) {
                     val body = response.body()
                     turn.reply = body?.reply.orEmpty()
                     turn.recommendations = body?.recommendations.orEmpty()
+                    turn.intent = body?.intent
                 } else {
                     turn.errorMessage = errorMessageFor(response.code())
                 }
@@ -540,6 +547,27 @@ class ChatbotActivity : AppCompatActivity() {
                 buildUI()
             }
         }
+    }
+
+    // CHAT_API_SPEC.md 2.1: 지난 대화 중 성공한 턴만, 오래된 것부터 user/assistant 한 쌍씩 넣고
+    // 최근 6개(3쌍)만 보낸다. 서버는 대화를 저장하지 않으므로 매 요청마다 앱이 다시 실어 보내야
+    // 하고, 화면을 나가면(chatTurns가 사라지면) 자연히 새 대화로 시작된다.
+    private fun buildChatHistory(): List<ChatHistoryEntry> {
+        val entries = mutableListOf<ChatHistoryEntry>()
+        for (turn in chatTurns) {
+            if (turn.isSending || turn.errorMessage != null) continue
+            // history의 user text 한도는 500자(지금 입력창 한도 2000자보다 작다) — 옛 턴이
+            // 한도를 넘기면 그 턴 때문에 다음 질문까지 통째로 CHAT_HISTORY_LIMIT_EXCEEDED로
+            // 막히니 여기서 미리 자른다. assistant text는 서버가 안 쓰므로(명세) 생략한다.
+            entries += ChatHistoryEntry(role = "user", text = turn.query.take(500))
+            entries += ChatHistoryEntry(
+                role = "assistant",
+                text = "",
+                recommendedContentIds = turn.recommendations.map { it.contentId }.take(10),
+                intent = turn.intent
+            )
+        }
+        return entries.takeLast(6)
     }
 
     private fun errorMessageFor(code: Int): String = when (code) {
